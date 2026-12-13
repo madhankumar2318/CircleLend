@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import axios from 'axios';
 import api from '../services/api';
 import { INDIAN_LOCATIONS } from '../data/indianLocations';
 import { getItemCoordinates, resolveLocationCoordinates, PIN_PREFIX_COORDINATES } from '../utils/geo';

@@ -6,7 +6,6 @@ import {
   Search, 
   Tag, 
   MapPin, 
-  Eye, 
   Sparkles, 
   Navigation, 
   X, 
@@ -22,7 +21,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { calculateSmartDistance } from '../utils/geo';
 import { ItemCardSkeleton } from '../components/SkeletonCard';
 import VoiceSearchModal from '../components/VoiceSearchModal';
-import { getDefaultItemImage, resolveItemImageUrl, handleImageError } from '../utils/imageUtils';
+import { resolveItemImageUrl, handleImageError } from '../utils/imageUtils';
 
 const CATEGORIES = [
   'All',

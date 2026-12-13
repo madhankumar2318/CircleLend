@@ -12,8 +12,6 @@ import {
   Trash2, 
   Star,
   LogOut,
-  Globe2,
-  Check,
   ShieldCheck,
   KeyRound,
   Eye,

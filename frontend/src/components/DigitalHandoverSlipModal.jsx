@@ -1,6 +1,5 @@
 import React, { useRef, useState, useEffect } from 'react';
 import {
-  Printer,
   Download,
   ShieldCheck,
   CheckCircle2,
@@ -129,10 +128,6 @@ const DigitalHandoverSlipModal = ({ isOpen, onClose, request }) => {
     } catch {
       return dateStr;
     }
-  };
-
-  const handlePrint = () => {
-    window.print();
   };
 
   const handleDownloadPdf = async () => {

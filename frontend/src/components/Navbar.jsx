@@ -20,7 +20,6 @@ import {
   Compass,
   Sparkles,
   User,
-  Globe2,
   ShieldCheck,
   Smartphone
 } from 'lucide-react';

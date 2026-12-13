@@ -4,13 +4,13 @@ import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useLocationFilter } from '../context/LocationContext';
 import { formatDateDMY } from '../utils/dateUtils';
-import { MapPin, Calendar, ArrowLeft, CheckCircle2, AlertCircle, Star, Lock, ShieldCheck, ShieldAlert, Info, Coins } from 'lucide-react';
+import { MapPin, Calendar, ArrowLeft, CheckCircle2, AlertCircle, Star, ShieldCheck, ShieldAlert, Info, Coins } from 'lucide-react';
 import SmartCalendar from '../components/SmartCalendar';
 import TrustBadge from '../components/TrustBadge';
 import FavoriteButton from '../components/FavoriteButton';
 import { calculateSmartDistance } from '../utils/geo';
 import { ItemDetailSkeleton } from '../components/SkeletonCard';
-import { getDefaultItemImage, resolveItemImageUrl, handleImageError } from '../utils/imageUtils';
+import { resolveItemImageUrl, handleImageError } from '../utils/imageUtils';
 
 const ItemDetail = () => {
   const { id } = useParams();
