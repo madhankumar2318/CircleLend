@@ -105,6 +105,13 @@ public class BorrowRequestService {
 
         BorrowRequest saved = borrowRequestRepository.save(request);
 
+        // Erase the pending extension notification from the lender's notification bell
+        notificationRepository.deleteByRecipientIdAndTypeAndMessageContaining(
+                request.getItem().getOwner().getId(),
+                "EXTENSION_REQUEST",
+                request.getItem().getTitle()
+        );
+
         auditLogService.log(
                 "REQUEST_CREATED",
                 "BorrowRequest",
@@ -409,6 +416,13 @@ public class BorrowRequestService {
 
         BorrowRequest saved = borrowRequestRepository.save(request);
 
+        // Erase the pending extension notification from the lender's notification bell
+        notificationRepository.deleteByRecipientIdAndTypeAndMessageContaining(
+                request.getItem().getOwner().getId(),
+                "EXTENSION_REQUEST",
+                request.getItem().getTitle()
+        );
+
         auditLogService.log(
                 "HANDOVER_VERIFIED",
                 "BorrowRequest",
@@ -553,6 +567,13 @@ public class BorrowRequestService {
         itemRepository.save(item);
 
         BorrowRequest saved = borrowRequestRepository.save(request);
+
+        // Erase the pending extension notification from the lender's notification bell
+        notificationRepository.deleteByRecipientIdAndTypeAndMessageContaining(
+                request.getItem().getOwner().getId(),
+                "EXTENSION_REQUEST",
+                request.getItem().getTitle()
+        );
 
         auditLogService.log(
                 "RETURN_VERIFIED",
@@ -731,6 +752,13 @@ public class BorrowRequestService {
 
         BorrowRequest saved = borrowRequestRepository.save(request);
 
+        // Erase the pending extension notification from the lender's notification bell
+        notificationRepository.deleteByRecipientIdAndTypeAndMessageContaining(
+                request.getItem().getOwner().getId(),
+                "EXTENSION_REQUEST",
+                request.getItem().getTitle()
+        );
+
         // Calculate financial extra cost to inform lender clearly
         long extraDays = java.time.temporal.ChronoUnit.DAYS.between(request.getEndDate(), newEndDate);
         double dailyRate = request.getDailyRate() != null ? request.getDailyRate() : 0.0;
@@ -840,6 +868,13 @@ public class BorrowRequestService {
         }
 
         BorrowRequest saved = borrowRequestRepository.save(request);
+
+        // Erase the pending extension notification from the lender's notification bell
+        notificationRepository.deleteByRecipientIdAndTypeAndMessageContaining(
+                request.getItem().getOwner().getId(),
+                "EXTENSION_REQUEST",
+                request.getItem().getTitle()
+        );
         return mapToDto(saved, false);
     }
 
@@ -864,6 +899,13 @@ public class BorrowRequestService {
         request.setExtensionReason(null);
 
         BorrowRequest saved = borrowRequestRepository.save(request);
+
+        // Erase the pending extension notification from the lender's notification bell
+        notificationRepository.deleteByRecipientIdAndTypeAndMessageContaining(
+                request.getItem().getOwner().getId(),
+                "EXTENSION_REQUEST",
+                request.getItem().getTitle()
+        );
 
         auditLogService.log(
                 "EXTENSION_CANCELLED",
@@ -910,6 +952,13 @@ public class BorrowRequestService {
         }
 
         BorrowRequest saved = borrowRequestRepository.save(request);
+
+        // Erase the pending extension notification from the lender's notification bell
+        notificationRepository.deleteByRecipientIdAndTypeAndMessageContaining(
+                request.getItem().getOwner().getId(),
+                "EXTENSION_REQUEST",
+                request.getItem().getTitle()
+        );
 
         auditLogService.log(
                 "CONDITION_SNAPSHOT_UPDATED",
@@ -978,6 +1027,13 @@ public class BorrowRequestService {
 
         request.setLastReminderSentAt(java.time.LocalDateTime.now());
         BorrowRequest saved = borrowRequestRepository.save(request);
+
+        // Erase the pending extension notification from the lender's notification bell
+        notificationRepository.deleteByRecipientIdAndTypeAndMessageContaining(
+                request.getItem().getOwner().getId(),
+                "EXTENSION_REQUEST",
+                request.getItem().getTitle()
+        );
 
         auditLogService.log(
                 "LENDER_SENT_RETURN_REMINDER",
@@ -1122,6 +1178,13 @@ public class BorrowRequestService {
 
         BorrowRequest saved = borrowRequestRepository.save(request);
 
+        // Erase the pending extension notification from the lender's notification bell
+        notificationRepository.deleteByRecipientIdAndTypeAndMessageContaining(
+                request.getItem().getOwner().getId(),
+                "EXTENSION_REQUEST",
+                request.getItem().getTitle()
+        );
+
         auditLogService.log(
                 "CONTACTLESS_DROPOFF",
                 "BorrowRequest",
@@ -1191,6 +1254,13 @@ public class BorrowRequestService {
         }
 
         BorrowRequest saved = borrowRequestRepository.save(request);
+
+        // Erase the pending extension notification from the lender's notification bell
+        notificationRepository.deleteByRecipientIdAndTypeAndMessageContaining(
+                request.getItem().getOwner().getId(),
+                "EXTENSION_REQUEST",
+                request.getItem().getTitle()
+        );
 
         auditLogService.log(
                 "CONTACTLESS_COLLECTED",
@@ -1266,6 +1336,13 @@ public class BorrowRequestService {
         request.setReturnDropoffStatus("DROPPED_OFF");
 
         BorrowRequest saved = borrowRequestRepository.save(request);
+
+        // Erase the pending extension notification from the lender's notification bell
+        notificationRepository.deleteByRecipientIdAndTypeAndMessageContaining(
+                request.getItem().getOwner().getId(),
+                "EXTENSION_REQUEST",
+                request.getItem().getTitle()
+        );
 
         auditLogService.log(
                 "CONTACTLESS_RETURN_DROPOFF",
@@ -1346,6 +1423,13 @@ public class BorrowRequestService {
 
         BorrowRequest saved = borrowRequestRepository.save(request);
 
+        // Erase the pending extension notification from the lender's notification bell
+        notificationRepository.deleteByRecipientIdAndTypeAndMessageContaining(
+                request.getItem().getOwner().getId(),
+                "EXTENSION_REQUEST",
+                request.getItem().getTitle()
+        );
+
         auditLogService.log(
                 "CONTACTLESS_RETURN_CONFIRMED",
                 "BorrowRequest",
@@ -1390,6 +1474,13 @@ public class BorrowRequestService {
         request.setRefundSettledAt(java.time.LocalDateTime.now());
 
         BorrowRequest saved = borrowRequestRepository.save(request);
+
+        // Erase the pending extension notification from the lender's notification bell
+        notificationRepository.deleteByRecipientIdAndTypeAndMessageContaining(
+                request.getItem().getOwner().getId(),
+                "EXTENSION_REQUEST",
+                request.getItem().getTitle()
+        );
 
         auditLogService.log(
                 "REFUND_SETTLED",
