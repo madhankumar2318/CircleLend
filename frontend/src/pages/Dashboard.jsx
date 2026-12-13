@@ -881,16 +881,6 @@ const Dashboard = () => {
                                   <QrCode className="w-3.5 h-3.5" />
                                   <span>Scan QR</span>
                                 </button>
-                                <button
-                                  type="button"
-                                  disabled={isPickupLocked}
-                                  onClick={() => setDropoffModalData({ isOpen: true, request: req, mode: 'pickup' })}
-                                  className="px-3 py-1.5 bg-amber-100 hover:bg-amber-200 dark:bg-amber-950/70 dark:hover:bg-amber-900 text-amber-900 dark:text-amber-200 rounded-xl text-xs font-bold transition flex items-center gap-1.5 border border-amber-300 dark:border-amber-700 shadow-2xs whitespace-nowrap disabled:opacity-50"
-                                  title="Drop item with security guard or leave at porch"
-                                >
-                                  <Building2 className="w-3.5 h-3.5" />
-                                  <span>{req.dropoffStatus === 'DROPPED_OFF' ? 'Update Drop-off' : 'Drop at Guard/Porch'}</span>
-                                </button>
                               </div>
                             </div>
 
