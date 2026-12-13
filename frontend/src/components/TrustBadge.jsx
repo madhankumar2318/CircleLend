@@ -74,7 +74,7 @@ const TrustBadge = ({ trust, showScore = true, className = '' }) => {
         className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border transition hover:scale-102 hover:shadow-2xs cursor-pointer ${config.badgeClass} ${className}`}
       >
         {config.icon}
-        <span>{tierLabel}</span>
+        <span className="whitespace-nowrap">{tierLabel}</span>
         {showScore && (
           <span className="ml-0.5 px-1.5 py-0.2 bg-white/70 dark:bg-black/40 rounded-full font-mono text-[10px]">
             {trustScore}
