@@ -145,11 +145,10 @@ const WishlistChatModal = ({
                 ? (() => {
                     const raw = msg.createdAt;
                     const utc = typeof raw === 'string' && !raw.endsWith('Z') && !/[+-]\d{2}:?\d{2}$/.test(raw) ? `${raw}Z` : raw;
-                    return new Date(utc).toLocaleTimeString([], {
-                      hour: '2-digit',
-                      minute: '2-digit',
-                      hour12: true,
-                    });
+                    const d = new Date(utc);
+                    const h = d.getHours();
+                    const m = String(d.getMinutes()).padStart(2, '0');
+                    return `${h % 12 || 12}:${m} ${h >= 12 ? 'PM' : 'AM'}`;
                   })()
                 : '';
 
