@@ -907,35 +907,6 @@ const Dashboard = () => {
                             </div>
                           )}
 
-                          {/* Pickup Condition Proof Snapshot (Optional but Recommended) */}
-                          <div className="pt-2 border-t border-emerald-200/60 dark:border-emerald-800/50 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-                            <label className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 bg-white dark:bg-slate-900 border border-dashed border-emerald-400 dark:border-emerald-700 rounded-xl text-xs font-medium text-emerald-700 dark:text-emerald-300 cursor-pointer hover:bg-emerald-50 dark:hover:bg-slate-800 transition shadow-2xs">
-                              <Camera className="w-3.5 h-3.5" />
-                              <span>{uploadingPickupPhoto[req.id] ? 'Uploading...' : pickupPhotos[req.id] ? '✓ Photo Snapped' : '📸 Snap Pickup Condition'}</span>
-                              <input
-                                type="file"
-                                accept="image/*"
-                                capture="environment"
-                                className="hidden"
-                                disabled={uploadingPickupPhoto[req.id]}
-                                onChange={(e) => e.target.files?.[0] && handlePhotoUpload(req.id, e.target.files[0], 'pickup')}
-                              />
-                            </label>
-                            <input
-                              type="text"
-                              placeholder="Condition note (e.g. scratch on handle, full battery)"
-                              value={pickupNotes[req.id] || ''}
-                              onChange={(e) => setPickupNotes((prev) => ({ ...prev, [req.id]: e.target.value }))}
-                              className="flex-1 px-3 py-1.5 text-xs rounded-xl border border-emerald-200 dark:border-emerald-800/80 bg-white dark:bg-slate-900 text-gray-800 dark:text-gray-200 placeholder-gray-400 outline-none focus:ring-1 focus:ring-emerald-500"
-                            />
-                            {pickupPhotos[req.id] && (
-                              <img
-                                src={pickupPhotos[req.id]}
-                                alt="Pickup preview"
-                                className="w-8 h-8 rounded-lg object-cover border border-emerald-400 self-center"
-                              />
-                            )}
-                          </div>
                         </div>
                       );
                     })()}
@@ -1030,35 +1001,6 @@ const Dashboard = () => {
                             </div>
                           )}
 
-                          {/* Return Condition Proof Snapshot */}
-                          <div className="pt-2 border-t border-blue-200/60 dark:border-blue-800/50 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-                            <label className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 bg-white dark:bg-slate-900 border border-dashed border-blue-400 dark:border-blue-700 rounded-xl text-xs font-medium text-blue-700 dark:text-blue-300 cursor-pointer hover:bg-blue-50 dark:hover:bg-slate-800 transition shadow-2xs">
-                              <Camera className="w-3.5 h-3.5" />
-                              <span>{uploadingReturnPhoto[req.id] ? 'Uploading...' : returnPhotos[req.id] ? '✓ Photo Snapped' : '📸 Snap Return Condition'}</span>
-                              <input
-                                type="file"
-                                accept="image/*"
-                                capture="environment"
-                                className="hidden"
-                                disabled={uploadingReturnPhoto[req.id]}
-                                onChange={(e) => e.target.files?.[0] && handlePhotoUpload(req.id, e.target.files[0], 'return')}
-                              />
-                            </label>
-                            <input
-                              type="text"
-                              placeholder="Return note (e.g. returned clean and undamaged)"
-                              value={returnNotes[req.id] || ''}
-                              onChange={(e) => setReturnNotes((prev) => ({ ...prev, [req.id]: e.target.value }))}
-                              className="flex-1 px-3 py-1.5 text-xs rounded-xl border border-blue-200 dark:border-blue-800/80 bg-white dark:bg-slate-900 text-gray-800 dark:text-gray-200 placeholder-gray-400 outline-none focus:ring-1 focus:ring-blue-500"
-                            />
-                            {returnPhotos[req.id] && (
-                              <img
-                                src={returnPhotos[req.id]}
-                                alt="Return preview"
-                                className="w-8 h-8 rounded-lg object-cover border border-blue-400 self-center"
-                              />
-                            )}
-                          </div>
                         </div>
                       );
                     })()}
