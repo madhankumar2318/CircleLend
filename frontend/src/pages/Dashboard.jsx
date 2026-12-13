@@ -535,8 +535,8 @@ const Dashboard = () => {
           );
         }
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-full bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300">
-            <KeyRound className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-full bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 whitespace-nowrap shrink-0">
+            <KeyRound className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
             Approved (Awaiting Pickup)
           </span>
         );
@@ -1439,7 +1439,7 @@ const Dashboard = () => {
                                     : '📅 Return Due Tomorrow'}
                                 </span>
                                 {hasReminder && (
-                                  <span className="px-2 py-0.5 rounded-full text-[10px] bg-amber-200 dark:bg-amber-900 text-amber-900 dark:text-amber-100 font-bold">
+                                  <span className="px-2 py-0.5 rounded-full text-[10px] bg-amber-200 dark:bg-amber-900 text-amber-900 dark:text-amber-100 font-bold whitespace-nowrap shrink-0">
                                     Reminded by Lender
                                   </span>
                                 )}
@@ -1520,7 +1520,7 @@ const Dashboard = () => {
                           </div>
                           <div>
                             <span className="inline-block px-2 py-0.5 bg-emerald-200 dark:bg-emerald-900 text-emerald-800 dark:text-emerald-200 rounded-md text-[10px] font-black uppercase tracking-wider">
-                              Pickup Handover PIN (Uber Style)
+                              Pickup Handover PIN
                             </span>
                             <div className="text-xs font-bold text-gray-900 dark:text-white mt-0.5">
                               Tell this 6-digit code to {req.ownerName} at pickup
