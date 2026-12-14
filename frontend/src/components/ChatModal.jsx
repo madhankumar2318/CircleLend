@@ -132,24 +132,30 @@ const ChatModal = ({ isOpen, onClose, request }) => {
           <div ref={messagesEndRef} />
         </div>
 
-        {/* Message Input Box */}
-        <form onSubmit={handleSendMessage} className="p-3 bg-white dark:bg-slate-900 border-t border-gray-200 dark:border-slate-800 flex gap-2">
-          <input
-            type="text"
-            value={newMessage}
-            onChange={(e) => setNewMessage(e.target.value)}
-            placeholder={`Message ${otherPartyName}...`}
-            className="flex-1 px-4 py-2.5 rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 text-xs focus:ring-2 focus:ring-emerald-500 outline-none"
-          />
-          <button
-            type="submit"
-            disabled={sending || !newMessage.trim()}
-            className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 transition disabled:opacity-50"
-          >
-            <Send className="w-3.5 h-3.5" />
-            Send
-          </button>
-        </form>
+        {/* Message Input Box (Active bookings only; read-only for completed/closed bookings) */}
+        {request.status === 'RETURNED' || request.status === 'REJECTED' || request.status === 'CANCELLED' || Boolean(request.returnedAt) ? (
+          <div className="p-3 bg-gray-50 dark:bg-slate-900 border-t border-gray-200 dark:border-slate-800 text-center text-xs text-gray-500 dark:text-gray-400 font-medium">
+            Booking completed — chat is read-only.
+          </div>
+        ) : (
+          <form onSubmit={handleSendMessage} className="p-3 bg-white dark:bg-slate-900 border-t border-gray-200 dark:border-slate-800 flex gap-2">
+            <input
+              type="text"
+              value={newMessage}
+              onChange={(e) => setNewMessage(e.target.value)}
+              placeholder={`Message ${otherPartyName}...`}
+              className="flex-1 px-4 py-2.5 rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 text-xs focus:ring-2 focus:ring-emerald-500 outline-none"
+            />
+            <button
+              type="submit"
+              disabled={sending || !newMessage.trim()}
+              className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 transition disabled:opacity-50"
+            >
+              <Send className="w-3.5 h-3.5" />
+              Send
+            </button>
+          </form>
+        )}
       </div>
     </div>
   );
