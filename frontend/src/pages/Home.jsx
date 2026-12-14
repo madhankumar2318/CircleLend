@@ -18,7 +18,7 @@ import {
 import FavoriteButton from '../components/FavoriteButton';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
-import { calculateSmartDistance } from '../utils/geo';
+import { calculateSmartDistance, getShortLocality } from '../utils/geo';
 import { ItemCardSkeleton } from '../components/SkeletonCard';
 import VoiceSearchModal from '../components/VoiceSearchModal';
 import { resolveItemImageUrl, handleImageError } from '../utils/imageUtils';
@@ -83,6 +83,7 @@ const Home = () => {
   const [sortBy, setSortBy] = useState('newest'); // 'newest' | 'nearest' | 'rating'
   const [isSearchFocused, setIsSearchFocused] = useState(false);
   const searchContainerRef = useRef(null);
+  const fetchSeqRef = useRef(0);
 
   // Multilingual Voice Search States
   const [isVoiceModalOpen, setIsVoiceModalOpen] = useState(false);
@@ -118,6 +119,7 @@ const Home = () => {
   };
 
   const fetchItems = async (customQuery = null) => {
+    const seq = ++fetchSeqRef.current;
     setLoading(true);
     try {
       const params = {};
@@ -132,11 +134,17 @@ const Home = () => {
         params.location = selectedLocation.value;
       }
       const response = await api.get('/items', { params });
-      setItems(response.data);
+      if (seq === fetchSeqRef.current) {
+        setItems(response.data);
+      }
     } catch (err) {
-      console.error('Failed to load items', err);
+      if (seq === fetchSeqRef.current) {
+        console.error('Failed to load items', err);
+      }
     } finally {
-      setLoading(false);
+      if (seq === fetchSeqRef.current) {
+        setLoading(false);
+      }
     }
   };
 
@@ -148,9 +156,14 @@ const Home = () => {
     fetchItems(mappedResult.combinedQuery || query);
   };
 
+  const hasRadiusFilter = Boolean(distanceRadius);
+  const locationFetchKey = hasRadiusFilter
+    ? 'RADIUS_MODE'
+    : `${selectedLocation?.type || 'ALL'}:${selectedLocation?.value || ''}`;
+
   useEffect(() => {
     fetchItems();
-  }, [selectedCategory, selectedLocation, Boolean(distanceRadius)]);
+  }, [selectedCategory, hasRadiusFilter, locationFetchKey]);
 
   // Handle clicking outside autocomplete dropdown to close it
   useEffect(() => {
@@ -223,10 +236,15 @@ const Home = () => {
 
   const handleRadiusClick = (radiusVal) => {
     setDistanceRadius(radiusVal);
-    // If user clicks a specific radius but hasn't set their town/PIN, prompt location selection modal
-    if (radiusVal && (!userCoords?.latitude || !userCoords?.longitude)) {
+    // If user clicks a specific radius while on "All India", prompt location selection modal
+    if (radiusVal && selectedLocation?.type === 'ALL' && (!userCoords?.latitude || !userCoords?.longitude)) {
       setIsModalOpen(true);
     }
+  };
+
+  const handleShowAll = () => {
+    setDistanceRadius(null);
+    clearLocation();
   };
 
   const getStatusBadge = (item) => {
@@ -482,7 +500,7 @@ const Home = () => {
               <span className="text-gray-300 dark:text-gray-700">|</span>
               <button
                 type="button"
-                onClick={clearLocation}
+                onClick={handleShowAll}
                 className="text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200"
               >
                 Show All
@@ -639,7 +657,7 @@ const Home = () => {
                 </Link>
                 <button
                   type="button"
-                  onClick={clearLocation}
+                  onClick={handleShowAll}
                   className="px-4 py-2 bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-gray-200 rounded-xl text-sm font-medium hover:bg-gray-200 dark:hover:bg-slate-700 transition"
                 >
                   View Nationwide Items
@@ -731,10 +749,7 @@ const Home = () => {
                       <div className="flex items-center gap-1 truncate min-w-0">
                         <MapPin className="w-3.5 h-3.5 text-gray-400 flex-shrink-0" />
                         <span className="truncate">
-                          {(() => {
-                            const parts = (item.location || '').split(',').map((s) => s.trim()).filter(Boolean);
-                            return parts.length > 1 && /^\d+[/\-\w]*$/.test(parts[0]) ? parts[1] : (parts[0] || 'Local Community');
-                          })()}
+                          {getShortLocality(item.location) || 'Local Community'}
                         </span>
                       </div>
                       <span className="font-bold text-emerald-600 dark:text-emerald-400 shrink-0">

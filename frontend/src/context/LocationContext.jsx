@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
 import { INDIAN_LOCATIONS } from '../data/indianLocations';
 import { PIN_PREFIX_COORDINATES, resolveLocationCoordinates } from '../utils/geo';
 
@@ -12,6 +12,105 @@ const DEFAULT_LOCATION = {
 
 const STORAGE_KEY = 'shareit_user_location';
 const LAST_COORDS_KEY = 'shareit_last_coords';
+const CURRENT_COORD_VERSION = 2;
+
+const hasValidCoords = (coords) =>
+  coords &&
+  coords.latitude != null &&
+  coords.longitude != null &&
+  !isNaN(Number(coords.latitude)) &&
+  !isNaN(Number(coords.longitude)) &&
+  Number(coords.latitude) !== 0 &&
+  Number(coords.longitude) !== 0;
+
+/**
+ * Resolves synchronous curated coordinates for a location object and upgrades
+ * stale cached localStorage entries when CURRENT_COORD_VERSION changes.
+ */
+const hydrateLocationWithCoords = (loc) => {
+  if (!loc || loc.type === 'ALL') return loc;
+
+  if (loc.source === 'gps' && hasValidCoords(loc.coordinates)) {
+    return { ...loc, coordPrecision: 'exact', coordVersion: CURRENT_COORD_VERSION };
+  }
+
+  // Keep already-verified exact Nominatim coordinates matching current schema version
+  if (
+    loc.coordVersion === CURRENT_COORD_VERSION &&
+    loc.coordPrecision === 'exact' &&
+    hasValidCoords(loc.coordinates)
+  ) {
+    return loc;
+  }
+
+  if (loc.type === 'PINCODE' && loc.value) {
+    const pin = String(loc.value).replace(/\D/g, '').slice(0, 6);
+    if (PIN_PREFIX_COORDINATES[pin]) {
+      return {
+        ...loc,
+        coordinates: {
+          latitude: PIN_PREFIX_COORDINATES[pin].lat,
+          longitude: PIN_PREFIX_COORDINATES[pin].lng,
+        },
+        coordPrecision: 'exact',
+        coordVersion: CURRENT_COORD_VERSION,
+      };
+    }
+
+    // Use 3-digit PIN prefix or town/district as provisional coords while Nominatim resolves the exact PIN
+    const prefix3 = pin.slice(0, 3);
+    if (PIN_PREFIX_COORDINATES[prefix3]) {
+      return {
+        ...loc,
+        coordinates: {
+          latitude: PIN_PREFIX_COORDINATES[prefix3].lat,
+          longitude: PIN_PREFIX_COORDINATES[prefix3].lng,
+        },
+        coordPrecision: 'prefix',
+        coordVersion: CURRENT_COORD_VERSION,
+      };
+    }
+
+    const townCoords = loc.district ? resolveLocationCoordinates(loc.district, null, false) : null;
+    if (townCoords) {
+      return {
+        ...loc,
+        coordinates: { latitude: townCoords.lat, longitude: townCoords.lng },
+        coordPrecision: 'approx',
+        coordVersion: CURRENT_COORD_VERSION,
+      };
+    }
+
+    return {
+      ...loc,
+      coordinates: null,
+      coordPrecision: 'none',
+      coordVersion: CURRENT_COORD_VERSION,
+    };
+  }
+
+  if (loc.value) {
+    const coords = resolveLocationCoordinates(loc.value, null, false);
+    if (coords) {
+      return {
+        ...loc,
+        coordinates: {
+          latitude: coords.lat,
+          longitude: coords.lng,
+        },
+        coordPrecision: 'exact',
+        coordVersion: CURRENT_COORD_VERSION,
+      };
+    }
+  }
+
+  return {
+    ...loc,
+    coordinates: hasValidCoords(loc.coordinates) ? loc.coordinates : null,
+    coordPrecision: hasValidCoords(loc.coordinates) ? 'approx' : 'none',
+    coordVersion: CURRENT_COORD_VERSION,
+  };
+};
 
 // Helper to intelligently match reverse-geocoded city/district with our Indian directory
 const matchIndianLocation = (districtName, stateName) => {
@@ -62,7 +161,7 @@ export const LocationProvider = ({ children }) => {
           localStorage.removeItem(STORAGE_KEY);
           return DEFAULT_LOCATION;
         }
-        return parsed;
+        return hydrateLocationWithCoords(parsed);
       }
     } catch (e) {
       console.error('Failed to parse saved location', e);
@@ -74,6 +173,7 @@ export const LocationProvider = ({ children }) => {
   const [detectingStatus, setDetectingStatus] = useState('');
   const [locationError, setLocationError] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const geocodeCacheRef = useRef({});
 
   // Keep localStorage synchronized
   useEffect(() => {
@@ -88,32 +188,91 @@ export const LocationProvider = ({ children }) => {
     }
   }, [selectedLocation]);
 
-  const setLocation = (loc) => {
-    if (loc && !loc.coordinates) {
-      if (loc.type === 'PINCODE' && loc.value) {
-        const pin = String(loc.value).replace(/\D/g, '').slice(0, 6);
-        if (PIN_PREFIX_COORDINATES[pin]) {
-          loc.coordinates = {
-            latitude: PIN_PREFIX_COORDINATES[pin].lat,
-            longitude: PIN_PREFIX_COORDINATES[pin].lng,
-          };
-        } else if (PIN_PREFIX_COORDINATES[pin.slice(0, 3)]) {
-          loc.coordinates = {
-            latitude: PIN_PREFIX_COORDINATES[pin.slice(0, 3)].lat,
-            longitude: PIN_PREFIX_COORDINATES[pin.slice(0, 3)].lng,
-          };
-        }
-      } else if (loc.value) {
-        const coords = resolveLocationCoordinates(loc.value);
-        if (coords) {
-          loc.coordinates = {
-            latitude: coords.lat,
-            longitude: coords.lng,
-          };
-        }
-      }
+  // Background precision geocoding for any unmapped Indian PIN code or district
+  useEffect(() => {
+    if (!selectedLocation || selectedLocation.type === 'ALL' || selectedLocation.coordPrecision === 'exact') {
+      return;
     }
-    setSelectedLocation(loc);
+
+    const targetType = selectedLocation.type;
+    const targetValue = selectedLocation.value;
+    const targetDistrict = selectedLocation.district;
+    const targetState = selectedLocation.state;
+    const targetLabel = selectedLocation.label;
+    const cacheKey = `${targetType}:${targetValue}`;
+
+    if (geocodeCacheRef.current[cacheKey]) {
+      const cached = geocodeCacheRef.current[cacheKey];
+      queueMicrotask(() => {
+        setSelectedLocation((prev) =>
+          prev && prev.type === targetType && prev.value === targetValue
+            ? { ...prev, coordinates: cached, coordPrecision: 'exact', coordVersion: CURRENT_COORD_VERSION }
+            : prev
+        );
+      });
+      return;
+    }
+
+    const controller = new AbortController();
+    const resolveAsync = async () => {
+      try {
+        let result = null;
+        if (targetType === 'PINCODE') {
+          const pin = String(targetValue || '').replace(/\D/g, '').slice(0, 6);
+          if (pin.length === 6) {
+            const res = await fetch(
+              `https://nominatim.openstreetmap.org/search?postalcode=${pin}&country=India&format=json&limit=1`,
+              { signal: controller.signal }
+            );
+            if (res.ok) {
+              const data = await res.json();
+              if (data?.[0]?.lat && data?.[0]?.lon) {
+                result = { latitude: parseFloat(data[0].lat), longitude: parseFloat(data[0].lon) };
+              }
+            }
+          }
+        }
+
+        if (!result) {
+          const q =
+            targetType === 'PINCODE'
+              ? [targetDistrict, targetState, targetValue, 'India'].filter(Boolean).join(', ')
+              : [targetLabel || targetValue, 'India'].filter(Boolean).join(', ');
+          if (q) {
+            const res = await fetch(
+              `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&format=json&limit=1&countrycodes=in`,
+              { signal: controller.signal }
+            );
+            if (res.ok) {
+              const data = await res.json();
+              if (data?.[0]?.lat && data?.[0]?.lon) {
+                result = { latitude: parseFloat(data[0].lat), longitude: parseFloat(data[0].lon) };
+              }
+            }
+          }
+        }
+
+        if (result && !controller.signal.aborted) {
+          geocodeCacheRef.current[cacheKey] = result;
+          setSelectedLocation((prev) =>
+            prev && prev.type === targetType && prev.value === targetValue
+              ? { ...prev, coordinates: result, coordPrecision: 'exact', coordVersion: CURRENT_COORD_VERSION }
+              : prev
+          );
+        }
+      } catch {
+        // Non-blocking fallback: keeps synchronous curated/prefix coordinates
+      }
+    };
+
+    resolveAsync();
+    return () => controller.abort();
+  }, [
+    selectedLocation,
+  ]);
+
+  const setLocation = (loc) => {
+    setSelectedLocation(hydrateLocationWithCoords(loc));
     setLocationError('');
   };
 
@@ -157,6 +316,9 @@ export const LocationProvider = ({ children }) => {
             state: finalState,
             postcode: postcode,
             coordinates: { latitude, longitude },
+            source: 'gps',
+            coordPrecision: 'exact',
+            coordVersion: CURRENT_COORD_VERSION,
           };
         }
       }
@@ -197,6 +359,9 @@ export const LocationProvider = ({ children }) => {
             state: finalState,
             postcode: postcode,
             coordinates: { latitude, longitude },
+            source: 'gps',
+            coordPrecision: 'exact',
+            coordVersion: CURRENT_COORD_VERSION,
           };
         } else if (postcode) {
           return {
@@ -206,6 +371,9 @@ export const LocationProvider = ({ children }) => {
             state: finalState,
             postcode: postcode,
             coordinates: { latitude, longitude },
+            source: 'gps',
+            coordPrecision: 'exact',
+            coordVersion: CURRENT_COORD_VERSION,
           };
         }
       }
@@ -386,7 +554,7 @@ export const LocationProvider = ({ children }) => {
           return { success: false, error: fallbackMsg };
         }
 
-        setSelectedLocation(detectedLoc);
+        setSelectedLocation(hydrateLocationWithCoords(detectedLoc));
         setDetectingStatus('Location detected! 🎯');
         setDetectingLocation(false);
         return { success: true, location: detectedLoc };

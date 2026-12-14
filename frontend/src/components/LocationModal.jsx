@@ -33,11 +33,13 @@ const LocationModal = () => {
 
   const [searchQuery, setSearchQuery] = useState('');
   const [pinPlace, setPinPlace] = useState('');
+  const [pinMeta, setPinMeta] = useState(null);
 
   useEffect(() => {
     const trimmed = searchQuery.trim();
     if (!/^\d{6}$/.test(trimmed)) {
       setPinPlace('');
+      setPinMeta(null);
       return;
     }
     let cancelled = false;
@@ -53,12 +55,21 @@ const LocationModal = () => {
           const town = po.Name || (po.Block && po.Block !== 'NA' ? po.Block : '');
           const parts = [town, po.District, po.State].filter(Boolean);
           setPinPlace([...new Set(parts)].join(', '));
+          setPinMeta({
+            town,
+            district: po.District || '',
+            state: po.State || '',
+          });
         } else {
           setPinPlace('');
+          setPinMeta(null);
         }
       })
       .catch(() => {
-        if (!cancelled) setPinPlace('');
+        if (!cancelled) {
+          setPinPlace('');
+          setPinMeta(null);
+        }
       });
     return () => {
       cancelled = true;
@@ -130,6 +141,8 @@ const LocationModal = () => {
       type: 'PINCODE',
       value: pin,
       label: `PIN ${pin}`,
+      district: pinMeta?.town || pinMeta?.district || undefined,
+      state: pinMeta?.state || undefined,
     });
     setIsModalOpen(false);
     setSearchQuery('');

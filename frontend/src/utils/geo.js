@@ -172,12 +172,15 @@ export function calculateDistanceKm(lat1, lon1, lat2, lon2) {
 
 /**
  * Extracts a concise human-readable locality or town name from an address string.
- * Example: "Musiri, Tiruchirappalli, Tamil Nadu (621211)" -> "Musiri"
+ * Skips leading street/house numbers (e.g. "45/2, Salem main road, ..." -> "Salem main road").
  */
 export function getShortLocality(locationStr) {
   if (!locationStr) return '';
   const clean = locationStr.replace(/\(\d{6}\)/g, '').trim();
   const parts = clean.split(',').map((p) => p.trim()).filter(Boolean);
+  if (parts.length > 1 && /^\d+[/\-\w]*$/.test(parts[0])) {
+    return parts[1];
+  }
   if (parts.length > 0) {
     return parts[0];
   }
@@ -211,39 +214,76 @@ export function formatDistance(distanceKm, localityName = '') {
 }
 
 /**
- * Resolves reliable coordinates for any location string.
- * Integrates town/taluk names, PIN codes, regional centroids, and handles stale default coordinate overrides.
+ * Matches a location string against KNOWN_COORDINATES, preferring exact comma-separated
+ * parts (town before district) over loose substring matches.
  */
-export function resolveLocationCoordinates(locationStr, userCoords = null) {
+export function matchKnownCoordinate(locationStr) {
   const loc = (locationStr || '').toLowerCase().trim();
   if (!loc) return null;
 
-  // 1. Direct PIN code extraction (6 digits)
-  const pinMatch = loc.match(/\b([1-9][0-9]{5})\b/);
-  if (pinMatch) {
-    const pin = pinMatch[1];
-    if (PIN_PREFIX_COORDINATES[pin]) {
-      return { ...PIN_PREFIX_COORDINATES[pin] };
+  const parts = loc
+    .replace(/\(\d{6}\)/g, '')
+    .split(',')
+    .map((p) => p.trim())
+    .filter(Boolean);
+
+  for (const part of parts) {
+    if (KNOWN_COORDINATES[part]) {
+      return { ...KNOWN_COORDINATES[part] };
     }
+  }
+
+  // Fallback substring check, preferring longer (more specific) keys first
+  const sortedEntries = Object.entries(KNOWN_COORDINATES).sort((a, b) => b[0].length - a[0].length);
+  for (const [key, coords] of sortedEntries) {
+    const escaped = key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    if (new RegExp(`\\b${escaped}\\b`, 'i').test(loc)) {
+      return { ...coords };
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Resolves reliable coordinates for any location string.
+ * Integrates exact 6-digit PINs, town/taluk names, regional centroids, and optional fallbacks.
+ */
+export function resolveLocationCoordinates(locationStr, userCoords = null, allowFallback = true) {
+  const loc = (locationStr || '').toLowerCase().trim();
+  if (!loc) return null;
+
+  // 1. Exact 6-digit PIN code match
+  const pinMatch = loc.match(/\b([1-9][0-9]{5})\b/);
+  const pin = pinMatch ? pinMatch[1] : null;
+  if (pin && PIN_PREFIX_COORDINATES[pin]) {
+    return { ...PIN_PREFIX_COORDINATES[pin] };
+  }
+
+  // 2. High-precision town / district search in KNOWN_COORDINATES (checked before broad 3-digit PIN prefix)
+  const known = matchKnownCoordinate(loc);
+  if (known) {
+    return known;
+  }
+
+  // 3. Regional 3-digit PIN prefix centroid
+  if (pin) {
     const prefix3 = pin.slice(0, 3);
     if (PIN_PREFIX_COORDINATES[prefix3]) {
       return { ...PIN_PREFIX_COORDINATES[prefix3] };
     }
   }
 
-  // 2. High-precision town / district search in KNOWN_COORDINATES
-  for (const [key, coords] of Object.entries(KNOWN_COORDINATES)) {
-    if (loc.includes(key)) {
-      return { ...coords };
-    }
+  if (!allowFallback) {
+    return null;
   }
 
-  // 3. If userCoords is present and location contains matching state
+  // 4. If userCoords is present
   if (userCoords?.latitude && userCoords?.longitude) {
     return { lat: Number(userCoords.latitude), lng: Number(userCoords.longitude) };
   }
 
-  // 4. Regional fallback if "tamil nadu" is mentioned
+  // 5. Regional fallback if "tamil nadu" is mentioned
   if (loc.includes('tamil') || loc.includes('nadu')) {
     return { lat: 10.7905, lng: 78.7047 }; // Centered at Tiruchirappalli (geographical center of TN)
   }
@@ -295,14 +335,7 @@ export function getItemCoordinates(item) {
     }
   }
 
-  // PRIORITY 2: Town / Taluk Centroid Fallback (only when item has no valid GPS)
-  for (const [key, coords] of Object.entries(KNOWN_COORDINATES)) {
-    if (key !== 'tiruchirappalli' && key !== 'trichy' && key !== 'chennai' && key !== 'bangalore' && loc.includes(key)) {
-      return { ...coords };
-    }
-  }
-
-  // PRIORITY 3: Address / PIN resolution
+  // PRIORITY 2: Address / PIN & exact town/district resolution
   const resolved = resolveLocationCoordinates(item.location);
   if (resolved) {
     return { ...resolved };
@@ -334,14 +367,19 @@ export function calculateSmartDistance(userCoords, item, userLocationLabel = '')
   const itemLoc = (item.location || '').toLowerCase();
   const userLoc = (userLocationLabel || '').toLowerCase();
 
-  // Check if both user and item share the exact same town/locality or PIN code
+  // Extract 6-digit PIN codes for exact same-PIN neighborhood matching across India
+  const itemPin = itemLoc.match(/\b([1-9][0-9]{5})\b/)?.[1];
+  const userPin = userLoc.match(/\b([1-9][0-9]{5})\b/)?.[1];
+
+  // Check if both user and item share the exact same PIN code or town/locality
   const isSameTown =
+    (itemPin && userPin && itemPin === userPin) ||
     (itemLoc.includes('musiri') && userLoc.includes('musiri')) ||
-    (itemLoc.includes('621211') && userLoc.includes('621211')) ||
     (userLoc && itemLoc && (
-      (userLoc.includes('trichy') && itemLoc.includes('trichy')) ||
-      (userLoc.includes('tiruchirappalli') && itemLoc.includes('tiruchirappalli')) ||
-      (userLoc.includes('srirangam') && itemLoc.includes('srirangam'))
+      (userLoc.includes('srirangam') && itemLoc.includes('srirangam')) ||
+      (userLoc.includes('kulithalai') && itemLoc.includes('kulithalai')) ||
+      (userLoc.includes('trichy') && itemLoc.includes('trichy') && !itemLoc.includes('musiri')) ||
+      (userLoc.includes('tiruchirappalli') && itemLoc.includes('tiruchirappalli') && !itemLoc.includes('musiri'))
     ));
 
   // If both user and item are in the same town or neighborhood:

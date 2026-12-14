@@ -273,8 +273,27 @@ const AddItem = () => {
 
       if (locationData.pincode && PIN_PREFIX_COORDINATES[locationData.pincode]) {
         sampleCoords = { ...PIN_PREFIX_COORDINATES[locationData.pincode] };
-      } else if (locationData.pincode && PIN_PREFIX_COORDINATES[locationData.pincode.slice(0, 3)]) {
-        sampleCoords = { ...PIN_PREFIX_COORDINATES[locationData.pincode.slice(0, 3)] };
+      }
+
+      if (!sampleCoords && locationData.pincode && locationData.pincode.length === 6) {
+        try {
+          const controller = new AbortController();
+          const timeoutId = setTimeout(() => controller.abort(), 2000);
+          const pinRes = await fetch(
+            `https://nominatim.openstreetmap.org/search?postalcode=${locationData.pincode}&country=India&format=json&limit=1`,
+            { signal: controller.signal }
+          );
+          clearTimeout(timeoutId);
+          if (pinRes.ok) {
+            const pinData = await pinRes.json();
+            if (pinData && pinData[0]?.lat && pinData[0]?.lon) {
+              sampleCoords = {
+                lat: parseFloat(pinData[0].lat),
+                lng: parseFloat(pinData[0].lon),
+              };
+            }
+          }
+        } catch {}
       }
 
       if (!sampleCoords) {
