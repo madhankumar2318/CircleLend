@@ -45,7 +45,10 @@ const LocationModal = () => {
       .then((res) => res.json())
       .then((data) => {
         if (cancelled) return;
-        const po = Array.isArray(data) && data[0]?.Status === 'Success' && data[0]?.PostOffice?.[0];
+        const poList = Array.isArray(data) && data[0]?.Status === 'Success' && data[0]?.PostOffice;
+        const po = Array.isArray(poList)
+          ? poList.find((p) => p.BranchType === 'Sub Post Office' || p.BranchType === 'Head Post Office') || poList[0]
+          : null;
         if (po) {
           const town = po.Name || (po.Block && po.Block !== 'NA' ? po.Block : '');
           const parts = [town, po.District, po.State].filter(Boolean);
