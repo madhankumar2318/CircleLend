@@ -141,15 +141,15 @@ const FinancialSummaryCard = ({ req, isLender, onSettleRefund, isSettling }) => 
 
       {/* Grid of values */}
       <div className="grid grid-cols-3 gap-2 text-center font-mono">
-        <div className="p-2 bg-white/90 dark:bg-slate-900/70 rounded-lg border border-slate-200 dark:border-slate-700/60">
+        <div className="p-2 bg-white/90 dark:bg-slate-900/70 rounded-lg border border-slate-200 dark:border-slate-700/60 flex flex-col items-center justify-center">
           <div className="text-[10px] uppercase font-bold text-gray-500 dark:text-gray-400">Advance Deposit</div>
           <div className="text-xs font-black text-slate-800 dark:text-slate-100">₹{deposit}</div>
         </div>
-        <div className="p-2 bg-white/90 dark:bg-slate-900/70 rounded-lg border border-slate-200 dark:border-slate-700/60">
+        <div className="p-2 bg-white/90 dark:bg-slate-900/70 rounded-lg border border-slate-200 dark:border-slate-700/60 flex flex-col items-center justify-center">
           <div className="text-[10px] uppercase font-bold text-gray-500 dark:text-gray-400">Rental Fee ({days}d)</div>
           <div className="text-xs font-black text-rose-600 dark:text-rose-400">₹{fee}</div>
         </div>
-        <div className="p-2 bg-emerald-50 dark:bg-emerald-950/60 rounded-lg border border-emerald-300 dark:border-emerald-800">
+        <div className="p-2 bg-emerald-50 dark:bg-emerald-950/60 rounded-lg border border-emerald-300 dark:border-emerald-800 flex flex-col items-center justify-center">
           <div className="text-[10px] uppercase font-bold text-emerald-700 dark:text-emerald-300">Net Refund</div>
           <div className="text-xs font-black text-emerald-700 dark:text-emerald-300">₹{refund}</div>
         </div>
