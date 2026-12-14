@@ -131,6 +131,7 @@ export const PIN_PREFIX_COORDINATES = {
   '636': { lat: 11.6643, lng: 78.1460 },    // Salem
   '638': { lat: 11.3410, lng: 77.7172 },    // Erode
   '600': { lat: 13.0827, lng: 80.2707 },    // Chennai
+  '639104': { lat: 10.9351, lng: 78.4215 }, // Kulithalai
   '639': { lat: 10.9601, lng: 78.0766 },    // Karur / Kulithalai
   '637': { lat: 11.2189, lng: 78.1674 },    // Namakkal
   '613': { lat: 10.7870, lng: 79.1378 },    // Thanjavur
