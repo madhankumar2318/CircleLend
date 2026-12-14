@@ -708,7 +708,7 @@ const Dashboard = () => {
                         )}
                         <span className="flex items-center gap-1">
                           <Calendar className="w-3.5 h-3.5 text-gray-400" />
-                          Period: {req.startDate} to {req.endDate}
+                          Period: {formatDateDMY(req.startDate)} to {formatDateDMY(req.endDate)}
                         </span>
                       </div>
 
