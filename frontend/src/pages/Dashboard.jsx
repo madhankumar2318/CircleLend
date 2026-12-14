@@ -690,7 +690,7 @@ const Dashboard = () => {
                 {receivedRequests.filter((r) => r.status !== 'RETURNED' && r.status !== 'REJECTED' && r.status !== 'CANCELLED' && !r.returnedAt).map((req) => (
                   <div
                     key={req.id}
-                    className="p-5 bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4"
+                    className="p-5 bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-xs flex flex-col md:flex-row md:items-end justify-between gap-4"
                   >
                     <div className="space-y-3 flex-1">
                       <div className="flex flex-wrap items-center gap-2 sm:gap-3">
@@ -1226,7 +1226,7 @@ const Dashboard = () => {
               {myBorrowRequests.filter((r) => r.status !== 'RETURNED' && r.status !== 'REJECTED' && r.status !== 'CANCELLED' && !r.returnedAt).map((req) => (
                 <div
                   key={req.id}
-                  className="p-5 bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4"
+                  className="p-5 bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-sm flex flex-col md:flex-row md:items-end justify-between gap-4"
                 >
                   <div className="space-y-3 flex-1">
                     <div className="flex items-center gap-3">
