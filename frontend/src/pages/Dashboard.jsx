@@ -221,6 +221,8 @@ const Dashboard = () => {
   const [photoFile, setPhotoFile] = useState(null);
   const [photoPreview, setPhotoPreview] = useState('');
   const [savingPhoto, setSavingPhoto] = useState(false);
+  const [deletingItem, setDeletingItem] = useState(null);
+  const [deletingLoading, setDeletingLoading] = useState(false);
 
   const handleOpenPhotoEdit = (item) => {
     setEditingPhotoItem(item);
@@ -1187,7 +1189,7 @@ const Dashboard = () => {
                         </button>
                         <button
                           type="button"
-                          onClick={() => handleDeleteItem(item.id)}
+                          onClick={() => setDeletingItem(item)}
                           className="text-xs text-red-500 hover:text-red-700 flex items-center gap-1"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -1955,6 +1957,54 @@ const Dashboard = () => {
         );
       })()}
     </div>
+
+      {/* Delete Item Confirmation Modal */}
+      {deletingItem && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
+          onClick={() => !deletingLoading && setDeletingItem(null)}
+        >
+          <div
+            className="bg-white dark:bg-slate-900 w-full max-w-sm rounded-2xl p-6 shadow-2xl border border-gray-200 dark:border-slate-800 space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-red-100 dark:bg-red-950/60 text-red-600 dark:text-red-400 flex items-center justify-center shrink-0">
+                <Trash2 className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="font-bold text-gray-900 dark:text-white text-base">Delete Item?</h3>
+                <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                  Do you want to delete <strong className="text-gray-800 dark:text-gray-200">{deletingItem.title}</strong>? This action cannot be undone.
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center justify-end gap-2.5 pt-2">
+              <button
+                type="button"
+                disabled={deletingLoading}
+                onClick={() => setDeletingItem(null)}
+                className="px-4 py-2 rounded-xl text-xs font-semibold bg-gray-100 dark:bg-slate-800 hover:bg-gray-200 dark:hover:bg-slate-700 text-gray-700 dark:text-gray-300 transition disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deletingLoading}
+                onClick={async () => {
+                  setDeletingLoading(true);
+                  await handleDeleteItem(deletingItem.id);
+                  setDeletingLoading(false);
+                  setDeletingItem(null);
+                }}
+                className="px-4 py-2 rounded-xl text-xs font-bold bg-red-600 hover:bg-red-700 text-white shadow-xs transition disabled:opacity-50"
+              >
+                {deletingLoading ? 'Deleting...' : 'Confirm Delete'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* 1-Click Quick Re-Borrow Modal */}
       <QuickReborrowModal
