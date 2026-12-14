@@ -839,7 +839,7 @@ const Dashboard = () => {
                                 <span>🚨 Security Lockout: 5 failed PIN attempts reached. Handover locked until {new Date(req.pickupLockoutUntil).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}.</span>
                               </div>
                             )}
-                            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+                            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 md:py-1.5">
                               <div className="flex items-center gap-2.5">
                                 <div className="p-2 bg-emerald-600 text-white rounded-lg shadow-xs flex-shrink-0">
                                   <KeyRound className="w-4 h-4" />
@@ -921,7 +921,7 @@ const Dashboard = () => {
                                 <span>🚨 Security Lockout: 5 failed Return PIN attempts reached. Return verification locked until {new Date(req.returnLockoutUntil).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}.</span>
                               </div>
                             )}
-                            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+                            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 md:py-1.5">
                               <div className="flex items-center gap-2.5">
                                 <div className="p-2 bg-blue-600 text-white rounded-lg shadow-xs flex-shrink-0">
                                   <ShieldCheck className="w-4 h-4" />
