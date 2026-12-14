@@ -1639,7 +1639,7 @@ const Dashboard = () => {
                     key={`${req._role}-${req.id}`}
                     className="bg-white dark:bg-slate-900 p-4 sm:p-6 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-xs space-y-4"
                   >
-                    <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                    <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
                       <div className="space-y-2.5 flex-1">
                         <div className="flex items-center gap-2.5 flex-wrap">
                           <span className="font-bold text-gray-900 dark:text-white text-base sm:text-lg">
@@ -1863,7 +1863,7 @@ const Dashboard = () => {
                     key={`${req._role}-${req.id}`}
                     className="bg-white dark:bg-slate-900 p-4 sm:p-6 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-xs space-y-4"
                   >
-                    <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                    <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
                       <div className="space-y-2.5 flex-1">
                         <div className="flex items-center gap-2.5 flex-wrap">
                           <span className="font-bold text-gray-900 dark:text-white text-base sm:text-lg">
