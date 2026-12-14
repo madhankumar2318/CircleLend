@@ -128,7 +128,7 @@ const Home = () => {
       if (queryToSearch && queryToSearch.trim()) {
         params.search = queryToSearch.trim();
       }
-      if (selectedLocation && selectedLocation.type !== 'ALL' && selectedLocation.value) {
+      if (selectedLocation && selectedLocation.type !== 'ALL' && selectedLocation.value && !distanceRadius) {
         params.location = selectedLocation.value;
       }
       const response = await api.get('/items', { params });
@@ -150,7 +150,7 @@ const Home = () => {
 
   useEffect(() => {
     fetchItems();
-  }, [selectedCategory, selectedLocation]);
+  }, [selectedCategory, selectedLocation, Boolean(distanceRadius)]);
 
   // Handle clicking outside autocomplete dropdown to close it
   useEffect(() => {
