@@ -47,7 +47,7 @@ const LocationModal = () => {
         if (cancelled) return;
         const po = Array.isArray(data) && data[0]?.Status === 'Success' && data[0]?.PostOffice?.[0];
         if (po) {
-          const town = po.Block && po.Block !== 'NA' ? po.Block : po.Name;
+          const town = po.Name || (po.Block && po.Block !== 'NA' ? po.Block : '');
           const parts = [town, po.District, po.State].filter(Boolean);
           setPinPlace([...new Set(parts)].join(', '));
         } else {
