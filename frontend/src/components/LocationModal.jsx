@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useLocationFilter } from '../context/LocationContext';
 import { INDIAN_LOCATIONS } from '../data/indianLocations';
 import { 
@@ -32,6 +32,35 @@ const LocationModal = () => {
   } = useLocationFilter();
 
   const [searchQuery, setSearchQuery] = useState('');
+  const [pinPlace, setPinPlace] = useState('');
+
+  useEffect(() => {
+    const trimmed = searchQuery.trim();
+    if (!/^\d{6}$/.test(trimmed)) {
+      setPinPlace('');
+      return;
+    }
+    let cancelled = false;
+    fetch(`https://api.postalpincode.in/pincode/${trimmed}`)
+      .then((res) => res.json())
+      .then((data) => {
+        if (cancelled) return;
+        const po = Array.isArray(data) && data[0]?.Status === 'Success' && data[0]?.PostOffice?.[0];
+        if (po) {
+          const town = po.Block && po.Block !== 'NA' ? po.Block : po.Name;
+          const parts = [town, po.District, po.State].filter(Boolean);
+          setPinPlace([...new Set(parts)].join(', '));
+        } else {
+          setPinPlace('');
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setPinPlace('');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [searchQuery]);
 
   // Comprehensive list of Indian localities & districts for instant search
   const allDistricts = useMemo(() => {
@@ -159,7 +188,15 @@ const LocationModal = () => {
                 onClick={() => handleSelectPincode(searchQuery.trim())}
                 className="w-full mt-2 p-2.5 text-left text-xs bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 font-medium rounded-xl border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100 transition flex items-center justify-between"
               >
-                <span>Filter items matching PIN code: <strong>{searchQuery.trim()}</strong></span>
+                <span>
+                  {pinPlace ? (
+                    <>
+                      <strong className="font-bold">{pinPlace}</strong> ({searchQuery.trim()})
+                    </>
+                  ) : (
+                    <>Filter items matching PIN code: <strong>{searchQuery.trim()}</strong></>
+                  )}
+                </span>
                 <span className="font-bold">Apply &rarr;</span>
               </button>
             )}
