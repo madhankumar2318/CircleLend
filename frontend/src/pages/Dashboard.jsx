@@ -1007,7 +1007,7 @@ const Dashboard = () => {
                     </div>
 
                     {/* Lender Action Buttons */}
-                    <div className="flex flex-wrap items-center gap-2 w-full md:w-auto justify-start md:justify-end">
+                    <div className="flex flex-wrap md:grid md:grid-cols-2 items-center gap-2 w-full md:w-auto shrink-0">
                       {/* Condition Snapshots Button: active bookings, or returned bookings that have uploaded photos */}
                       {(((req.status !== 'RETURNED' && !req.returnedAt) && (req.status === 'ACCEPTED' || req.status === 'BORROWED' || req.handoverAt)) || req.pickupPhotoUrl || req.returnPhotoUrl) && (
                         <button
