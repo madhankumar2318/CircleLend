@@ -1,0 +1,167 @@
+package com.shareit.service;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
+
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Base64;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Automated content safety moderation backed by OpenAI's omni-moderation-latest API.
+ * Evaluates text and images before persistence so unsafe/18+ content is rejected immediately.
+ */
+@Service
+public class ContentModerationService {
+
+    private static final Logger log = LoggerFactory.getLogger(ContentModerationService.class);
+    private static final String MODERATION_ENDPOINT = "https://api.openai.com/v1/moderations";
+    private static final String MODERATION_MODEL = "omni-moderation-latest";
+    private static final String BLOCKED_MESSAGE =
+            "This content was blocked because it violates Share-It community safety guidelines (18+, explicit, or harmful content is not permitted).";
+
+    private final ObjectMapper objectMapper;
+    private final HttpClient httpClient;
+    private final String apiKey;
+
+    public ContentModerationService(
+            ObjectMapper objectMapper,
+            @Value("${openai.api-key:}") String apiKey) {
+        this.objectMapper = objectMapper;
+        this.apiKey = apiKey != null ? apiKey.trim() : "";
+        this.httpClient = HttpClient.newBuilder()
+                .connectTimeout(Duration.ofSeconds(5))
+                .build();
+    }
+
+    public boolean isEnabled() {
+        return !apiKey.isEmpty();
+    }
+
+    /**
+     * Moderates one or more text fields together. Throws IllegalArgumentException if flagged.
+     */
+    public void moderateText(String... texts) {
+        if (!isEnabled() || texts == null || texts.length == 0) {
+            return;
+        }
+        StringBuilder combined = new StringBuilder();
+        for (String t : texts) {
+            if (t != null && !t.isBlank()) {
+                if (combined.length() > 0) combined.append('\n');
+                combined.append(t.trim());
+            }
+        }
+        if (combined.length() == 0) {
+            return;
+        }
+        executeModeration(Map.of(
+                "model", MODERATION_MODEL,
+                "input", combined.toString()
+        ));
+    }
+
+    /**
+     * Moderates raw uploaded image bytes as a base64 data URI before storing anywhere.
+     */
+    public void moderateImageBytes(byte[] imageBytes, String mimeType) {
+        if (!isEnabled() || imageBytes == null || imageBytes.length == 0) {
+            return;
+        }
+        String safeMime = (mimeType != null && !mimeType.isBlank()) ? mimeType : "image/jpeg";
+        String base64 = Base64.getEncoder().encodeToString(imageBytes);
+        String dataUri = "data:" + safeMime + ";base64," + base64;
+
+        List<Map<String, Object>> input = List.of(
+                Map.of("type", "image_url", "image_url", Map.of("url", dataUri))
+        );
+        executeModeration(Map.of(
+                "model", MODERATION_MODEL,
+                "input", input
+        ));
+    }
+
+    /**
+     * Moderates combined text and (when external HTTP/HTTPS) image URL before item persistence.
+     */
+    public void moderateTextAndImageUrl(String text, String imageUrl) {
+        if (!isEnabled()) {
+            return;
+        }
+        List<Map<String, Object>> input = new ArrayList<>();
+        if (text != null && !text.isBlank()) {
+            input.add(Map.of("type", "text", "text", text.trim()));
+        }
+        if (imageUrl != null && (imageUrl.startsWith("https://") || imageUrl.startsWith("http://"))) {
+            input.add(Map.of("type", "image_url", "image_url", Map.of("url", imageUrl.trim())));
+        }
+        if (input.isEmpty()) {
+            return;
+        }
+        executeModeration(Map.of(
+                "model", MODERATION_MODEL,
+                "input", input
+        ));
+    }
+
+    /**
+     * Parses OpenAI moderation JSON response and throws IllegalArgumentException if flagged.
+     */
+    void evaluateResponseBody(String responseBody) {
+        if (responseBody == null || responseBody.isBlank()) {
+            return;
+        }
+        try {
+            JsonNode root = objectMapper.readTree(responseBody);
+            JsonNode results = root.path("results");
+            if (results.isArray() && !results.isEmpty()) {
+                JsonNode first = results.get(0);
+                if (first.path("flagged").asBoolean(false)) {
+                    log.warn("Blocked unsafe content via OpenAI moderation.");
+                    throw new IllegalArgumentException(BLOCKED_MESSAGE);
+                }
+            }
+        } catch (IllegalArgumentException ex) {
+            throw ex;
+        } catch (Exception ex) {
+            log.warn("Could not parse moderation response: {}", ex.getMessage());
+        }
+    }
+
+    private void executeModeration(Map<String, Object> payload) {
+        try {
+            String jsonBody = objectMapper.writeValueAsString(payload);
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create(MODERATION_ENDPOINT))
+                    .timeout(Duration.ofSeconds(6))
+                    .header("Authorization", "Bearer " + apiKey)
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(jsonBody))
+                    .build();
+
+            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() >= 200 && response.statusCode() < 300) {
+                evaluateResponseBody(response.body());
+            } else {
+                log.warn("OpenAI moderation returned HTTP {} — skipping block for availability.", response.statusCode());
+            }
+        } catch (IllegalArgumentException ex) {
+            throw ex;
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            log.warn("OpenAI moderation interrupted: {}", ex.getMessage());
+        } catch (Exception ex) {
+            log.warn("OpenAI moderation call failed ({}): skipping block for availability.", ex.getMessage());
+        }
+    }
+}

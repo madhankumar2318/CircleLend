@@ -34,13 +34,16 @@ public class FileStorageService {
     private final Path fileStorageLocation;
     private final StoredFileRepository storedFileRepository;
     private final Cloudinary cloudinary;
+    private final ContentModerationService contentModerationService;
     private static final List<String> ALLOWED_EXTENSIONS = Arrays.asList("jpg", "jpeg", "png", "webp");
 
     public FileStorageService(@Value("${file.upload-dir:uploads}") String uploadDir,
                               StoredFileRepository storedFileRepository,
-                              Optional<Cloudinary> cloudinaryOptional) {
+                              Optional<Cloudinary> cloudinaryOptional,
+                              ContentModerationService contentModerationService) {
         this.storedFileRepository = storedFileRepository;
         this.cloudinary = cloudinaryOptional != null ? cloudinaryOptional.orElse(null) : null;
+        this.contentModerationService = contentModerationService;
         this.fileStorageLocation = Paths.get(uploadDir).toAbsolutePath().normalize();
 
         try {
@@ -83,6 +86,11 @@ public class FileStorageService {
         } catch (Exception ex) {
             throw new IllegalArgumentException("File validation error: Could not read the uploaded file for safety inspection.");
         }
+        // ─────────────────────────────────────────────────────────────────────
+
+        // ── Automated AI Image Safety Check (Before Cloud/DB Persistence) ────
+        String mimeType = "png".equals(extension) ? "image/png" : ("webp".equals(extension) ? "image/webp" : "image/jpeg");
+        contentModerationService.moderateImageBytes(fileBytes, mimeType);
         // ─────────────────────────────────────────────────────────────────────
 
         // ── Cloudinary Cloud Storage Upload (with Strict Timeout & Graceful DB Fallback) ──
@@ -149,6 +157,38 @@ public class FileStorageService {
         } catch (Exception ex) {
             log.error("❌ Failed to store file: {}", ex.getMessage(), ex);
             throw new RuntimeException("Could not store file " + fileName + ". Please try again!", ex);
+        }
+    }
+
+    @Transactional
+    public void deleteFileByUrl(String fileUrl) {
+        if (!StringUtils.hasText(fileUrl)) {
+            return;
+        }
+        try {
+            // Delete from Neon PostgreSQL / local storage if stored as /api/files/<id>
+            int filesIdx = fileUrl.indexOf("/api/files/");
+            if (filesIdx >= 0) {
+                String fileName = fileUrl.substring(filesIdx + "/api/files/".length());
+                if (!fileName.isBlank()) {
+                    storedFileRepository.deleteById(fileName);
+                    try {
+                        Files.deleteIfExists(this.fileStorageLocation.resolve(fileName).normalize());
+                    } catch (Exception ignored) {
+                    }
+                }
+                return;
+            }
+            // Delete from Cloudinary if hosted in shareit_items folder
+            if (this.cloudinary != null && fileUrl.contains("cloudinary.com") && fileUrl.contains("shareit_items/")) {
+                int folderIdx = fileUrl.indexOf("shareit_items/");
+                String afterFolder = fileUrl.substring(folderIdx);
+                int dotIdx = afterFolder.lastIndexOf('.');
+                String publicId = dotIdx > 0 ? afterFolder.substring(0, dotIdx) : afterFolder;
+                this.cloudinary.uploader().destroy(publicId, ObjectUtils.emptyMap());
+            }
+        } catch (Exception ex) {
+            log.warn("Could not clean up rejected file {}: {}", fileUrl, ex.getMessage());
         }
     }
 

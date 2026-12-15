@@ -33,11 +33,14 @@ public class ItemWishlistService {
     private final WishlistOfferMessageRepository offerMessageRepository;
     private final UserRepository userRepository;
     private final NotificationService notificationService;
+    private final ContentModerationService contentModerationService;
 
     @Transactional
     public WishlistResponseDto createWishlist(WishlistRequestDto dto, String userEmail) {
         User user = userRepository.findByEmail(userEmail)
                 .orElseThrow(() -> new IllegalArgumentException("User not found: " + userEmail));
+
+        contentModerationService.moderateText(dto.getTitle(), dto.getDescription());
 
         ItemWishlist wishlist = ItemWishlist.builder()
                 .title(HtmlSanitizer.sanitize(dto.getTitle()))

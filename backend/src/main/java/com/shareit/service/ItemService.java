@@ -28,11 +28,23 @@ public class ItemService {
     private final UserRepository userRepository;
     private final BorrowRequestRepository borrowRequestRepository;
     private final ReviewRepository reviewRepository;
+    private final ContentModerationService contentModerationService;
+    private final FileStorageService fileStorageService;
 
     @Transactional
     public ItemResponseDto createItem(ItemRequestDto dto, String userEmail) {
         User user = userRepository.findByEmail(userEmail)
                 .orElseThrow(() -> new IllegalArgumentException("User not found: " + userEmail));
+
+        String combinedText = String.join("\n",
+                dto.getTitle() != null ? dto.getTitle() : "",
+                dto.getDescription() != null ? dto.getDescription() : "");
+        try {
+            contentModerationService.moderateTextAndImageUrl(combinedText, dto.getImageUrl());
+        } catch (IllegalArgumentException ex) {
+            fileStorageService.deleteFileByUrl(dto.getImageUrl());
+            throw ex;
+        }
 
         Item item = Item.builder()
                 .title(HtmlSanitizer.sanitize(dto.getTitle()))
@@ -174,6 +186,13 @@ public class ItemService {
         if (!item.getOwner().getEmail().equalsIgnoreCase(userEmail)) {
             throw new AccessDeniedException("You are not authorized to update this item");
         }
+
+        String nextTitle = dto.getTitle() != null ? dto.getTitle() : item.getTitle();
+        String nextDesc = dto.getDescription() != null ? dto.getDescription() : item.getDescription();
+        String nextImage = dto.getImageUrl() != null ? dto.getImageUrl() : item.getImageUrl();
+        contentModerationService.moderateTextAndImageUrl(
+                (nextTitle != null ? nextTitle : "") + "\n" + (nextDesc != null ? nextDesc : ""),
+                nextImage);
 
         if (dto.getTitle() != null) {
             item.setTitle(HtmlSanitizer.sanitize(dto.getTitle()));
