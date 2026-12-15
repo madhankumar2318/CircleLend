@@ -613,33 +613,44 @@ const Home = () => {
                 </button>
               </div>
             </div>
-          ) : distanceRadius ? (
-            <div className="text-center py-16 bg-white dark:bg-slate-900 rounded-3xl border border-dashed border-gray-300 dark:border-slate-800 p-6 space-y-3">
-              <Compass className="w-12 h-12 text-emerald-500 mx-auto" />
-              <h3 className="text-lg font-bold text-gray-800 dark:text-gray-100">
-                No items within {distanceRadius} km
-              </h3>
-              <p className="text-sm text-gray-500 dark:text-gray-400 max-w-md mx-auto">
-                No neighbor items were found within your selected radius. Try expanding your search distance!
-              </p>
-              <div className="flex items-center justify-center gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setDistanceRadius(10)}
-                  className="px-4 py-2 bg-emerald-600 text-white rounded-xl text-xs font-semibold hover:bg-emerald-700 transition"
-                >
-                  Try 10 km Radius
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setDistanceRadius(null)}
-                  className="px-4 py-2 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-semibold hover:bg-slate-200 dark:hover:bg-slate-700 transition"
-                >
-                  Show All Items
-                </button>
+          ) : distanceRadius ? (() => {
+            const nextRadius = RADIUS_OPTIONS.find((r) => r.value && r.value > distanceRadius)?.value;
+            return (
+              <div className="text-center py-16 bg-white dark:bg-slate-900 rounded-3xl border border-dashed border-gray-300 dark:border-slate-800 p-6 space-y-3">
+                <Compass className="w-12 h-12 text-emerald-500 mx-auto" />
+                <h3 className="text-lg font-bold text-gray-800 dark:text-gray-100">
+                  No items within {distanceRadius} km
+                </h3>
+                <p className="text-sm text-gray-500 dark:text-gray-400 max-w-md mx-auto">
+                  {nextRadius
+                    ? 'No neighbor items were found within your selected radius. Try expanding your search distance!'
+                    : 'No neighbor items were found within 25 km. Switch to all distances to browse items further away!'}
+                </p>
+                <div className="flex items-center justify-center gap-3 pt-2">
+                  {nextRadius && (
+                    <button
+                      type="button"
+                      onClick={() => setDistanceRadius(nextRadius)}
+                      className="px-4 py-2 bg-emerald-600 text-white rounded-xl text-xs font-semibold hover:bg-emerald-700 transition"
+                    >
+                      Try {nextRadius} km Radius
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setDistanceRadius(null)}
+                    className={`px-4 py-2 rounded-xl text-xs font-semibold transition ${
+                      nextRadius
+                        ? 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700'
+                        : 'bg-emerald-600 text-white hover:bg-emerald-700'
+                    }`}
+                  >
+                    Show All Items
+                  </button>
+                </div>
               </div>
-            </div>
-          ) : selectedLocation?.type !== 'ALL' ? (
+            );
+          })() : selectedLocation?.type !== 'ALL' ? (
             <div className="text-center py-16 bg-white dark:bg-slate-900 rounded-3xl border border-dashed border-gray-300 dark:border-slate-800 p-6">
               <MapPin className="w-12 h-12 text-emerald-500 dark:text-emerald-400 mx-auto mb-3" />
               <h3 className="text-lg font-bold text-gray-800 dark:text-gray-100">
