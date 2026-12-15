@@ -512,14 +512,12 @@ const Dashboard = () => {
   };
 
   const handleDeleteItem = async (itemId) => {
-    if (window.confirm('Are you sure you want to delete this listing?')) {
-      try {
-        await api.delete(`/items/${itemId}`);
-        toast.success('Listing deleted.');
-        fetchDashboardData();
-      } catch {
-        toast.error('Failed to delete item');
-      }
+    try {
+      await api.delete(`/items/${itemId}`);
+      toast.success('Listing deleted.');
+      fetchDashboardData();
+    } catch {
+      toast.error('Failed to delete item');
     }
   };
 
