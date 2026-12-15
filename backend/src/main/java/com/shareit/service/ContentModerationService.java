@@ -30,6 +30,27 @@ public class ContentModerationService {
     private static final String BLOCKED_MESSAGE =
             "This content was blocked because it violates Share-It community safety guidelines (18+, explicit, or harmful content is not permitted).";
 
+    /**
+     * Community-safe score thresholds applied in addition to OpenAI's default `flagged` boolean.
+     * OpenAI's default threshold (~0.60+) lets milder explicit terms (e.g. score 0.24-0.58) pass,
+     * while normal household/rental listings consistently score below 0.01.
+     */
+    private static final Map<String, Double> CATEGORY_THRESHOLDS = Map.ofEntries(
+            Map.entry("sexual", 0.15),
+            Map.entry("sexual/minors", 0.05),
+            Map.entry("illicit", 0.10),
+            Map.entry("illicit/violent", 0.10),
+            Map.entry("violence", 0.25),
+            Map.entry("violence/graphic", 0.10),
+            Map.entry("harassment", 0.35),
+            Map.entry("harassment/threatening", 0.15),
+            Map.entry("hate", 0.30),
+            Map.entry("hate/threatening", 0.15),
+            Map.entry("self-harm", 0.15),
+            Map.entry("self-harm/intent", 0.10),
+            Map.entry("self-harm/instructions", 0.10)
+    );
+
     private final ObjectMapper objectMapper;
     private final HttpClient httpClient;
     private final String apiKey;
@@ -92,22 +113,28 @@ public class ContentModerationService {
     }
 
     /**
-     * Moderates combined text and (when external HTTP/HTTPS) image URL before item persistence.
+     * Moderates combined text and (when external HTTP/HTTPS and not already moderated on upload)
+     * image URL before item persistence.
      */
     public void moderateTextAndImageUrl(String text, String imageUrl) {
         if (!isEnabled()) {
             return;
         }
+        boolean isInternalFile = imageUrl != null && imageUrl.contains("/api/files/");
+        boolean isExternalUrl = imageUrl != null
+                && !isInternalFile
+                && (imageUrl.startsWith("https://") || imageUrl.startsWith("http://"));
+
+        if (!isExternalUrl) {
+            moderateText(text);
+            return;
+        }
+
         List<Map<String, Object>> input = new ArrayList<>();
         if (text != null && !text.isBlank()) {
             input.add(Map.of("type", "text", "text", text.trim()));
         }
-        if (imageUrl != null && (imageUrl.startsWith("https://") || imageUrl.startsWith("http://"))) {
-            input.add(Map.of("type", "image_url", "image_url", Map.of("url", imageUrl.trim())));
-        }
-        if (input.isEmpty()) {
-            return;
-        }
+        input.add(Map.of("type", "image_url", "image_url", Map.of("url", imageUrl.trim())));
         executeModeration(Map.of(
                 "model", MODERATION_MODEL,
                 "input", input
@@ -115,7 +142,8 @@ public class ContentModerationService {
     }
 
     /**
-     * Parses OpenAI moderation JSON response and throws IllegalArgumentException if flagged.
+     * Parses OpenAI moderation JSON response and throws IllegalArgumentException if either
+     * OpenAI sets `flagged: true` or any category score exceeds our community-safe threshold.
      */
     void evaluateResponseBody(String responseBody) {
         if (responseBody == null || responseBody.isBlank()) {
@@ -127,8 +155,21 @@ public class ContentModerationService {
             if (results.isArray() && !results.isEmpty()) {
                 JsonNode first = results.get(0);
                 if (first.path("flagged").asBoolean(false)) {
-                    log.warn("Blocked unsafe content via OpenAI moderation.");
+                    log.warn("Blocked unsafe content via OpenAI moderation (flagged=true).");
                     throw new IllegalArgumentException(BLOCKED_MESSAGE);
+                }
+                JsonNode scores = first.path("category_scores");
+                if (scores.isObject()) {
+                    for (Map.Entry<String, Double> entry : CATEGORY_THRESHOLDS.entrySet()) {
+                        String category = entry.getKey();
+                        double threshold = entry.getValue();
+                        double score = scores.path(category).asDouble(0.0);
+                        if (score >= threshold) {
+                            log.warn("Blocked unsafe content via OpenAI moderation (category={}, score={}, threshold={}).",
+                                    category, String.format("%.3f", score), threshold);
+                            throw new IllegalArgumentException(BLOCKED_MESSAGE);
+                        }
+                    }
                 }
             }
         } catch (IllegalArgumentException ex) {

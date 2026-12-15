@@ -20,9 +20,20 @@ class ContentModerationServiceTest {
     }
 
     @Test
+    void evaluateResponseBodyBlocksHighCategoryScoreEvenWhenFlaggedFalse() {
+        ContentModerationService service = new ContentModerationService(new ObjectMapper(), "test-key");
+        String borderlineJson = "{\"id\":\"modr-3\",\"model\":\"omni-moderation-latest\",\"results\":[{\"flagged\":false,\"category_scores\":{\"sexual\":0.564,\"violence\":0.001}}]}";
+
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () ->
+                invokeEvaluate(service, borderlineJson)
+        );
+        assertTrue(ex.getMessage().contains("community safety guidelines"));
+    }
+
+    @Test
     void evaluateResponseBodyAllowsSafeContent() {
         ContentModerationService service = new ContentModerationService(new ObjectMapper(), "test-key");
-        String safeJson = "{\"id\":\"modr-2\",\"model\":\"omni-moderation-latest\",\"results\":[{\"flagged\":false}]}";
+        String safeJson = "{\"id\":\"modr-2\",\"model\":\"omni-moderation-latest\",\"results\":[{\"flagged\":false,\"category_scores\":{\"sexual\":0.003,\"illicit\":0.008,\"violence\":0.001}}]}";
 
         assertDoesNotThrow(() -> invokeEvaluate(service, safeJson));
     }
