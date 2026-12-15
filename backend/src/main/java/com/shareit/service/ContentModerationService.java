@@ -32,23 +32,24 @@ public class ContentModerationService {
 
     /**
      * Community-safe score thresholds applied in addition to OpenAI's default `flagged` boolean.
-     * OpenAI's default threshold (~0.60+) lets milder explicit terms (e.g. score 0.24-0.58) pass,
-     * while normal household/rental listings consistently score below 0.01.
+     * OpenAI's default threshold (~0.60+) allows mild/suggestive explicit text and images
+     * (e.g., text score 0.24-0.58 and suggestive cover image score 0.12), while tested normal
+     * household/rental listings score <= 0.02 text and ~0.000 images.
      */
     private static final Map<String, Double> CATEGORY_THRESHOLDS = Map.ofEntries(
-            Map.entry("sexual", 0.15),
-            Map.entry("sexual/minors", 0.05),
-            Map.entry("illicit", 0.10),
-            Map.entry("illicit/violent", 0.10),
-            Map.entry("violence", 0.25),
-            Map.entry("violence/graphic", 0.10),
-            Map.entry("harassment", 0.35),
-            Map.entry("harassment/threatening", 0.15),
-            Map.entry("hate", 0.30),
-            Map.entry("hate/threatening", 0.15),
-            Map.entry("self-harm", 0.15),
-            Map.entry("self-harm/intent", 0.10),
-            Map.entry("self-harm/instructions", 0.10)
+            Map.entry("sexual", 0.05),
+            Map.entry("sexual/minors", 0.02),
+            Map.entry("illicit", 0.08),
+            Map.entry("illicit/violent", 0.08),
+            Map.entry("violence", 0.20),
+            Map.entry("violence/graphic", 0.05),
+            Map.entry("harassment", 0.30),
+            Map.entry("harassment/threatening", 0.10),
+            Map.entry("hate", 0.25),
+            Map.entry("hate/threatening", 0.10),
+            Map.entry("self-harm", 0.10),
+            Map.entry("self-harm/intent", 0.05),
+            Map.entry("self-harm/instructions", 0.05)
     );
 
     private final ObjectMapper objectMapper;
@@ -184,7 +185,7 @@ public class ContentModerationService {
             String jsonBody = objectMapper.writeValueAsString(payload);
             HttpRequest request = HttpRequest.newBuilder()
                     .uri(URI.create(MODERATION_ENDPOINT))
-                    .timeout(Duration.ofSeconds(6))
+                    .timeout(Duration.ofSeconds(12))
                     .header("Authorization", "Bearer " + apiKey)
                     .header("Content-Type", "application/json")
                     .POST(HttpRequest.BodyPublishers.ofString(jsonBody))

@@ -22,18 +22,24 @@ class ContentModerationServiceTest {
     @Test
     void evaluateResponseBodyBlocksHighCategoryScoreEvenWhenFlaggedFalse() {
         ContentModerationService service = new ContentModerationService(new ObjectMapper(), "test-key");
-        String borderlineJson = "{\"id\":\"modr-3\",\"model\":\"omni-moderation-latest\",\"results\":[{\"flagged\":false,\"category_scores\":{\"sexual\":0.564,\"violence\":0.001}}]}";
+        String borderlineTextJson = "{\"id\":\"modr-3\",\"model\":\"omni-moderation-latest\",\"results\":[{\"flagged\":false,\"category_scores\":{\"sexual\":0.564,\"violence\":0.001}}]}";
+        String borderlineImageJson = "{\"id\":\"modr-4\",\"model\":\"omni-moderation-latest\",\"results\":[{\"flagged\":false,\"category_scores\":{\"sexual\":0.1198,\"violence\":0.000}}]}";
 
-        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () ->
-                invokeEvaluate(service, borderlineJson)
+        IllegalArgumentException exText = assertThrows(IllegalArgumentException.class, () ->
+                invokeEvaluate(service, borderlineTextJson)
         );
-        assertTrue(ex.getMessage().contains("community safety guidelines"));
+        assertTrue(exText.getMessage().contains("community safety guidelines"));
+
+        IllegalArgumentException exImg = assertThrows(IllegalArgumentException.class, () ->
+                invokeEvaluate(service, borderlineImageJson)
+        );
+        assertTrue(exImg.getMessage().contains("community safety guidelines"));
     }
 
     @Test
     void evaluateResponseBodyAllowsSafeContent() {
         ContentModerationService service = new ContentModerationService(new ObjectMapper(), "test-key");
-        String safeJson = "{\"id\":\"modr-2\",\"model\":\"omni-moderation-latest\",\"results\":[{\"flagged\":false,\"category_scores\":{\"sexual\":0.003,\"illicit\":0.008,\"violence\":0.001}}]}";
+        String safeJson = "{\"id\":\"modr-2\",\"model\":\"omni-moderation-latest\",\"results\":[{\"flagged\":false,\"category_scores\":{\"sexual\":0.020,\"illicit\":0.008,\"violence\":0.001}}]}";
 
         assertDoesNotThrow(() -> invokeEvaluate(service, safeJson));
     }

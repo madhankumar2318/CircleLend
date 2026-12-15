@@ -89,7 +89,7 @@ public class FileStorageService {
         // ─────────────────────────────────────────────────────────────────────
 
         // ── Automated AI Image Safety Check (Before Cloud/DB Persistence) ────
-        String mimeType = "png".equals(extension) ? "image/png" : ("webp".equals(extension) ? "image/webp" : "image/jpeg");
+        String mimeType = detectImageMimeType(fileBytes, extension);
         contentModerationService.moderateImageBytes(fileBytes, mimeType);
         // ─────────────────────────────────────────────────────────────────────
 
@@ -226,6 +226,22 @@ public class FileStorageService {
             throw new IllegalArgumentException("File not found: " + fileName, ex);
         }
     }
+    private String detectImageMimeType(byte[] data, String fallbackExtension) {
+        if (data != null && data.length >= 12) {
+            if ((data[0] & 0xFF) == 0xFF && (data[1] & 0xFF) == 0xD8) {
+                return "image/jpeg";
+            }
+            if ((data[0] & 0xFF) == 0x89 && data[1] == 0x50 && data[2] == 0x4E && data[3] == 0x47) {
+                return "image/png";
+            }
+            if (data[0] == 'R' && data[1] == 'I' && data[2] == 'F' && data[3] == 'F' &&
+                data[8] == 'W' && data[9] == 'E' && data[10] == 'B' && data[11] == 'P') {
+                return "image/webp";
+            }
+        }
+        return "png".equals(fallbackExtension) ? "image/png" : ("webp".equals(fallbackExtension) ? "image/webp" : "image/jpeg");
+    }
+
     private boolean isValidImageHeader(byte[] data) {
         if (data == null || data.length < 12) {
             return false;
