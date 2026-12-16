@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { X, Copy, Check, ShieldCheck, KeyRound, Sparkles } from 'lucide-react';
+import { useScrollLock } from '../hooks/useScrollLock';
 
 const HandoverQrModal = ({ isOpen, onClose, request, type = 'pickup' }) => {
+  useScrollLock(Boolean(isOpen && request));
   const [copied, setCopied] = useState(false);
 
   if (!isOpen || !request) return null;
@@ -28,7 +30,7 @@ const HandoverQrModal = ({ isOpen, onClose, request, type = 'pickup' }) => {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-fade-in">
+    <div className="fixed inset-0 !mt-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm overscroll-contain animate-fade-in">
       <div
         className="bg-white dark:bg-slate-900 w-full max-w-sm rounded-3xl shadow-2xl border border-gray-100 dark:border-slate-800 overflow-hidden transform transition-all"
         onClick={(e) => e.stopPropagation()}

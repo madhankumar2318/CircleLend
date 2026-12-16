@@ -3,6 +3,7 @@ import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { Send, X, MessageSquare, ShieldCheck } from 'lucide-react';
 import { useToast } from '../context/ToastContext';
+import { useScrollLock } from '../hooks/useScrollLock';
 
 const WishlistChatModal = ({
   isOpen,
@@ -12,6 +13,7 @@ const WishlistChatModal = ({
   wishlistLocation,
   otherPartyName,
 }) => {
+  useScrollLock(Boolean(isOpen && offer));
   const { user } = useAuth();
   const toast = useToast();
   const [messages, setMessages] = useState([]);
@@ -82,7 +84,7 @@ const WishlistChatModal = ({
   const displayName = otherPartyName || offer.lenderName || 'Neighbor';
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-3 sm:p-4 animate-fade-in">
+    <div className="fixed inset-0 !mt-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-3 sm:p-4 overscroll-contain animate-fade-in">
       <div
         className="bg-white dark:bg-slate-900 rounded-3xl w-full max-w-lg shadow-2xl flex flex-col h-[560px] max-h-[92vh] overflow-hidden border border-gray-100 dark:border-slate-800"
         onClick={(e) => e.stopPropagation()}

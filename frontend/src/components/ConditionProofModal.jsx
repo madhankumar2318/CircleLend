@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import api from '../services/api';
 import { useToast } from '../context/ToastContext';
+import { useScrollLock } from '../hooks/useScrollLock';
 
 const ConditionProofModal = ({
   isOpen,
@@ -26,6 +27,7 @@ const ConditionProofModal = ({
   isSettlingRefund = false
 }) => {
   const toast = useToast();
+  useScrollLock(Boolean(isOpen && request));
   const [lightboxImage, setLightboxImage] = useState(null);
   const [uploadingStage, setUploadingStage] = useState(null);
   const [pickupNoteInput, setPickupNoteInput] = useState('');
@@ -131,7 +133,7 @@ const ConditionProofModal = ({
 
   return (
     <div
-      className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-black/50 backdrop-blur-sm animate-fadeIn"
+      className="fixed inset-0 !mt-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-black/50 backdrop-blur-sm overscroll-contain animate-fadeIn"
       onClick={onClose}
     >
       <div
@@ -585,7 +587,7 @@ const ConditionProofModal = ({
       {/* Lightbox / Zoom Modal */}
       {lightboxImage && (
         <div
-          className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-black/85 backdrop-blur-md animate-fadeIn"
+          className="fixed inset-0 !mt-0 z-[110] flex items-center justify-center p-4 bg-black/85 backdrop-blur-md overscroll-contain animate-fadeIn"
           onClick={() => setLightboxImage(null)}
         >
           <div

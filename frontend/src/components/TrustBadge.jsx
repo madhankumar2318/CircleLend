@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useScrollLock } from '../hooks/useScrollLock';
 import {
   ShieldCheck,
   Shield,
@@ -18,6 +19,7 @@ import {
  */
 const TrustBadge = ({ trust, showScore = true, className = '' }) => {
   const [showModal, setShowModal] = useState(false);
+  useScrollLock(showModal);
 
   if (!trust) return null;
 
@@ -85,7 +87,7 @@ const TrustBadge = ({ trust, showScore = true, className = '' }) => {
       {/* Trust & Verification Scorecard Modal */}
       {showModal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-fadeIn"
+          className="fixed inset-0 !mt-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs overscroll-contain animate-fadeIn"
           onClick={() => setShowModal(false)}
         >
           <div

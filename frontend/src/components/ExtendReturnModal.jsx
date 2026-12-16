@@ -2,8 +2,10 @@ import { formatDateDMY } from '../utils/dateUtils';
 import React, { useState } from 'react';
 import api from '../services/api';
 import { AlertCircle, X, RefreshCw, Coins } from 'lucide-react';
+import { useScrollLock } from '../hooks/useScrollLock';
 
 const ExtendReturnModal = ({ isOpen, onClose, request, onSuccess }) => {
+  useScrollLock(Boolean(isOpen && request));
   const currentEndDate = request?.endDate || ''; // "YYYY-MM-DD"
   
   // Quick options helper
@@ -65,7 +67,7 @@ const ExtendReturnModal = ({ isOpen, onClose, request, onSuccess }) => {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
+    <div className="fixed inset-0 !mt-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs overscroll-contain animate-in fade-in duration-200">
       <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-3xl max-w-md w-full p-6 shadow-2xl relative space-y-5">
         {/* Close Button */}
         <button

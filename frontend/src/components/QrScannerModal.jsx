@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Html5Qrcode } from 'html5-qrcode';
 import { X, Camera, AlertCircle, CheckCircle2, RefreshCw, KeyRound } from 'lucide-react';
+import { useScrollLock } from '../hooks/useScrollLock';
 
 const QrScannerModal = ({
   isOpen,
@@ -9,6 +10,7 @@ const QrScannerModal = ({
   type = 'pickup',
   onScanSuccess,
 }) => {
+  useScrollLock(Boolean(isOpen && request));
   const [scanError, setScanError] = useState(null);
   const [isSuccess, setIsSuccess] = useState(false);
   const [scannedPin, setScannedPin] = useState('');
@@ -127,7 +129,7 @@ const QrScannerModal = ({
   if (!isOpen || !request) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fade-in">
+    <div className="fixed inset-0 !mt-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm overscroll-contain animate-fade-in">
       <div
         className="bg-white dark:bg-slate-900 w-full max-w-sm rounded-3xl shadow-2xl border border-gray-100 dark:border-slate-800 overflow-hidden transform transition-all"
         onClick={(e) => e.stopPropagation()}

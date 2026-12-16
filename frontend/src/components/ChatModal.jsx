@@ -3,8 +3,10 @@ import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { Send, X, MessageSquare, Clock } from 'lucide-react';
 import { useToast } from '../context/ToastContext';
+import { useScrollLock } from '../hooks/useScrollLock';
 
 const ChatModal = ({ isOpen, onClose, request }) => {
+  useScrollLock(Boolean(isOpen && request));
   const { user } = useAuth();
   const toast = useToast();
   const [messages, setMessages] = useState([]);
@@ -62,7 +64,7 @@ const ChatModal = ({ isOpen, onClose, request }) => {
   const otherPartyName = isLender ? request.borrowerName : request.ownerName;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
+    <div className="fixed inset-0 !mt-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4 overscroll-contain">
       <div className="bg-white dark:bg-slate-900 rounded-3xl w-full max-w-lg shadow-2xl flex flex-col h-[550px] overflow-hidden border border-gray-100 dark:border-slate-800">
         {/* Chat Header */}
         <div className="p-4 bg-emerald-600 text-white flex items-center justify-between">

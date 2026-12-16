@@ -14,6 +14,7 @@ import {
 import api from '../services/api';
 import { useToast } from '../context/ToastContext';
 import { compressImage } from '../utils/imageCompressor';
+import { useScrollLock } from '../hooks/useScrollLock';
 
 const ContactlessCollectModal = ({
   isOpen,
@@ -22,6 +23,7 @@ const ContactlessCollectModal = ({
   mode = 'pickup', // 'pickup' (borrower collecting from guard) or 'return' (owner collecting from guard)
   onSuccess
 }) => {
+  useScrollLock(Boolean(isOpen && request));
   const toast = useToast();
   const fileInputRef = useRef(null);
 
@@ -125,7 +127,7 @@ const ContactlessCollectModal = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200"
+      className="fixed inset-0 !mt-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs overscroll-contain animate-in fade-in duration-200"
       onClick={onClose}
     >
       <div

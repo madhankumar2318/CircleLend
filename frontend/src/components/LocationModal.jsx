@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useLocationFilter } from '../context/LocationContext';
+import { useScrollLock } from '../hooks/useScrollLock';
 import { INDIAN_LOCATIONS } from '../data/indianLocations';
 import { 
   MapPin, 
@@ -30,6 +31,7 @@ const LocationModal = () => {
     setLocation,
     clearLocation,
   } = useLocationFilter();
+  useScrollLock(Boolean(isModalOpen));
 
   const [searchQuery, setSearchQuery] = useState('');
   const [pinPlace, setPinPlace] = useState('');
@@ -151,7 +153,7 @@ const LocationModal = () => {
   const isNumericPin = /^\d{3,6}$/.test(searchQuery.trim());
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
+    <div className="fixed inset-0 !mt-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-sm overscroll-contain animate-fade-in">
       <div 
         className="bg-white dark:bg-slate-900 w-full max-w-lg rounded-3xl border border-gray-200 dark:border-slate-800 shadow-2xl overflow-hidden flex flex-col max-h-[92vh] transition-all"
         onClick={(e) => e.stopPropagation()}

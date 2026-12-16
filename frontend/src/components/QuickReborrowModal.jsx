@@ -9,8 +9,10 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import { useToast } from '../context/ToastContext';
+import { useScrollLock } from '../hooks/useScrollLock';
 
 const QuickReborrowModal = ({ isOpen, onClose, request, onSuccess }) => {
+  useScrollLock(Boolean(isOpen && request));
   const toast = useToast();
 
   const [startDate, setStartDate] = useState('');
@@ -111,7 +113,7 @@ const QuickReborrowModal = ({ isOpen, onClose, request, onSuccess }) => {
   if (!isOpen || !request) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-fade-in">
+    <div className="fixed inset-0 !mt-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm overscroll-contain animate-fade-in">
       <div
         className="bg-white dark:bg-slate-900 w-full max-w-md rounded-3xl shadow-2xl border border-gray-100 dark:border-slate-800 overflow-hidden transform transition-all"
         onClick={(e) => e.stopPropagation()}

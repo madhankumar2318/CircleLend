@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { formatDateDMY } from '../utils/dateUtils';
 import { Link } from 'react-router-dom';
 import api from '../services/api';
+import { useScrollLock } from '../hooks/useScrollLock';
 import {
   Package,
   ArrowDownLeft,
@@ -222,6 +223,7 @@ const Dashboard = () => {
   const [photoPreview, setPhotoPreview] = useState('');
   const [savingPhoto, setSavingPhoto] = useState(false);
   const [deletingItem, setDeletingItem] = useState(null);
+  useScrollLock(Boolean(editingPhotoItem || deletingItem));
   const [deletingLoading, setDeletingLoading] = useState(false);
 
   const handleOpenPhotoEdit = (item) => {
@@ -1959,7 +1961,7 @@ const Dashboard = () => {
       {/* Delete Item Confirmation Modal */}
       {deletingItem && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
+          className="fixed inset-0 !mt-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs overscroll-contain"
           onClick={() => !deletingLoading && setDeletingItem(null)}
         >
           <div
@@ -2097,7 +2099,7 @@ const Dashboard = () => {
 
       {/* Edit Item Photo Modal */}
       {editingPhotoItem && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
+        <div className="fixed inset-0 !mt-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs overscroll-contain animate-in fade-in duration-150">
           <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-3xl p-6 max-w-lg w-full shadow-2xl space-y-5 animate-in zoom-in-95 duration-150">
             <div className="flex items-center justify-between">
               <div>

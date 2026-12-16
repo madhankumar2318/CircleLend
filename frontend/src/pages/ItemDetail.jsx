@@ -4,6 +4,7 @@ import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useLocationFilter } from '../context/LocationContext';
 import { useToast } from '../context/ToastContext';
+import { useScrollLock } from '../hooks/useScrollLock';
 import { formatDateDMY } from '../utils/dateUtils';
 import { MapPin, Calendar, ArrowLeft, CheckCircle2, AlertCircle, Star, ShieldCheck, ShieldAlert, Info, Coins, Flag, Loader2, X } from 'lucide-react';
 import SmartCalendar from '../components/SmartCalendar';
@@ -81,17 +82,7 @@ const ItemDetail = () => {
   }, [user, id]);
 
   // Lock background page scroll while Report Listing modal is open
-  useEffect(() => {
-    if (!showReportModal) return;
-    const prevBodyOverflow = document.body.style.overflow;
-    const prevHtmlOverflow = document.documentElement.style.overflow;
-    document.body.style.overflow = 'hidden';
-    document.documentElement.style.overflow = 'hidden';
-    return () => {
-      document.body.style.overflow = prevBodyOverflow;
-      document.documentElement.style.overflow = prevHtmlOverflow;
-    };
-  }, [showReportModal]);
+  useScrollLock(showReportModal);
 
   useEffect(() => {
     const fetchItemAndDetails = async () => {

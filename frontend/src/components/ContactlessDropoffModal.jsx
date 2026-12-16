@@ -15,6 +15,7 @@ import {
 import api from '../services/api';
 import { useToast } from '../context/ToastContext';
 import { compressImage } from '../utils/imageCompressor';
+import { useScrollLock } from '../hooks/useScrollLock';
 
 const PRESET_LOCATIONS = [
   { label: 'Gate Security Desk', icon: Building2, desc: 'Left with apartment gate security guard' },
@@ -31,6 +32,7 @@ const ContactlessDropoffModal = ({
   mode = 'pickup', // 'pickup' (owner dropping off) or 'return' (borrower returning)
   onSuccess 
 }) => {
+  useScrollLock(Boolean(isOpen && request));
   const toast = useToast();
   const fileInputRef = useRef(null);
 
@@ -129,7 +131,7 @@ const ContactlessDropoffModal = ({
 
   return (
     <div 
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200"
+      className="fixed inset-0 !mt-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs overscroll-contain animate-in fade-in duration-200"
       onClick={onClose}
     >
       <div 

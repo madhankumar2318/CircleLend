@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
 import api from '../services/api';
 import { Star, X, CheckCircle2 } from 'lucide-react';
+import { useScrollLock } from '../hooks/useScrollLock';
 
 const ReviewModal = ({ isOpen, onClose, request, onReviewSuccess }) => {
+  useScrollLock(Boolean(isOpen && request));
   const [rating, setRating] = useState(5);
   const [hoverRating, setHoverRating] = useState(0);
   const [comment, setComment] = useState('');
@@ -36,7 +38,7 @@ const ReviewModal = ({ isOpen, onClose, request, onReviewSuccess }) => {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
+    <div className="fixed inset-0 !mt-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4 overscroll-contain">
       <div className="bg-white dark:bg-slate-900 rounded-3xl w-full max-w-md shadow-2xl overflow-hidden border border-gray-100 dark:border-slate-800 p-6 space-y-5">
         <div className="flex items-center justify-between border-b border-gray-100 dark:border-slate-800 pb-3">
           <div>

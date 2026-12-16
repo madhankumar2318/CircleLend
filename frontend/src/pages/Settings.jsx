@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { useScrollLock } from '../hooks/useScrollLock';
 import { 
   User, 
   Mail, 
@@ -58,6 +59,7 @@ const Settings = () => {
 
   // ⚠️ Danger Zone Deactivation Modal States
   const [deactivateModalOpen, setDeactivateModalOpen] = useState(false);
+  useScrollLock(deactivateModalOpen);
   const [deactivatePassword, setDeactivatePassword] = useState('');
   const [showDeactivatePassword, setShowDeactivatePassword] = useState(false);
   const [deactivateConfirmation, setDeactivateConfirmation] = useState('');
@@ -1032,7 +1034,7 @@ const Settings = () => {
 
       {/* ⚠️ Safety Account Deactivation Confirmation Modal */}
       {deactivateModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
+        <div className="fixed inset-0 !mt-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm overscroll-contain animate-fade-in">
           <div className="bg-white dark:bg-slate-900 border border-rose-200 dark:border-rose-900/60 rounded-3xl max-w-md w-full p-6 sm:p-7 shadow-2xl space-y-5 animate-scale-in">
             <div className="flex items-center gap-3">
               <div className="p-3 bg-rose-100 dark:bg-rose-900/40 text-rose-600 dark:text-rose-400 rounded-2xl flex-shrink-0">

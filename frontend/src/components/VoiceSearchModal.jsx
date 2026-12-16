@@ -2,8 +2,10 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Mic, MicOff, X, Sparkles, ArrowRight } from 'lucide-react';
 import { mapRegionalVoiceToKeywords } from '../utils/regionalKeywords';
 import { useToast } from '../context/ToastContext';
+import { useScrollLock } from '../hooks/useScrollLock';
 
 const VoiceSearchModal = ({ isOpen, onClose, onSearchSubmit }) => {
+  useScrollLock(Boolean(isOpen));
   const toast = useToast();
   const [isListening, setIsListening] = useState(false);
   const [transcript, setTranscript] = useState('');
@@ -159,7 +161,7 @@ const VoiceSearchModal = ({ isOpen, onClose, onSearchSubmit }) => {
       role="dialog"
       aria-modal="true"
       aria-label="Voice Search"
-      className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-fade-in"
+      className="fixed inset-0 !mt-0 z-[100] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm overscroll-contain animate-fade-in"
       onClick={onClose}
     >
       <div

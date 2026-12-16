@@ -18,8 +18,10 @@ import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
 import { QRCodeCanvas } from 'qrcode.react';
 import { useToast } from '../context/ToastContext';
+import { useScrollLock } from '../hooks/useScrollLock';
 
 const DigitalHandoverSlipModal = ({ isOpen, onClose, request }) => {
+  useScrollLock(Boolean(isOpen && request));
   const printRef = useRef(null);
   const toast = useToast();
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
@@ -233,7 +235,7 @@ const DigitalHandoverSlipModal = ({ isOpen, onClose, request }) => {
     'Neighborhood Pickup Point (Coordinated between Lender & Borrower)';
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-5 bg-black/50 backdrop-blur-sm overflow-y-auto animate-fade-in print:p-0 print:bg-white print:static">
+    <div className="fixed inset-0 !mt-0 z-[100] flex items-center justify-center p-3 sm:p-5 bg-black/50 backdrop-blur-sm overflow-y-auto overscroll-contain animate-fade-in print:p-0 print:bg-white print:static">
       <style>{`
         @media print {
           @page {
