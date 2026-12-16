@@ -572,7 +572,7 @@ const ItemDetail = () => {
       {/* Report Listing Modal (Gemini AI Referee) */}
       {showReportModal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm overscroll-contain"
+          className="fixed inset-0 !mt-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm overscroll-contain"
           onClick={() => !reporting && setShowReportModal(false)}
         >
           <div
