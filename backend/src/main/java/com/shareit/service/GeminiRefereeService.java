@@ -20,7 +20,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Automated AI vision referee backed by Google Gemini (gemini-2.5-flash).
+ * Automated AI vision referee backed by Google Gemini (gemini-3.5-flash-lite).
  * Evaluates reported listings fairly so genuine items stay live against fake reports,
  * while clearly fake, prank, off-topic, or unsafe listings are removed/hidden automatically.
  *
@@ -54,11 +54,11 @@ public class GeminiRefereeService {
             ObjectMapper objectMapper,
             FileStorageService fileStorageService,
             @Value("${gemini.api-key:}") String apiKey,
-            @Value("${gemini.model:gemini-2.5-flash}") String model) {
+            @Value("${gemini.model:gemini-3.5-flash-lite}") String model) {
         this.objectMapper = objectMapper;
         this.fileStorageService = fileStorageService;
         this.apiKey = apiKey != null ? apiKey.trim() : "";
-        this.model = (model != null && !model.isBlank()) ? model.trim() : "gemini-2.5-flash";
+        this.model = (model != null && !model.isBlank()) ? model.trim() : "gemini-3.5-flash-lite";
         this.httpClient = HttpClient.newBuilder()
                 .connectTimeout(Duration.ofSeconds(6))
                 .build();
@@ -134,7 +134,7 @@ public class GeminiRefereeService {
 
             HttpRequest request = HttpRequest.newBuilder()
                     .uri(URI.create(endpoint))
-                    .timeout(Duration.ofSeconds(15))
+                    .timeout(Duration.ofSeconds(20))
                     .header("x-goog-api-key", apiKey)
                     .header("Content-Type", "application/json")
                     .POST(HttpRequest.BodyPublishers.ofString(jsonBody))

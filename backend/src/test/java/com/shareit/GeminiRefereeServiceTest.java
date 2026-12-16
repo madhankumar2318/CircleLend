@@ -9,7 +9,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class GeminiRefereeServiceTest {
 
     private final GeminiRefereeService service = new GeminiRefereeService(
-            new ObjectMapper(), null, "", "gemini-2.5-flash"
+            new ObjectMapper(), null, "", "gemini-3.5-flash-lite"
     );
 
     @Test
