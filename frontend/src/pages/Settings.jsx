@@ -57,9 +57,10 @@ const Settings = () => {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [changingPassword, setChangingPassword] = useState(false);
 
-  // ⚠️ Danger Zone Deactivation Modal States
+  // ⚠️ Danger Zone & Privacy Modal States
   const [deactivateModalOpen, setDeactivateModalOpen] = useState(false);
-  useScrollLock(deactivateModalOpen);
+  const [purgeHistoryModalOpen, setPurgeHistoryModalOpen] = useState(false);
+  useScrollLock(deactivateModalOpen || purgeHistoryModalOpen);
   const [deactivatePassword, setDeactivatePassword] = useState('');
   const [showDeactivatePassword, setShowDeactivatePassword] = useState(false);
   const [deactivateConfirmation, setDeactivateConfirmation] = useState('');
@@ -327,6 +328,7 @@ const Settings = () => {
     localStorage.removeItem('shareit_search_history');
     localStorage.removeItem('shareit_voice_last_query');
     localStorage.removeItem('shareit_voice_last_matched');
+    setPurgeHistoryModalOpen(false);
     toast.success('Search & voice query history cleared cleanly! 🧹');
   };
 
@@ -975,7 +977,7 @@ const Settings = () => {
             </div>
             <button
               type="button"
-              onClick={handleClearHistory}
+              onClick={() => setPurgeHistoryModalOpen(true)}
               className="px-5 py-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-gray-200 border border-slate-300 dark:border-transparent rounded-2xl text-xs font-bold transition flex items-center gap-2 shadow-2xs whitespace-nowrap self-end sm:self-auto"
             >
               <Trash2 className="w-4 h-4 text-gray-500" />
@@ -1131,6 +1133,55 @@ const Settings = () => {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* 🧹 Purge Local History Confirmation Modal */}
+      {purgeHistoryModalOpen && (
+        <div
+          onClick={() => setPurgeHistoryModalOpen(false)}
+          className="fixed inset-0 !mt-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm overscroll-contain animate-fade-in"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-3xl max-w-md w-full p-6 sm:p-7 shadow-2xl space-y-5 animate-scale-in"
+          >
+            <div className="flex items-center gap-3">
+              <div className="p-3 bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-transparent rounded-2xl flex-shrink-0">
+                <History className="w-6 h-6" />
+              </div>
+              <div>
+                <h3 className="text-lg font-bold text-gray-900 dark:text-white">
+                  Purge Local History?
+                </h3>
+                <p className="text-xs text-gray-500 dark:text-gray-400 font-medium">
+                  Browser privacy cleanup
+                </p>
+              </div>
+            </div>
+
+            <p className="text-xs text-gray-600 dark:text-gray-400 leading-relaxed">
+              This clears saved search queries, voice transcript caches, and temporary filter data from this browser session. Your account, listings, and bookings will not be affected.
+            </p>
+
+            <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200 dark:border-slate-800">
+              <button
+                type="button"
+                onClick={() => setPurgeHistoryModalOpen(false)}
+                className="px-4 py-2 rounded-xl text-xs font-bold text-slate-700 dark:text-gray-300 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 transition"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleClearHistory}
+                className="px-5 py-2 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white transition flex items-center gap-2 shadow-sm"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Confirm Purge</span>
+              </button>
+            </div>
           </div>
         </div>
       )}
