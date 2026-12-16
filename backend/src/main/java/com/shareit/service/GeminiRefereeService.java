@@ -9,6 +9,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
+import java.net.InetAddress;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -38,6 +39,7 @@ public class GeminiRefereeService {
     private final ObjectMapper objectMapper;
     private final FileStorageService fileStorageService;
     private final HttpClient httpClient;
+    private final HttpClient imageHttpClient;
     private final String apiKey;
     private final String model;
 
@@ -61,6 +63,11 @@ public class GeminiRefereeService {
         this.model = (model != null && !model.isBlank()) ? model.trim() : "gemini-3.5-flash-lite";
         this.httpClient = HttpClient.newBuilder()
                 .connectTimeout(Duration.ofSeconds(6))
+                .build();
+        // Never follow redirects when fetching user-supplied external image URLs (SSRF defense)
+        this.imageHttpClient = HttpClient.newBuilder()
+                .connectTimeout(Duration.ofSeconds(5))
+                .followRedirects(HttpClient.Redirect.NEVER)
                 .build();
     }
 
@@ -245,21 +252,26 @@ public class GeminiRefereeService {
             // 1. Read directly from Neon PostgreSQL / local storage when stored via /api/files/
             int filesIdx = imageUrl.indexOf("/api/files/");
             if (filesIdx >= 0) {
-                String fileName = imageUrl.substring(filesIdx + "/api/files/".length()).trim();
-                StoredFile stored = fileStorageService.getStoredFile(fileName);
-                if (stored != null && stored.getData() != null && stored.getData().length > 0 && stored.getData().length <= MAX_IMAGE_BYTES) {
-                    return new ImagePayload(stored.getData(), detectMime(stored.getData(), stored.getContentType()));
+                String rawName = imageUrl.substring(filesIdx + "/api/files/".length()).trim();
+                int qIdx = rawName.indexOf('?');
+                if (qIdx >= 0) rawName = rawName.substring(0, qIdx);
+                if (rawName.matches("^[a-zA-Z0-9._-]+$") && !rawName.contains("..")) {
+                    StoredFile stored = fileStorageService.getStoredFile(rawName);
+                    if (stored != null && stored.getData() != null && stored.getData().length > 0 && stored.getData().length <= MAX_IMAGE_BYTES) {
+                        return new ImagePayload(stored.getData(), detectMime(stored.getData(), stored.getContentType()));
+                    }
                 }
+                return null;
             }
 
-            // 2. Otherwise download external HTTPS image (strict 5s timeout & 5MB cap)
-            if (imageUrl.startsWith("https://")) {
+            // 2. Otherwise download external HTTPS image only after SSRF validation (strict 5s timeout, no redirects, 5MB cap)
+            if (isSafeExternalHttpsUrl(imageUrl)) {
                 HttpRequest imgReq = HttpRequest.newBuilder()
                         .uri(URI.create(imageUrl))
                         .timeout(Duration.ofSeconds(5))
                         .GET()
                         .build();
-                HttpResponse<byte[]> imgRes = httpClient.send(imgReq, HttpResponse.BodyHandlers.ofByteArray());
+                HttpResponse<byte[]> imgRes = imageHttpClient.send(imgReq, HttpResponse.BodyHandlers.ofByteArray());
                 if (imgRes.statusCode() >= 200 && imgRes.statusCode() < 300
                         && imgRes.body() != null && imgRes.body().length > 0
                         && imgRes.body().length <= MAX_IMAGE_BYTES) {
@@ -271,6 +283,43 @@ public class GeminiRefereeService {
             log.warn("Could not load listing image for Gemini review: {}", ex.getMessage());
         }
         return null;
+    }
+
+    /**
+     * Validates that a user-supplied image URL uses HTTPS and resolves exclusively to public IPs
+     * (blocks localhost, metadata link-local, private RFC1918, and multicast addresses).
+     */
+    public boolean isSafeExternalHttpsUrl(String url) {
+        if (url == null || url.isBlank()) return false;
+        try {
+            URI uri = URI.create(url.trim());
+            if (!"https".equalsIgnoreCase(uri.getScheme())) return false;
+            String host = uri.getHost();
+            if (host == null || host.isBlank()) return false;
+            String lowerHost = host.toLowerCase();
+            if (lowerHost.equals("localhost") || lowerHost.endsWith(".local") || lowerHost.endsWith(".internal")) {
+                return false;
+            }
+            InetAddress[] addresses = InetAddress.getAllByName(host);
+            if (addresses.length == 0) return false;
+            for (InetAddress addr : addresses) {
+                if (addr.isAnyLocalAddress()
+                        || addr.isLoopbackAddress()
+                        || addr.isLinkLocalAddress()
+                        || addr.isSiteLocalAddress()
+                        || addr.isMulticastAddress()) {
+                    return false;
+                }
+                // Block IPv6 unique local addresses (fc00::/7)
+                byte[] bytes = addr.getAddress();
+                if (bytes.length == 16 && (bytes[0] & 0xFE) == 0xFC) {
+                    return false;
+                }
+            }
+            return true;
+        } catch (Exception ex) {
+            return false;
+        }
     }
 
     private String detectMime(byte[] data, String fallback) {

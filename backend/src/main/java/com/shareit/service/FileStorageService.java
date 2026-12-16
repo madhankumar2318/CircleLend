@@ -169,11 +169,17 @@ public class FileStorageService {
             // Delete from Neon PostgreSQL / local storage if stored as /api/files/<id>
             int filesIdx = fileUrl.indexOf("/api/files/");
             if (filesIdx >= 0) {
-                String fileName = fileUrl.substring(filesIdx + "/api/files/".length());
-                if (!fileName.isBlank()) {
+                String rawName = fileUrl.substring(filesIdx + "/api/files/".length());
+                int qIdx = rawName.indexOf('?');
+                if (qIdx >= 0) rawName = rawName.substring(0, qIdx);
+                String fileName = StringUtils.cleanPath(rawName.trim());
+                if (!fileName.isBlank() && fileName.matches("^[a-zA-Z0-9._-]+$") && !fileName.contains("..")) {
                     storedFileRepository.deleteById(fileName);
                     try {
-                        Files.deleteIfExists(this.fileStorageLocation.resolve(fileName).normalize());
+                        Path target = this.fileStorageLocation.resolve(fileName).normalize();
+                        if (target.startsWith(this.fileStorageLocation)) {
+                            Files.deleteIfExists(target);
+                        }
                     } catch (Exception ignored) {
                     }
                 }

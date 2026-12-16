@@ -53,4 +53,16 @@ class GeminiRefereeServiceTest {
     void disablesSafelyWhenApiKeyMissing() {
         assertFalse(service.isEnabled());
     }
+
+    @Test
+    void blocksUnsafeSsrfUrls() {
+        assertFalse(service.isSafeExternalHttpsUrl("http://example.com/a.jpg"));
+        assertFalse(service.isSafeExternalHttpsUrl("https://localhost/secret"));
+        assertFalse(service.isSafeExternalHttpsUrl("https://127.0.0.1/secret"));
+        assertFalse(service.isSafeExternalHttpsUrl("https://169.254.169.254/latest/meta-data/"));
+        assertFalse(service.isSafeExternalHttpsUrl("https://192.168.1.1/admin"));
+        assertFalse(service.isSafeExternalHttpsUrl("https://10.0.0.1/internal"));
+        assertFalse(service.isSafeExternalHttpsUrl("https://[::1]/loopback"));
+        assertFalse(service.isSafeExternalHttpsUrl("javascript:alert(1)"));
+    }
 }

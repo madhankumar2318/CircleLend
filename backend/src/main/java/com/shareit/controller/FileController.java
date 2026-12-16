@@ -15,7 +15,6 @@ import java.util.Map;
 
 @RestController
 @RequestMapping({"/api/files", "/files"})
-@CrossOrigin(origins = "*", allowedHeaders = "*")
 @RequiredArgsConstructor
 public class FileController {
 
@@ -68,10 +67,11 @@ public class FileController {
                             return storedFile.getId();
                         }
                     };
+            String safeDownloadName = sanitizeHeaderFilename(storedFile.getId());
             return ResponseEntity.ok()
                     .contentType(MediaType.parseMediaType(finalContentType))
                     .contentLength(storedFile.getData().length)
-                    .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + storedFile.getId() + "\"")
+                    .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + safeDownloadName + "\"")
                     .header(HttpHeaders.CACHE_CONTROL, "public, max-age=86400")
                     .header(HttpHeaders.ACCEPT_RANGES, "bytes")
                     .header(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, "*")
@@ -80,14 +80,22 @@ public class FileController {
         }
 
         Resource resource = fileStorageService.loadFileAsResource(fileName);
+        String safeFallbackName = sanitizeHeaderFilename(resource.getFilename());
 
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(safeContentType))
-                .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + resource.getFilename() + "\"")
+                .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + safeFallbackName + "\"")
                 .header(HttpHeaders.CACHE_CONTROL, "public, max-age=86400")
                 .header(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, "*")
                 .header("X-Content-Type-Options", "nosniff")
                 .body(resource);
+    }
+
+    private String sanitizeHeaderFilename(String rawName) {
+        if (rawName == null || rawName.isBlank()) {
+            return "file";
+        }
+        return rawName.replaceAll("[^a-zA-Z0-9._-]", "_");
     }
 
     private boolean isAllowedImageContentType(String contentType) {

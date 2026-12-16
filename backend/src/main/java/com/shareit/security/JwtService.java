@@ -34,7 +34,7 @@ public class JwtService {
             throw new IllegalStateException("JWT secret key is not configured! Please provide a secure JWT_SECRET.");
         }
         if (secretKey.contains("change_in_production")) {
-            log.warn("⚠️ CRITICAL SECURITY WARNING: Default placeholder JWT secret in use! Set JWT_SECRET in production.");
+            throw new IllegalStateException("Default placeholder JWT secret is forbidden! Set a strong JWT_SECRET environment variable.");
         }
         byte[] rawBytes = secretKey.getBytes(StandardCharsets.UTF_8);
         if (rawBytes.length < 32) {

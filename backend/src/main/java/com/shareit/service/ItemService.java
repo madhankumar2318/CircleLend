@@ -295,6 +295,11 @@ public class ItemService {
             String fileName = clean.substring(clean.lastIndexOf('/') + 1);
             return "https://share-it-xd01.onrender.com/api/files/" + fileName;
         }
+        // Only permit safe http/https image URLs (block javascript:, data:, vbscript:, etc.)
+        String lower = clean.toLowerCase();
+        if (!lower.startsWith("https://") && !lower.startsWith("http://")) {
+            return null;
+        }
         return clean;
     }
 }
