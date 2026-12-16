@@ -94,43 +94,56 @@ const LocationModal = () => {
     };
   }, [searchQuery]);
 
-  // Comprehensive list of Indian localities, hubs & districts for instant search
-  const allDistricts = useMemo(() => {
-    const list = [
-      // Regional & Tamil Nadu Hubs
-      { district: 'Musiri', state: 'Tamil Nadu', pincode: '621211' },
-      { district: 'Tiruchirappalli', state: 'Tamil Nadu', pincode: '620001' },
-      { district: 'Srirangam', state: 'Tamil Nadu', pincode: '620006' },
-      { district: 'Lalgudi', state: 'Tamil Nadu', pincode: '621601' },
-      { district: 'Thuraiyur', state: 'Tamil Nadu', pincode: '621010' },
-      { district: 'Manapparai', state: 'Tamil Nadu', pincode: '621306' },
-      { district: 'Kulithalai', state: 'Tamil Nadu', pincode: '639104' },
-      { district: 'Chennai', state: 'Tamil Nadu', pincode: '600001' },
-      { district: 'Coimbatore', state: 'Tamil Nadu', pincode: '641001' },
-      { district: 'Madurai', state: 'Tamil Nadu', pincode: '625001' },
-      { district: 'Salem', state: 'Tamil Nadu', pincode: '636001' },
-      { district: 'Erode', state: 'Tamil Nadu', pincode: '638001' },
-      { district: 'Karur', state: 'Tamil Nadu', pincode: '639001' },
-      { district: 'Thanjavur', state: 'Tamil Nadu', pincode: '613001' },
-      // Pan-India Metro Hubs
-      { district: 'New Delhi', state: 'Delhi (NCT)', pincode: '110001' },
-      { district: 'Mumbai', state: 'Maharashtra', pincode: '400001' },
-      { district: 'Pune', state: 'Maharashtra', pincode: '411001' },
-      { district: 'Hyderabad', state: 'Telangana', pincode: '500001' },
-      { district: 'Bengaluru', state: 'Karnataka', pincode: '560001' },
-      { district: 'Kochi', state: 'Kerala', pincode: '682001' },
-      { district: 'Kolkata', state: 'West Bengal', pincode: '700001' },
-      { district: 'Ahmedabad', state: 'Gujarat', pincode: '380001' },
-      { district: 'Jaipur', state: 'Rajasthan', pincode: '302001' },
-    ];
-    Object.entries(INDIAN_LOCATIONS).forEach(([state, districts]) => {
-      districts.forEach((d) => {
-        if (!list.some((existing) => existing.district.toLowerCase() === d.toLowerCase())) {
-          list.push({ district: d, state });
+  // Separate district-wide entries from specific city/town PIN entries so searching
+  // "Tiruchirappalli" offers both whole-district browsing and PIN-only filtering.
+  const { districtEntries, pinEntries } = useMemo(() => {
+    const districts = [];
+    const seenDistricts = new Set();
+    Object.entries(INDIAN_LOCATIONS).forEach(([state, stateDistricts]) => {
+      stateDistricts.forEach((d) => {
+        const key = d.toLowerCase();
+        if (!seenDistricts.has(key)) {
+          seenDistricts.add(key);
+          districts.push({
+            kind: 'district',
+            district: d,
+            displayName: d,
+            state,
+            pincode: null,
+          });
         }
       });
     });
-    return list;
+
+    const pins = [
+      // Regional & Tamil Nadu PINs
+      { kind: 'pincode', district: 'Musiri', displayName: 'Musiri', parentDistrict: 'Tiruchirappalli', state: 'Tamil Nadu', pincode: '621211' },
+      { kind: 'pincode', district: 'Tiruchirappalli', displayName: 'Tiruchirappalli City', parentDistrict: 'Tiruchirappalli', state: 'Tamil Nadu', pincode: '620001' },
+      { kind: 'pincode', district: 'Srirangam', displayName: 'Srirangam', parentDistrict: 'Tiruchirappalli', state: 'Tamil Nadu', pincode: '620006' },
+      { kind: 'pincode', district: 'Lalgudi', displayName: 'Lalgudi', parentDistrict: 'Tiruchirappalli', state: 'Tamil Nadu', pincode: '621601' },
+      { kind: 'pincode', district: 'Thuraiyur', displayName: 'Thuraiyur', parentDistrict: 'Tiruchirappalli', state: 'Tamil Nadu', pincode: '621010' },
+      { kind: 'pincode', district: 'Manapparai', displayName: 'Manapparai', parentDistrict: 'Tiruchirappalli', state: 'Tamil Nadu', pincode: '621306' },
+      { kind: 'pincode', district: 'Kulithalai', displayName: 'Kulithalai', parentDistrict: 'Karur', state: 'Tamil Nadu', pincode: '639104' },
+      { kind: 'pincode', district: 'Chennai', displayName: 'Chennai GPO', parentDistrict: 'Chennai', state: 'Tamil Nadu', pincode: '600001' },
+      { kind: 'pincode', district: 'Coimbatore', displayName: 'Coimbatore City', parentDistrict: 'Coimbatore', state: 'Tamil Nadu', pincode: '641001' },
+      { kind: 'pincode', district: 'Madurai', displayName: 'Madurai City', parentDistrict: 'Madurai', state: 'Tamil Nadu', pincode: '625001' },
+      { kind: 'pincode', district: 'Salem', displayName: 'Salem City', parentDistrict: 'Salem', state: 'Tamil Nadu', pincode: '636001' },
+      { kind: 'pincode', district: 'Erode', displayName: 'Erode City', parentDistrict: 'Erode', state: 'Tamil Nadu', pincode: '638001' },
+      { kind: 'pincode', district: 'Karur', displayName: 'Karur City', parentDistrict: 'Karur', state: 'Tamil Nadu', pincode: '639001' },
+      { kind: 'pincode', district: 'Thanjavur', displayName: 'Thanjavur City', parentDistrict: 'Thanjavur', state: 'Tamil Nadu', pincode: '613001' },
+      // Pan-India Metro PINs
+      { kind: 'pincode', district: 'New Delhi', displayName: 'New Delhi GPO', parentDistrict: 'New Delhi', state: 'Delhi (NCT)', pincode: '110001' },
+      { kind: 'pincode', district: 'Mumbai', displayName: 'Mumbai GPO', parentDistrict: 'Mumbai', state: 'Maharashtra', pincode: '400001' },
+      { kind: 'pincode', district: 'Pune', displayName: 'Pune City', parentDistrict: 'Pune', state: 'Maharashtra', pincode: '411001' },
+      { kind: 'pincode', district: 'Hyderabad', displayName: 'Hyderabad GPO', parentDistrict: 'Hyderabad', state: 'Telangana', pincode: '500001' },
+      { kind: 'pincode', district: 'Bengaluru', displayName: 'Bengaluru GPO', parentDistrict: 'Bengaluru', state: 'Karnataka', pincode: '560001' },
+      { kind: 'pincode', district: 'Kochi', displayName: 'Kochi City', parentDistrict: 'Kochi', state: 'Kerala', pincode: '682001' },
+      { kind: 'pincode', district: 'Kolkata', displayName: 'Kolkata GPO', parentDistrict: 'Kolkata', state: 'West Bengal', pincode: '700001' },
+      { kind: 'pincode', district: 'Ahmedabad', displayName: 'Ahmedabad GPO', parentDistrict: 'Ahmedabad', state: 'Gujarat', pincode: '380001' },
+      { kind: 'pincode', district: 'Jaipur', displayName: 'Jaipur GPO', parentDistrict: 'Jaipur', state: 'Rajasthan', pincode: '302001' },
+    ];
+
+    return { districtEntries: districts, pinEntries: pins };
   }, []);
 
   const filteredDistricts = useMemo(() => {
@@ -140,36 +153,44 @@ const LocationModal = () => {
     if (isDigitsOnly) {
       // Wait until at least 3 PIN digits are entered before showing PIN suggestions
       if (query.length < 3) return [];
-      return allDistricts
+      return pinEntries
         .filter((item) => item.pincode && item.pincode.startsWith(query))
         .slice(0, 10);
     }
-    return allDistricts
-      .filter(
-        (item) =>
-          item.district.toLowerCase().includes(query) ||
-          item.state.toLowerCase().includes(query)
-      )
-      .slice(0, 10);
-  }, [allDistricts, searchQuery]);
+    const matchingDistricts = districtEntries.filter(
+      (item) =>
+        item.district.toLowerCase().includes(query) ||
+        item.state.toLowerCase().includes(query)
+    );
+    const matchingPins = pinEntries.filter(
+      (item) =>
+        item.displayName.toLowerCase().includes(query) ||
+        item.district.toLowerCase().includes(query) ||
+        (item.parentDistrict && item.parentDistrict.toLowerCase().includes(query)) ||
+        item.state.toLowerCase().includes(query)
+    );
+    return [...matchingDistricts, ...matchingPins].slice(0, 10);
+  }, [districtEntries, pinEntries, searchQuery]);
 
   if (!isModalOpen) return null;
 
-  const handleSelect = (district, state, pincode = null) => {
+  const handleSelect = (district, state, pincode = null, parentDistrict = null) => {
     if (pincode) {
       setLocation({
         type: 'PINCODE',
         value: pincode,
         label: `${district} (${pincode})`,
-        state: state,
-        district: district,
+        state,
+        district,
+        parentDistrict: parentDistrict || undefined,
       });
     } else {
       setLocation({
         type: 'DISTRICT',
         value: district,
-        label: state ? `${district}, ${state}` : district,
-        state: state,
+        label: `${district} (District)`,
+        state,
+        district,
       });
     }
     setIsModalOpen(false);
@@ -196,6 +217,7 @@ const LocationModal = () => {
       value: pin,
       label: resolvedLabel,
       district: pinMeta?.town || pinMeta?.district || undefined,
+      parentDistrict: pinMeta?.district || undefined,
       state: pinMeta?.state || undefined,
     });
     setIsModalOpen(false);
@@ -293,15 +315,15 @@ const LocationModal = () => {
             {/* Autocomplete Search Dropdown */}
             {filteredDistricts.length > 0 && (
               <div className="mt-2 max-h-48 overflow-y-auto rounded-xl border border-gray-200 dark:border-slate-800 divide-y divide-gray-100 dark:divide-slate-800 bg-white dark:bg-slate-900 shadow-lg">
-                {filteredDistricts.map((item, idx) => (
+                {filteredDistricts.map((item) => (
                   <button
-                    key={idx}
-                    onClick={() => handleSelect(item.district, item.state, item.pincode)}
-                    className="w-full px-4 py-2.5 text-left text-xs hover:bg-emerald-50 dark:hover:bg-slate-800 flex items-center justify-between group transition"
+                    key={item.pincode ? `pin-${item.pincode}` : `dist-${item.state}-${item.district}`}
+                    onClick={() => handleSelect(item.district, item.state, item.pincode, item.parentDistrict)}
+                    className="w-full px-4 py-2.5 text-left text-xs hover:bg-emerald-50 dark:hover:bg-slate-800 flex items-center justify-between gap-2 group transition"
                   >
-                    <div>
+                    <div className="min-w-0">
                       <span className="font-semibold text-gray-800 dark:text-gray-100">
-                        {item.district}
+                        {item.displayName || item.district}
                       </span>
                       {item.pincode && (
                         <span className="ml-1.5 text-emerald-600 dark:text-emerald-400 font-mono font-bold">
@@ -312,8 +334,14 @@ const LocationModal = () => {
                         • {item.state}
                       </span>
                     </div>
-                    <span className="text-emerald-600 dark:text-emerald-400 opacity-0 group-hover:opacity-100 transition text-xs font-semibold">
-                      Select
+                    <span
+                      className={`text-[10px] font-semibold px-2 py-0.5 rounded-full whitespace-nowrap flex-shrink-0 ${
+                        item.pincode
+                          ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800'
+                          : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700'
+                      }`}
+                    >
+                      {item.pincode ? 'PIN Only' : 'Whole District'}
                     </span>
                   </button>
                 ))}

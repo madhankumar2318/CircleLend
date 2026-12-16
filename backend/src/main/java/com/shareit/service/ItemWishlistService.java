@@ -77,9 +77,13 @@ public class ItemWishlistService {
                 ));
             }
 
-            if (cleanLocation != null) {
-                String locPattern = "%" + cleanLocation.toLowerCase() + "%";
-                predicates.add(cb.like(cb.lower(root.get("location")), locPattern));
+            List<String> locationTerms = com.shareit.util.LocationQueryHelper.expandSearchTerms(cleanLocation);
+            if (!locationTerms.isEmpty()) {
+                List<jakarta.persistence.criteria.Predicate> locPredicates = new ArrayList<>();
+                for (String term : locationTerms) {
+                    locPredicates.add(cb.like(cb.lower(root.get("location")), "%" + term + "%"));
+                }
+                predicates.add(cb.or(locPredicates.toArray(new jakarta.persistence.criteria.Predicate[0])));
             }
 
             if (status != null) {

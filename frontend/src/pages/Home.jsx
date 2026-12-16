@@ -47,6 +47,7 @@ const Home = () => {
   const { 
     selectedLocation, 
     userCoords, 
+    setLocation,
     setIsModalOpen, 
     clearLocation 
   } = useLocationFilter();
@@ -629,19 +630,48 @@ const Home = () => {
                 </div>
               </div>
             );
-          })() : selectedLocation?.type !== 'ALL' ? (
+          })() : selectedLocation?.type !== 'ALL' ? (() => {
+            const fallbackDistrict =
+              selectedLocation.type === 'PINCODE'
+                ? selectedLocation.parentDistrict || selectedLocation.district
+                : null;
+            return (
             <div className="text-center py-16 bg-white dark:bg-slate-900 rounded-3xl border border-dashed border-gray-300 dark:border-slate-800 p-6">
               <MapPin className="w-12 h-12 text-emerald-500 dark:text-emerald-400 mx-auto mb-3" />
               <h3 className="text-lg font-bold text-gray-800 dark:text-gray-100">
                 No items listed in {selectedLocation.label}
               </h3>
               <p className="text-sm text-gray-500 dark:text-gray-400 mt-1 max-w-md mx-auto">
-                Nobody has shared an item in your area yet. Be the first neighbor to list something or browse nationwide items!
+                {fallbackDistrict
+                  ? `No items matched PIN ${selectedLocation.value}. Try browsing all of ${fallbackDistrict} District or view nationwide items!`
+                  : 'Nobody has shared an item in your area yet. Be the first neighbor to list something or browse nationwide items!'}
               </p>
               <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+                {fallbackDistrict && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDistanceRadius(null);
+                      setLocation({
+                        type: 'DISTRICT',
+                        value: fallbackDistrict,
+                        label: `${fallbackDistrict} (District)`,
+                        state: selectedLocation.state,
+                        district: fallbackDistrict,
+                      });
+                    }}
+                    className="px-4 py-2 bg-emerald-600 text-white rounded-xl text-sm font-medium hover:bg-emerald-700 transition shadow-sm"
+                  >
+                    Browse {fallbackDistrict} (District)
+                  </button>
+                )}
                 <Link
                   to="/add-item"
-                  className="inline-flex items-center gap-2 px-4 py-2 bg-emerald-600 text-white rounded-xl text-sm font-medium hover:bg-emerald-700 transition shadow-sm"
+                  className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition ${
+                    fallbackDistrict
+                      ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100 dark:hover:bg-emerald-900/60'
+                      : 'bg-emerald-600 text-white hover:bg-emerald-700 shadow-sm'
+                  }`}
                 >
                   List an Item Here
                 </Link>
@@ -654,7 +684,8 @@ const Home = () => {
                 </button>
               </div>
             </div>
-          ) : (
+            );
+          })() : (
             <div className="text-center py-16 bg-white dark:bg-slate-900 rounded-3xl border border-dashed border-gray-300 dark:border-slate-800">
               <Tag className="w-12 h-12 text-gray-300 dark:text-gray-600 mx-auto mb-3" />
               <h3 className="text-lg font-semibold text-gray-700 dark:text-gray-200">No items found</h3>

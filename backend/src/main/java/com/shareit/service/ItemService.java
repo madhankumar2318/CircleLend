@@ -94,9 +94,13 @@ public class ItemService {
                 }
             }
 
-            if (cleanLocation != null) {
-                String locPattern = "%" + cleanLocation.toLowerCase() + "%";
-                predicates.add(cb.like(cb.lower(root.get("location")), locPattern));
+            List<String> locationTerms = com.shareit.util.LocationQueryHelper.expandSearchTerms(cleanLocation);
+            if (!locationTerms.isEmpty()) {
+                java.util.List<jakarta.persistence.criteria.Predicate> locPredicates = new java.util.ArrayList<>();
+                for (String term : locationTerms) {
+                    locPredicates.add(cb.like(cb.lower(root.get("location")), "%" + term + "%"));
+                }
+                predicates.add(cb.or(locPredicates.toArray(new jakarta.persistence.criteria.Predicate[0])));
             }
 
             if (status != null) {
