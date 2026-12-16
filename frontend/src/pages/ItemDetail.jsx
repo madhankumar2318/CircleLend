@@ -80,6 +80,19 @@ const ItemDetail = () => {
     checkReportStatus();
   }, [user, id]);
 
+  // Lock background page scroll while Report Listing modal is open
+  useEffect(() => {
+    if (!showReportModal) return;
+    const prevBodyOverflow = document.body.style.overflow;
+    const prevHtmlOverflow = document.documentElement.style.overflow;
+    document.body.style.overflow = 'hidden';
+    document.documentElement.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevBodyOverflow;
+      document.documentElement.style.overflow = prevHtmlOverflow;
+    };
+  }, [showReportModal]);
+
   useEffect(() => {
     const fetchItemAndDetails = async () => {
       try {
@@ -559,11 +572,11 @@ const ItemDetail = () => {
       {/* Report Listing Modal (Gemini AI Referee) */}
       {showReportModal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm overscroll-contain"
           onClick={() => !reporting && setShowReportModal(false)}
         >
           <div
-            className="bg-white dark:bg-slate-900 w-full max-w-md rounded-2xl border border-gray-200 dark:border-slate-800 shadow-2xl p-5 sm:p-6 space-y-4"
+            className="bg-white dark:bg-slate-900 w-full max-w-md max-h-[90vh] overflow-y-auto overscroll-contain rounded-2xl border border-gray-200 dark:border-slate-800 shadow-2xl p-5 sm:p-6 space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3">
