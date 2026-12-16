@@ -7,7 +7,6 @@ import {
   Tag, 
   MapPin, 
   Sparkles, 
-  Navigation, 
   X, 
   Compass, 
   Star, 
@@ -447,7 +446,7 @@ const Home = () => {
         </div>
 
         {/* Category Pills & "Available Today" Filter Chip */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none">
+        <div className="flex items-center gap-2 overflow-x-auto pb-0.5 scrollbar-none">
           {/* 🟢 "Available Today" Quick Filter Chip */}
           <button
             type="button"
@@ -479,49 +478,6 @@ const Home = () => {
             </button>
           ))}
         </div>
-
-        {/* Location Status Bar */}
-        {selectedLocation?.type !== 'ALL' ? (
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3 px-4 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 rounded-2xl text-xs">
-            <div className="flex items-center gap-2 text-emerald-800 dark:text-emerald-300">
-              <MapPin className="w-4 h-4 text-emerald-600 dark:text-emerald-400 flex-shrink-0" />
-              <span className="leading-snug">
-                Showing items near <strong className="font-bold underline decoration-emerald-500 underline-offset-2">{selectedLocation.label}</strong>
-              </span>
-            </div>
-            <div className="flex items-center gap-2 sm:gap-3 self-end sm:self-auto">
-              <button
-                type="button"
-                onClick={() => setIsModalOpen(true)}
-                className="font-semibold text-emerald-700 dark:text-emerald-400 hover:underline"
-              >
-                Change
-              </button>
-              <span className="text-gray-300 dark:text-gray-700">|</span>
-              <button
-                type="button"
-                onClick={handleShowAll}
-                className="text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200"
-              >
-                Show All
-              </button>
-            </div>
-          </div>
-        ) : (
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3 px-4 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-2xl text-xs text-gray-600 dark:text-gray-400 shadow-sm">
-            <div className="flex items-center gap-2">
-              <Navigation className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 flex-shrink-0" />
-              <span>Showing items across all locations in India.</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setIsModalOpen(true)}
-              className="font-semibold text-emerald-600 dark:text-emerald-400 hover:underline flex items-center gap-1 self-end sm:self-auto"
-            >
-              📍 {t('filterNeighborhood')}
-            </button>
-          </div>
-        )}
       </div>
 
       {/* Interactive Neighborhood Controls: Distance Radius, Sort, and View Mode Toggle */}
@@ -568,10 +524,33 @@ const Home = () => {
           )}
         </div>
 
-        {/* Right Controls: Sort Dropdown */}
-        <div className="flex items-center justify-between lg:justify-end gap-3 pt-2 lg:pt-0 border-t lg:border-t-0 border-gray-100 dark:border-slate-800">
+        {/* Right Controls: Active Location Chip (when filtered) + Sort Dropdown */}
+        <div className="flex items-center justify-between lg:justify-end gap-2.5 flex-wrap pt-2 lg:pt-0 border-t lg:border-t-0 border-gray-100 dark:border-slate-800">
+          {selectedLocation?.type !== 'ALL' && (
+            <div className="inline-flex items-center rounded-xl border border-emerald-300 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-200 text-xs font-semibold overflow-hidden shadow-2xs max-w-[210px]">
+              <button
+                type="button"
+                onClick={() => setIsModalOpen(true)}
+                className="inline-flex items-center gap-1.5 pl-2.5 pr-2 py-1.5 hover:bg-emerald-100/70 dark:hover:bg-emerald-900/60 transition min-w-0"
+                title="Change location"
+              >
+                <MapPin className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 flex-shrink-0" />
+                <span className="truncate">{selectedLocation.label}</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleShowAll}
+                className="px-2 py-1.5 border-l border-emerald-200 dark:border-emerald-800 hover:bg-emerald-200/60 dark:hover:bg-emerald-800/60 text-emerald-700 dark:text-emerald-300 transition flex-shrink-0"
+                title="Clear location filter (Show All India)"
+                aria-label="Clear location filter"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
+
           {/* 🔃 Sort Options */}
-          <div className="flex items-center gap-1.5 text-xs">
+          <div className="flex items-center gap-1.5 text-xs ml-auto lg:ml-0">
             <span className="text-gray-500 dark:text-gray-400 font-medium hidden sm:inline">Sort:</span>
             <select
               value={sortBy}
