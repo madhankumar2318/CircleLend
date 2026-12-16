@@ -34,14 +34,16 @@ const LocationModal = () => {
   useScrollLock(Boolean(isModalOpen));
 
   const [searchQuery, setSearchQuery] = useState('');
-  const [pinPlace, setPinPlace] = useState('');
-  const [pinMeta, setPinMeta] = useState(null);
+  const [pinLookup, setPinLookup] = useState({
+    query: '',
+    place: '',
+    meta: null,
+    status: 'idle', // 'idle' | 'found' | 'invalid' | 'error'
+  });
 
   useEffect(() => {
     const trimmed = searchQuery.trim();
     if (!/^\d{6}$/.test(trimmed)) {
-      setPinPlace('');
-      setPinMeta(null);
       return;
     }
     let cancelled = false;
@@ -49,28 +51,42 @@ const LocationModal = () => {
       .then((res) => res.json())
       .then((data) => {
         if (cancelled) return;
-        const poList = Array.isArray(data) && data[0]?.Status === 'Success' && data[0]?.PostOffice;
+        const entry = Array.isArray(data) ? data[0] : null;
+        const poList = entry?.Status === 'Success' && entry?.PostOffice;
         const po = Array.isArray(poList)
           ? poList.find((p) => p.BranchType === 'Sub Post Office' || p.BranchType === 'Head Post Office') || poList[0]
           : null;
         if (po) {
-          const town = po.Name || (po.Block && po.Block !== 'NA' ? po.Block : '');
+          const rawName = (po.Name || '').replace(/\s+(S\.O|B\.O|H\.O)\.?$/i, '').trim();
+          const town = rawName || (po.Block && po.Block !== 'NA' ? po.Block : '');
           const parts = [town, po.District, po.State].filter(Boolean);
-          setPinPlace([...new Set(parts)].join(', '));
-          setPinMeta({
-            town,
-            district: po.District || '',
-            state: po.State || '',
+          setPinLookup({
+            query: trimmed,
+            place: [...new Set(parts)].join(', '),
+            meta: {
+              town,
+              district: po.District || '',
+              state: po.State || '',
+            },
+            status: 'found',
           });
         } else {
-          setPinPlace('');
-          setPinMeta(null);
+          setPinLookup({
+            query: trimmed,
+            place: '',
+            meta: null,
+            status: entry?.Status === 'Error' ? 'invalid' : 'error',
+          });
         }
       })
       .catch(() => {
         if (!cancelled) {
-          setPinPlace('');
-          setPinMeta(null);
+          setPinLookup({
+            query: trimmed,
+            place: '',
+            meta: null,
+            status: 'error',
+          });
         }
       });
     return () => {
@@ -78,15 +94,34 @@ const LocationModal = () => {
     };
   }, [searchQuery]);
 
-  // Comprehensive list of Indian localities & districts for instant search
+  // Comprehensive list of Indian localities, hubs & districts for instant search
   const allDistricts = useMemo(() => {
     const list = [
+      // Regional & Tamil Nadu Hubs
+      { district: 'Musiri', state: 'Tamil Nadu', pincode: '621211' },
       { district: 'Tiruchirappalli', state: 'Tamil Nadu', pincode: '620001' },
       { district: 'Srirangam', state: 'Tamil Nadu', pincode: '620006' },
       { district: 'Lalgudi', state: 'Tamil Nadu', pincode: '621601' },
       { district: 'Thuraiyur', state: 'Tamil Nadu', pincode: '621010' },
-      { district: 'Kulithalai', state: 'Tamil Nadu', pincode: '639104' },
       { district: 'Manapparai', state: 'Tamil Nadu', pincode: '621306' },
+      { district: 'Kulithalai', state: 'Tamil Nadu', pincode: '639104' },
+      { district: 'Chennai', state: 'Tamil Nadu', pincode: '600001' },
+      { district: 'Coimbatore', state: 'Tamil Nadu', pincode: '641001' },
+      { district: 'Madurai', state: 'Tamil Nadu', pincode: '625001' },
+      { district: 'Salem', state: 'Tamil Nadu', pincode: '636001' },
+      { district: 'Erode', state: 'Tamil Nadu', pincode: '638001' },
+      { district: 'Karur', state: 'Tamil Nadu', pincode: '639001' },
+      { district: 'Thanjavur', state: 'Tamil Nadu', pincode: '613001' },
+      // Pan-India Metro Hubs
+      { district: 'New Delhi', state: 'Delhi (NCT)', pincode: '110001' },
+      { district: 'Mumbai', state: 'Maharashtra', pincode: '400001' },
+      { district: 'Pune', state: 'Maharashtra', pincode: '411001' },
+      { district: 'Hyderabad', state: 'Telangana', pincode: '500001' },
+      { district: 'Bengaluru', state: 'Karnataka', pincode: '560001' },
+      { district: 'Kochi', state: 'Kerala', pincode: '682001' },
+      { district: 'Kolkata', state: 'West Bengal', pincode: '700001' },
+      { district: 'Ahmedabad', state: 'Gujarat', pincode: '380001' },
+      { district: 'Jaipur', state: 'Rajasthan', pincode: '302001' },
     ];
     Object.entries(INDIAN_LOCATIONS).forEach(([state, districts]) => {
       districts.forEach((d) => {
@@ -101,12 +136,19 @@ const LocationModal = () => {
   const filteredDistricts = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
     if (!query) return [];
+    const isDigitsOnly = /^\d+$/.test(query);
+    if (isDigitsOnly) {
+      // Wait until at least 3 PIN digits are entered before showing PIN suggestions
+      if (query.length < 3) return [];
+      return allDistricts
+        .filter((item) => item.pincode && item.pincode.startsWith(query))
+        .slice(0, 10);
+    }
     return allDistricts
       .filter(
         (item) =>
           item.district.toLowerCase().includes(query) ||
-          item.state.toLowerCase().includes(query) ||
-          (item.pincode && item.pincode.includes(query))
+          item.state.toLowerCase().includes(query)
       )
       .slice(0, 10);
   }, [allDistricts, searchQuery]);
@@ -138,19 +180,27 @@ const LocationModal = () => {
     handleSelect(hub.city, hub.state);
   };
 
+  const trimmedQuery = searchQuery.trim();
+  const isShortPinDigits = /^\d{1,2}$/.test(trimmedQuery);
+  const isPartialPin = /^\d{3,5}$/.test(trimmedQuery);
+  const isFullPin = /^\d{6}$/.test(trimmedQuery);
+  const activePinLookup = isFullPin && pinLookup.query === trimmedQuery ? pinLookup : null;
+  const pinPlace = activePinLookup?.place || '';
+  const pinMeta = activePinLookup?.meta || null;
+  const pinLookupStatus = !isFullPin ? 'idle' : activePinLookup ? activePinLookup.status : 'loading';
+
   const handleSelectPincode = (pin) => {
+    const resolvedLabel = pinMeta?.town ? `${pinMeta.town} (${pin})` : `PIN ${pin}`;
     setLocation({
       type: 'PINCODE',
       value: pin,
-      label: `PIN ${pin}`,
+      label: resolvedLabel,
       district: pinMeta?.town || pinMeta?.district || undefined,
       state: pinMeta?.state || undefined,
     });
     setIsModalOpen(false);
     setSearchQuery('');
   };
-
-  const isNumericPin = /^\d{3,6}$/.test(searchQuery.trim());
 
   return (
     <div className="fixed inset-0 !mt-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-sm overscroll-contain animate-fade-in">
@@ -200,23 +250,44 @@ const LocationModal = () => {
               />
             </div>
 
-            {/* Direct PIN prompt if user typed digits */}
-            {isNumericPin && (
-              <button
-                onClick={() => handleSelectPincode(searchQuery.trim())}
-                className="w-full mt-2 p-2.5 text-left text-xs bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 font-medium rounded-xl border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100 transition flex items-center justify-between"
-              >
-                <span>
-                  {pinPlace ? (
-                    <>
-                      <strong className="font-bold">{pinPlace}</strong> ({searchQuery.trim()})
-                    </>
-                  ) : (
-                    <>Filter items matching PIN code: <strong>{searchQuery.trim()}</strong></>
-                  )}
-                </span>
-                <span className="font-bold">Apply &rarr;</span>
-              </button>
+            {/* Numeric PIN guidance & live 6-digit lookup */}
+            {isShortPinDigits && (
+              <p className="mt-1.5 px-1 text-[11px] text-gray-500 dark:text-gray-400">
+                Type at least 3 digits to see PIN suggestions, or enter a full 6-digit PIN code.
+              </p>
+            )}
+
+            {isPartialPin && (
+              <p className="mt-1.5 px-1 text-[11px] text-emerald-700 dark:text-emerald-400">
+                Keep typing all 6 digits ({trimmedQuery.length}/6) to look up any Indian PIN code.
+              </p>
+            )}
+
+            {isFullPin && (
+              pinLookupStatus === 'invalid' ? (
+                <div className="w-full mt-2 p-2.5 text-left text-xs bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 font-medium rounded-xl border border-amber-300 dark:border-amber-800">
+                  No Indian post office found for PIN <strong className="font-mono">{trimmedQuery}</strong>. Please check the digits.
+                </div>
+              ) : (
+                <button
+                  onClick={() => handleSelectPincode(trimmedQuery)}
+                  disabled={pinLookupStatus === 'loading'}
+                  className="w-full mt-2 p-2.5 text-left text-xs bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 font-medium rounded-xl border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100 disabled:opacity-75 transition flex items-center justify-between gap-2"
+                >
+                  <span>
+                    {pinLookupStatus === 'loading' ? (
+                      <>Looking up PIN <strong className="font-mono">{trimmedQuery}</strong>...</>
+                    ) : pinPlace ? (
+                      <>
+                        <strong className="font-bold">{pinPlace}</strong> ({trimmedQuery})
+                      </>
+                    ) : (
+                      <>Filter items matching PIN code: <strong className="font-mono">{trimmedQuery}</strong></>
+                    )}
+                  </span>
+                  {pinLookupStatus !== 'loading' && <span className="font-bold whitespace-nowrap">Apply &rarr;</span>}
+                </button>
+              )
             )}
 
             {/* Autocomplete Search Dropdown */}
