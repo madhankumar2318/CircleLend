@@ -12,7 +12,9 @@ import {
   XCircle,
   Sparkles,
   ExternalLink,
-  Inbox
+  Inbox,
+  AlertTriangle,
+  Flag
 } from 'lucide-react';
 
 /**
@@ -186,6 +188,26 @@ const NotificationBell = () => {
         return (
           <div className="w-8 h-8 rounded-full bg-purple-100 dark:bg-purple-950/70 text-purple-600 dark:text-purple-400 flex items-center justify-center flex-shrink-0">
             <Sparkles className="w-4 h-4" />
+          </div>
+        );
+      case 'ITEM_REMOVED':
+      case 'ITEM_FLAGGED':
+        return (
+          <div className="w-8 h-8 rounded-full bg-red-100 dark:bg-red-950/70 text-red-600 dark:text-red-400 flex items-center justify-center flex-shrink-0">
+            <AlertTriangle className="w-4 h-4" />
+          </div>
+        );
+      case 'REPORT_ACTION_TAKEN':
+        return (
+          <div className="w-8 h-8 rounded-full bg-emerald-100 dark:bg-emerald-950/70 text-emerald-600 dark:text-emerald-400 flex items-center justify-center flex-shrink-0">
+            <ShieldCheck className="w-4 h-4" />
+          </div>
+        );
+      case 'REPORT_DISMISSED':
+      case 'REPORT_RECEIVED':
+        return (
+          <div className="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center justify-center flex-shrink-0">
+            <Flag className="w-4 h-4" />
           </div>
         );
       default:

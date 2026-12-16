@@ -3,8 +3,9 @@ import { useParams, useNavigate, Link } from 'react-router-dom';
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useLocationFilter } from '../context/LocationContext';
+import { useToast } from '../context/ToastContext';
 import { formatDateDMY } from '../utils/dateUtils';
-import { MapPin, Calendar, ArrowLeft, CheckCircle2, AlertCircle, Star, ShieldCheck, ShieldAlert, Info, Coins } from 'lucide-react';
+import { MapPin, Calendar, ArrowLeft, CheckCircle2, AlertCircle, Star, ShieldCheck, ShieldAlert, Info, Coins, Flag, Loader2, X } from 'lucide-react';
 import SmartCalendar from '../components/SmartCalendar';
 import TrustBadge from '../components/TrustBadge';
 import FavoriteButton from '../components/FavoriteButton';
@@ -12,11 +13,20 @@ import { calculateSmartDistance } from '../utils/geo';
 import { ItemDetailSkeleton } from '../components/SkeletonCard';
 import { resolveItemImageUrl, handleImageError } from '../utils/imageUtils';
 
+const REPORT_REASONS = [
+  { value: 'FAKE_OR_PRANK', label: 'Fake or Prank Post' },
+  { value: 'WRONG_PHOTO', label: 'Wrong / Off-topic Photo' },
+  { value: 'INAPPROPRIATE_18_PLUS', label: '18+ / Inappropriate Content' },
+  { value: 'SPAM_OR_SCAM', label: 'Spam or Scam' },
+  { value: 'OTHER', label: 'Other Issue' },
+];
+
 const ItemDetail = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const { user, isAuthenticated } = useAuth();
   const { userCoords, selectedLocation } = useLocationFilter();
+  const toast = useToast();
 
   const [item, setItem] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -35,6 +45,14 @@ const ItemDetail = () => {
   const [requestSuccess, setRequestSuccess] = useState(false);
   const [requestError, setRequestError] = useState('');
 
+  // Report Listing + AI Referee state
+  const [alreadyReported, setAlreadyReported] = useState(false);
+  const [showReportModal, setShowReportModal] = useState(false);
+  const [reportReason, setReportReason] = useState('FAKE_OR_PRANK');
+  const [reportDetails, setReportDetails] = useState('');
+  const [reporting, setReporting] = useState(false);
+  const [reportError, setReportError] = useState('');
+
   useEffect(() => {
     const checkFavorite = async () => {
       if (!user || !id) return;
@@ -46,7 +64,20 @@ const ItemDetail = () => {
         console.warn('Could not check favorite', err);
       }
     };
+    const checkReportStatus = async () => {
+      if (!user || !id) {
+        setAlreadyReported(false);
+        return;
+      }
+      try {
+        const res = await api.get(`/items/${id}/report-status`);
+        setAlreadyReported(Boolean(res.data?.alreadyReported));
+      } catch {
+        // Non-blocking
+      }
+    };
     checkFavorite();
+    checkReportStatus();
   }, [user, id]);
 
   useEffect(() => {
@@ -493,8 +524,178 @@ const ItemDetail = () => {
               </form>
             )}
           </div>
+
+          {/* Subtle Report Listing Action (non-owners only) */}
+          {!isOwner && (
+            <div className="flex items-center justify-end">
+              {alreadyReported ? (
+                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-gray-400 dark:text-gray-500">
+                  <Flag className="w-3.5 h-3.5" />
+                  Reported for AI review
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!isAuthenticated) {
+                      toast.info('Please log in to report a listing.');
+                      navigate('/login');
+                      return;
+                    }
+                    setReportError('');
+                    setShowReportModal(true);
+                  }}
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-gray-500 dark:text-gray-400 hover:text-red-600 dark:hover:text-red-400 transition"
+                >
+                  <Flag className="w-3.5 h-3.5" />
+                  Report Listing
+                </button>
+              )}
+            </div>
+          )}
         </div>
       </div>
+
+      {/* Report Listing Modal (Gemini AI Referee) */}
+      {showReportModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
+          onClick={() => !reporting && setShowReportModal(false)}
+        >
+          <div
+            className="bg-white dark:bg-slate-900 w-full max-w-md rounded-2xl border border-gray-200 dark:border-slate-800 shadow-2xl p-5 sm:p-6 space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div className="p-2 rounded-xl bg-red-50 dark:bg-red-950/60 text-red-600 dark:text-red-400">
+                  <Flag className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-gray-900 dark:text-white">Report Listing</h3>
+                  <p className="text-[11px] text-gray-500 dark:text-gray-400 line-clamp-1">{item.title}</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={reporting}
+                onClick={() => setShowReportModal(false)}
+                className="p-1.5 rounded-lg text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800 transition"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-xs font-semibold text-gray-700 dark:text-gray-300">
+                Why are you reporting this item?
+              </label>
+              <div className="space-y-1.5">
+                {REPORT_REASONS.map((r) => (
+                  <label
+                    key={r.value}
+                    className={`flex items-center gap-2.5 px-3 py-2 rounded-xl border text-xs font-medium cursor-pointer transition ${
+                      reportReason === r.value
+                        ? 'border-red-500 bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300'
+                        : 'border-gray-200 dark:border-slate-700 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-slate-800/60'
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="reportReason"
+                      value={r.value}
+                      checked={reportReason === r.value}
+                      onChange={(e) => setReportReason(e.target.value)}
+                      disabled={reporting}
+                      className="accent-red-600"
+                    />
+                    <span>{r.label}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                Additional details (optional)
+              </label>
+              <textarea
+                rows={2}
+                maxLength={300}
+                value={reportDetails}
+                onChange={(e) => setReportDetails(e.target.value)}
+                disabled={reporting}
+                placeholder="Briefly describe what looks wrong..."
+                className="w-full px-3 py-2 bg-white dark:bg-slate-800 text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 rounded-xl border border-gray-200 dark:border-slate-700 text-xs focus:ring-2 focus:ring-red-500 outline-none"
+              />
+            </div>
+
+            <p className="text-[11px] text-gray-500 dark:text-gray-400 bg-slate-50 dark:bg-slate-800/60 border border-gray-200/70 dark:border-slate-700/60 rounded-xl px-3 py-2 leading-relaxed">
+              Our automated AI referee checks both the photo and listing details before taking action, so genuine listings stay protected against false reports.
+            </p>
+
+            {reportError && (
+              <div className="text-xs text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900/60 rounded-xl px-3 py-2">
+                {reportError}
+              </div>
+            )}
+
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                disabled={reporting}
+                onClick={() => setShowReportModal(false)}
+                className="px-4 py-2 rounded-xl text-xs font-semibold bg-gray-100 dark:bg-slate-800 hover:bg-gray-200 dark:hover:bg-slate-700 text-gray-700 dark:text-gray-300 transition disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={reporting}
+                onClick={async () => {
+                  setReporting(true);
+                  setReportError('');
+                  try {
+                    const res = await api.post(`/items/${id}/report`, {
+                      reason: reportReason,
+                      details: reportDetails.trim() || null,
+                    });
+                    const data = res.data || {};
+                    setShowReportModal(false);
+                    setReportDetails('');
+                    setAlreadyReported(true);
+                    if (data.itemRemoved) {
+                      toast.success(data.message || 'Listing removed after automated review.');
+                      navigate('/');
+                    } else if (data.itemHidden) {
+                      toast.success(data.message || 'Listing hidden after automated review.');
+                      setItem((prev) => (prev ? { ...prev, status: 'UNAVAILABLE' } : prev));
+                    } else {
+                      toast.info(data.message || 'Report reviewed.');
+                    }
+                  } catch (err) {
+                    setReportError(
+                      err.response?.data?.message || 'Could not submit report. Please try again.'
+                    );
+                  } finally {
+                    setReporting(false);
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-red-600 hover:bg-red-700 text-white shadow-xs transition disabled:opacity-50"
+              >
+                {reporting ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    Reviewing...
+                  </>
+                ) : (
+                  'Submit Report'
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Community Reviews Section */}
       <div className="bg-white dark:bg-slate-900 p-5 sm:p-8 rounded-3xl border border-gray-200 dark:border-slate-800 shadow-xs space-y-5 sm:space-y-6">

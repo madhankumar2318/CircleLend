@@ -13,4 +13,5 @@ public interface FavoriteItemRepository extends JpaRepository<FavoriteItem, Long
     Optional<FavoriteItem> findByUserIdAndItemId(Long userId, Long itemId);
     boolean existsByUserIdAndItemId(Long userId, Long itemId);
     void deleteByUserIdAndItemId(Long userId, Long itemId);
+    void deleteByItemId(Long itemId);
 }
