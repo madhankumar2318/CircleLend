@@ -355,7 +355,7 @@ const Settings = () => {
       {currentTab === 'profile' ? (
         <div className="space-y-8">
           {/* Header */}
-          <div className="border-b border-gray-200 dark:border-slate-800 pb-5">
+          <div className="border-b border-slate-300/80 dark:border-slate-800 pb-5">
             <h1 className="text-2xl sm:text-3xl font-black text-gray-900 dark:text-white flex items-center gap-2.5">
               <User className="w-7 h-7 text-emerald-600 dark:text-emerald-400" />
               {t('settingsTitle')}
@@ -366,10 +366,10 @@ const Settings = () => {
           </div>
 
           {/* Main Profile Form Card */}
-          <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-3xl p-6 sm:p-8 shadow-xs">
+          <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-3xl p-6 sm:p-8 shadow-sm">
         <form onSubmit={handleSubmit} className="space-y-6">
           {/* Avatar Upload Header */}
-          <div className="flex flex-col sm:flex-row items-center sm:items-start gap-6 pb-6 border-b border-gray-100 dark:border-slate-800">
+          <div className="flex flex-col sm:flex-row items-center sm:items-start gap-6 pb-6 border-b border-slate-200 dark:border-slate-800">
             <div className="relative group">
               <div className="w-24 h-24 rounded-3xl overflow-hidden bg-gradient-to-tr from-emerald-600 to-teal-500 text-white flex items-center justify-center font-black text-3xl shadow-md border-2 border-white dark:border-slate-800">
                 {formData.avatarUrl ? (
@@ -418,7 +418,7 @@ const Settings = () => {
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
                   disabled={uploadingAvatar}
-                  className="px-3 py-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-semibold transition"
+                  className="px-3 py-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-transparent rounded-xl text-xs font-semibold shadow-2xs transition"
                 >
                   {uploadingAvatar ? t('compressing') : t('uploadPhoto')}
                 </button>
@@ -452,7 +452,7 @@ const Settings = () => {
                   onChange={handleInputChange}
                   required
                   placeholder={t('fullName')}
-                  className="w-full pl-10 pr-3.5 py-2.5 rounded-2xl border border-gray-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/50 text-sm text-gray-900 dark:text-white focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition"
+                  className="w-full pl-10 pr-3.5 py-2.5 rounded-2xl border border-slate-300 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/50 text-sm text-gray-900 dark:text-white shadow-2xs focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition"
                 />
               </div>
             </div>
@@ -471,7 +471,7 @@ const Settings = () => {
                   onChange={handleInputChange}
                   required
                   placeholder="you@example.com"
-                  className="w-full pl-10 pr-3.5 py-2.5 rounded-2xl border border-gray-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/50 text-sm text-gray-900 dark:text-white focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition"
+                  className="w-full pl-10 pr-3.5 py-2.5 rounded-2xl border border-slate-300 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/50 text-sm text-gray-900 dark:text-white shadow-2xs focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition"
                 />
               </div>
             </div>
@@ -482,12 +482,12 @@ const Settings = () => {
                 <label className="block text-xs font-bold text-gray-700 dark:text-gray-300">
                   {t('phone')}
                 </label>
-                <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold">
+                <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 dark:bg-transparent dark:border-transparent dark:px-0 dark:py-0 dark:text-emerald-400 font-semibold">
                   Verified Contact
                 </span>
               </div>
-              <div className="flex items-center rounded-2xl border border-gray-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/50 focus-within:ring-2 focus-within:ring-emerald-500 focus-within:border-emerald-500 transition overflow-hidden">
-                <div className="flex items-center gap-1.5 pl-3.5 pr-3 py-2.5 bg-slate-100 dark:bg-slate-900 border-r border-gray-200 dark:border-slate-800 text-sm font-bold text-gray-600 dark:text-gray-300 select-none flex-shrink-0">
+              <div className="flex items-center rounded-2xl border border-slate-300 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/50 shadow-2xs focus-within:ring-2 focus-within:ring-emerald-500 focus-within:border-emerald-500 transition overflow-hidden">
+                <div className="flex items-center gap-1.5 pl-3.5 pr-3 py-2.5 bg-slate-100 dark:bg-slate-900 border-r border-slate-300 dark:border-slate-800 text-sm font-bold text-slate-700 dark:text-gray-300 select-none flex-shrink-0">
                   <Phone className="w-4 h-4 text-gray-400" />
                   <span>+91</span>
                 </div>
@@ -511,7 +511,7 @@ const Settings = () => {
                 className={`w-full mt-2 p-3 rounded-2xl border text-left transition flex items-center justify-between gap-3 ${
                   formData.hidePhoneNumber
                     ? 'bg-emerald-50/80 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-800'
-                    : 'bg-slate-50/60 dark:bg-slate-950/40 border-gray-200 dark:border-slate-800 hover:border-gray-300 dark:hover:border-slate-700'
+                    : 'bg-slate-50/80 dark:bg-slate-950/40 border-slate-300 dark:border-slate-800 hover:border-slate-400 dark:hover:border-slate-700 shadow-2xs'
                 }`}
               >
                 <div className="flex items-start gap-2.5 min-w-0">
@@ -562,7 +562,7 @@ const Settings = () => {
                   value={formData.neighborhood}
                   onChange={handleInputChange}
                   placeholder="e.g. Green Glen Layout, Bellandur, Bengaluru"
-                  className="w-full pl-10 pr-3.5 py-2.5 rounded-2xl border border-gray-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/50 text-sm text-gray-900 dark:text-white focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition"
+                  className="w-full pl-10 pr-3.5 py-2.5 rounded-2xl border border-slate-300 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/50 text-sm text-gray-900 dark:text-white shadow-2xs focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition"
                 />
               </div>
               <p className="text-[11px] text-gray-400">
@@ -590,7 +590,7 @@ const Settings = () => {
                 onChange={handleInputChange}
                 maxLength={1000}
                 placeholder="e.g., DIY enthusiast & gardener — happy to lend power drills, ladder, car pressure washer, and camping gear! Let's build a greener neighborhood together."
-                className="w-full pl-10 pr-3.5 py-3 rounded-2xl border border-gray-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/50 text-sm text-gray-900 dark:text-white focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition resize-none"
+                className="w-full pl-10 pr-3.5 py-3 rounded-2xl border border-slate-300 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/50 text-sm text-gray-900 dark:text-white shadow-2xs focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition resize-none"
               />
             </div>
             <p className="text-[11px] text-gray-400">
@@ -599,11 +599,11 @@ const Settings = () => {
           </div>
 
           {/* Submit Button */}
-          <div className="pt-4 border-t border-gray-100 dark:border-slate-800 flex justify-end">
+          <div className="pt-4 border-t border-slate-200 dark:border-slate-800 flex justify-end">
             <button
               type="submit"
               disabled={saving}
-              className="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white rounded-2xl text-xs sm:text-sm font-bold transition flex items-center gap-2 shadow-xs"
+              className="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white rounded-2xl text-xs sm:text-sm font-bold transition flex items-center gap-2 shadow-sm"
             >
               {saving ? (
                 <>
@@ -622,18 +622,18 @@ const Settings = () => {
       </div>
 
       {/* Live Neighborhood Identity Card Preview */}
-      <div className="bg-gradient-to-br from-emerald-500/5 via-teal-500/5 to-transparent border border-emerald-500/20 rounded-3xl p-6 sm:p-7 space-y-4">
+      <div className="bg-gradient-to-br from-emerald-50/90 via-teal-50/60 to-white dark:from-emerald-500/5 dark:via-teal-500/5 dark:to-transparent border border-emerald-300 dark:border-emerald-500/20 rounded-3xl p-6 sm:p-7 space-y-4 shadow-2xs">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2 text-xs font-bold text-emerald-800 dark:text-emerald-300">
             <Sparkles className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
             <span>{t('livePreviewTitle')}</span>
           </div>
-          <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 rounded-full">
+          <span className="text-[10px] uppercase font-bold tracking-wider px-2.5 py-0.5 bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-transparent rounded-full">
             {t('communityCard')}
           </span>
         </div>
 
-        <div className="p-5 bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <div className="p-5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-300 dark:border-slate-800 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div className="flex items-center gap-4">
             <div className="w-14 h-14 rounded-2xl overflow-hidden bg-gradient-to-tr from-emerald-600 to-teal-500 text-white flex items-center justify-center font-black text-xl shadow-xs border border-emerald-400/30 flex-shrink-0">
               {formData.avatarUrl ? (
@@ -651,7 +651,7 @@ const Settings = () => {
                 <h4 className="font-bold text-gray-900 dark:text-white text-base">
                   {formData.fullName || user?.fullName || 'Neighbor'}
                 </h4>
-                <span className="px-2 py-0.5 bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 rounded-md text-[10px] font-bold">
+                <span className="px-2 py-0.5 bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-transparent rounded-md text-[10px] font-bold">
                   {t('verifiedNeighbor')}
                 </span>
               </div>
@@ -676,7 +676,7 @@ const Settings = () => {
           </div>
 
           {trustScore && (
-            <div className="flex items-center gap-2 self-end sm:self-auto px-3 py-1.5 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-xl text-xs">
+            <div className="flex items-center gap-2 self-end sm:self-auto px-3 py-1.5 bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 rounded-xl text-xs shadow-2xs">
               <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
               <span className="font-black text-amber-800 dark:text-amber-200">
                 {trustScore.averageRating?.toFixed(1) || '5.0'}
@@ -689,16 +689,16 @@ const Settings = () => {
         </div>
 
         {formData.bio && (
-          <p className="text-xs text-gray-600 dark:text-gray-300 italic bg-white/70 dark:bg-slate-900/70 p-3 rounded-xl border border-gray-100 dark:border-slate-800">
+          <p className="text-xs text-gray-600 dark:text-gray-300 italic bg-white/80 dark:bg-slate-900/70 p-3 rounded-xl border border-slate-300/80 dark:border-slate-800">
             "{formData.bio}"
           </p>
         )}
       </div>
 
       {/* 🚪 Session & Sign Out Card inside Settings */}
-      <div className="p-6 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-3xl shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+      <div className="p-6 bg-white dark:bg-slate-900 border border-rose-200 dark:border-slate-800 rounded-3xl shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div className="flex items-center gap-3.5">
-          <div className="p-3 bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 rounded-2xl border border-rose-200/60 dark:border-rose-900/40 flex-shrink-0">
+          <div className="p-3 bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 rounded-2xl border border-rose-200 dark:border-rose-900/40 flex-shrink-0">
             <LogOut className="w-5 h-5" />
           </div>
           <div>
@@ -716,7 +716,7 @@ const Settings = () => {
             logout();
             navigate('/login');
           }}
-          className="px-5 py-2.5 bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/50 dark:hover:bg-rose-900/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 rounded-2xl text-xs font-bold transition flex items-center gap-2 shadow-2xs whitespace-nowrap self-end sm:self-auto"
+          className="px-5 py-2.5 bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/50 dark:hover:bg-rose-900/60 text-rose-700 dark:text-rose-300 border border-rose-300 dark:border-rose-800 rounded-2xl text-xs font-bold transition flex items-center gap-2 shadow-2xs whitespace-nowrap self-end sm:self-auto"
         >
           <LogOut className="w-4 h-4" />
           <span>{t('signOutButton')}</span>
@@ -726,7 +726,7 @@ const Settings = () => {
       ) : (
         <div className="space-y-6">
           {/* Security Header */}
-          <div className="border-b border-gray-200 dark:border-slate-800 pb-5">
+          <div className="border-b border-slate-300/80 dark:border-slate-800 pb-5">
             <h1 className="text-2xl sm:text-3xl font-black text-gray-900 dark:text-white flex items-center gap-2.5">
               <ShieldCheck className="w-7 h-7 text-emerald-600 dark:text-emerald-400" />
               <span>{t('securitySectionTitle', 'Security & Data Management')}</span>
