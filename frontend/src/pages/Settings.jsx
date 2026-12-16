@@ -752,218 +752,199 @@ const Settings = () => {
               </div>
             </div>
 
-            <form onSubmit={handlePasswordChange} className="space-y-4 max-w-xl">
-              {/* Current Password */}
-              <div className="space-y-1.5">
-                <label className="block text-xs font-bold text-gray-700 dark:text-gray-300">
-                  Current Password
-                </label>
-                <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-gray-400">
-                    <Lock className="w-4 h-4" />
+            <form onSubmit={handlePasswordChange} className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
+              <div className="lg:col-span-7 space-y-4">
+                {/* Current Password */}
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-bold text-gray-700 dark:text-gray-300">
+                    Current Password
+                  </label>
+                  <div className="relative">
+                    <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-gray-400">
+                      <Lock className="w-4 h-4" />
+                    </div>
+                    <input
+                      type={showCurrentPassword ? 'text' : 'password'}
+                      required
+                      value={passwordForm.currentPassword}
+                      onChange={(e) => setPasswordForm((p) => ({ ...p, currentPassword: e.target.value }))}
+                      placeholder="Enter current password"
+                      className="w-full pl-10 pr-10 py-2.5 rounded-2xl border border-slate-300 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/50 text-sm text-gray-900 dark:text-white shadow-2xs focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowCurrentPassword((prev) => !prev)}
+                      className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition"
+                    >
+                      {showCurrentPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
                   </div>
-                  <input
-                    type={showCurrentPassword ? 'text' : 'password'}
-                    required
-                    value={passwordForm.currentPassword}
-                    onChange={(e) => setPasswordForm((p) => ({ ...p, currentPassword: e.target.value }))}
-                    placeholder="Enter current password"
-                    className="w-full pl-10 pr-10 py-2.5 rounded-2xl border border-slate-300 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/50 text-sm text-gray-900 dark:text-white shadow-2xs focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition"
-                  />
+                </div>
+
+                {/* New Password */}
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-bold text-gray-700 dark:text-gray-300">
+                    New Password
+                  </label>
+                  <div className="relative">
+                    <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-gray-400">
+                      <Lock className="w-4 h-4" />
+                    </div>
+                    <input
+                      type={showNewPassword ? 'text' : 'password'}
+                      required
+                      minLength={8}
+                      value={passwordForm.newPassword}
+                      onChange={(e) => setPasswordForm((p) => ({ ...p, newPassword: e.target.value }))}
+                      placeholder="Enter new password (min. 8 characters)"
+                      className="w-full pl-10 pr-10 py-2.5 rounded-2xl border border-slate-300 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/50 text-sm text-gray-900 dark:text-white shadow-2xs focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowNewPassword((prev) => !prev)}
+                      className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition"
+                    >
+                      {showNewPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
+                </div>
+
+                {/* Confirm New Password */}
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-bold text-gray-700 dark:text-gray-300">
+                    Confirm New Password
+                  </label>
+                  <div className="relative">
+                    <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-gray-400">
+                      <Lock className="w-4 h-4" />
+                    </div>
+                    <input
+                      type={showConfirmPassword ? 'text' : 'password'}
+                      required
+                      value={passwordForm.confirmPassword}
+                      onChange={(e) => setPasswordForm((p) => ({ ...p, confirmPassword: e.target.value }))}
+                      placeholder="Re-enter new password"
+                      className="w-full pl-10 pr-10 py-2.5 rounded-2xl border border-slate-300 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/50 text-sm text-gray-900 dark:text-white shadow-2xs focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowConfirmPassword((prev) => !prev)}
+                      className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition"
+                    >
+                      {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
+                </div>
+
+                <div className="pt-2">
                   <button
-                    type="button"
-                    onClick={() => setShowCurrentPassword((prev) => !prev)}
-                    className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition"
+                    type="submit"
+                    disabled={
+                      changingPassword ||
+                      !passwordForm.currentPassword ||
+                      passwordForm.newPassword.length < 8 ||
+                      !/[A-Z]/.test(passwordForm.newPassword) ||
+                      !/[a-z]/.test(passwordForm.newPassword) ||
+                      !/\d/.test(passwordForm.newPassword) ||
+                      !/[@$!%*?&#_~^+=.-]/.test(passwordForm.newPassword) ||
+                      passwordForm.newPassword !== passwordForm.confirmPassword
+                    }
+                    className="w-full sm:w-auto justify-center px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white rounded-2xl text-xs sm:text-sm font-bold transition flex items-center gap-2 shadow-sm"
                   >
-                    {showCurrentPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    {changingPassword ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                        <span>Updating Password...</span>
+                      </>
+                    ) : (
+                      <>
+                        <KeyRound className="w-4 h-4" />
+                        <span>Update Password</span>
+                      </>
+                    )}
                   </button>
                 </div>
               </div>
 
-              {/* New Password */}
-              <div className="space-y-1.5">
-                <label className="block text-xs font-bold text-gray-700 dark:text-gray-300">
-                  New Password
-                </label>
-                <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-gray-400">
-                    <Lock className="w-4 h-4" />
-                  </div>
-                  <input
-                    type={showNewPassword ? 'text' : 'password'}
-                    required
-                    minLength={6}
-                    value={passwordForm.newPassword}
-                    onChange={(e) => setPasswordForm((p) => ({ ...p, newPassword: e.target.value }))}
-                    placeholder="Enter new password (min. 6 characters)"
-                    className="w-full pl-10 pr-10 py-2.5 rounded-2xl border border-slate-300 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/50 text-sm text-gray-900 dark:text-white shadow-2xs focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowNewPassword((prev) => !prev)}
-                    className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition"
-                  >
-                    {showNewPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                  </button>
-                </div>
-              </div>
+              {/* Password Strength & Requirements Side Panel */}
+              {(() => {
+                const passwordRules = [
+                  {
+                    label: 'At least 8 characters long',
+                    met: passwordForm.newPassword.length >= 8,
+                  },
+                  {
+                    label: 'Uppercase & lowercase letters (A-Z, a-z)',
+                    met: /[A-Z]/.test(passwordForm.newPassword) && /[a-z]/.test(passwordForm.newPassword),
+                  },
+                  {
+                    label: 'At least one number (0-9)',
+                    met: /\d/.test(passwordForm.newPassword),
+                  },
+                  {
+                    label: 'At least one special character (@, $, !, %, *, ?, &, #, etc.)',
+                    met: /[@$!%*?&#_~^+=.-]/.test(passwordForm.newPassword),
+                  },
+                  {
+                    label: 'Passwords match perfectly',
+                    met: Boolean(
+                      passwordForm.newPassword &&
+                      passwordForm.confirmPassword &&
+                      passwordForm.newPassword === passwordForm.confirmPassword
+                    ),
+                  },
+                ];
+                const metCount = passwordRules.filter((r) => r.met).length;
 
-              {/* Confirm New Password */}
-              <div className="space-y-1.5">
-                <label className="block text-xs font-bold text-gray-700 dark:text-gray-300">
-                  Confirm New Password
-                </label>
-                <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-gray-400">
-                    <Lock className="w-4 h-4" />
-                  </div>
-                  <input
-                    type={showConfirmPassword ? 'text' : 'password'}
-                    required
-                    value={passwordForm.confirmPassword}
-                    onChange={(e) => setPasswordForm((p) => ({ ...p, confirmPassword: e.target.value }))}
-                    placeholder="Re-enter new password"
-                    className="w-full pl-10 pr-10 py-2.5 rounded-2xl border border-slate-300 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/50 text-sm text-gray-900 dark:text-white shadow-2xs focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowConfirmPassword((prev) => !prev)}
-                    className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition"
-                  >
-                    {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                  </button>
-                </div>
-              </div>
+                return (
+                  <div className="lg:col-span-5 bg-slate-50/90 dark:bg-slate-950/60 rounded-2xl border border-slate-300 dark:border-slate-800 p-5 shadow-2xs space-y-3.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 text-xs font-bold text-gray-800 dark:text-gray-200">
+                        <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 flex-shrink-0" />
+                        <span>Password Requirements</span>
+                      </div>
+                      <span
+                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                          metCount === passwordRules.length
+                            ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60'
+                            : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-gray-400 border-slate-300 dark:border-slate-700'
+                        }`}
+                      >
+                        {metCount}/{passwordRules.length}
+                      </span>
+                    </div>
 
-              {/* Password Requirements Checklist */}
-              {passwordForm.newPassword && (
-                <div className="p-3 bg-slate-50 dark:bg-slate-800/40 rounded-xl border border-slate-300 dark:border-slate-800 text-xs shadow-2xs space-y-1.5">
-                  <span className="font-bold text-gray-700 dark:text-gray-300 block mb-1">Password Requirements:</span>
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2
-                      className={`w-3.5 h-3.5 ${
-                        passwordForm.newPassword.length >= 8
-                          ? 'text-emerald-500'
-                          : 'text-gray-300 dark:text-gray-600'
-                      }`}
-                    />
-                    <span
-                      className={
-                        passwordForm.newPassword.length >= 8
-                          ? 'text-emerald-700 dark:text-emerald-400 font-medium'
-                          : 'text-gray-500 dark:text-gray-400'
-                      }
-                    >
-                      At least 8 characters long
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2
-                      className={`w-3.5 h-3.5 ${
-                        /[A-Z]/.test(passwordForm.newPassword) && /[a-z]/.test(passwordForm.newPassword)
-                          ? 'text-emerald-500'
-                          : 'text-gray-300 dark:text-gray-600'
-                      }`}
-                    />
-                    <span
-                      className={
-                        /[A-Z]/.test(passwordForm.newPassword) && /[a-z]/.test(passwordForm.newPassword)
-                          ? 'text-emerald-700 dark:text-emerald-400 font-medium'
-                          : 'text-gray-500 dark:text-gray-400'
-                      }
-                    >
-                      Uppercase & lowercase letters (A-Z, a-z)
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2
-                      className={`w-3.5 h-3.5 ${
-                        /\d/.test(passwordForm.newPassword)
-                          ? 'text-emerald-500'
-                          : 'text-gray-300 dark:text-gray-600'
-                      }`}
-                    />
-                    <span
-                      className={
-                        /\d/.test(passwordForm.newPassword)
-                          ? 'text-emerald-700 dark:text-emerald-400 font-medium'
-                          : 'text-gray-500 dark:text-gray-400'
-                      }
-                    >
-                      At least one number (0-9)
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2
-                      className={`w-3.5 h-3.5 ${
-                        /[@$!%*?&#_~^+=.-]/.test(passwordForm.newPassword)
-                          ? 'text-emerald-500'
-                          : 'text-gray-300 dark:text-gray-600'
-                      }`}
-                    />
-                    <span
-                      className={
-                        /[@$!%*?&#_~^+=.-]/.test(passwordForm.newPassword)
-                          ? 'text-emerald-700 dark:text-emerald-400 font-medium'
-                          : 'text-gray-500 dark:text-gray-400'
-                      }
-                    >
-                      At least one special character (@, $, !, %, *, ?, &, #, etc.)
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2
-                      className={`w-3.5 h-3.5 ${
-                        passwordForm.newPassword &&
-                        passwordForm.confirmPassword &&
-                        passwordForm.newPassword === passwordForm.confirmPassword
-                          ? 'text-emerald-500'
-                          : 'text-gray-300 dark:text-gray-600'
-                      }`}
-                    />
-                    <span
-                      className={
-                        passwordForm.newPassword &&
-                        passwordForm.confirmPassword &&
-                        passwordForm.newPassword === passwordForm.confirmPassword
-                          ? 'text-emerald-700 dark:text-emerald-400 font-medium'
-                          : 'text-gray-500 dark:text-gray-400'
-                      }
-                    >
-                      Passwords match perfectly
-                    </span>
-                  </div>
-                </div>
-              )}
+                    <div className="space-y-2.5 text-xs">
+                      {passwordRules.map((rule) => (
+                        <div key={rule.label} className="flex items-start gap-2">
+                          <CheckCircle2
+                            className={`w-3.5 h-3.5 mt-0.5 flex-shrink-0 transition-colors ${
+                              rule.met
+                                ? 'text-emerald-600 dark:text-emerald-400'
+                                : 'text-gray-300 dark:text-slate-700'
+                            }`}
+                          />
+                          <span
+                            className={
+                              rule.met
+                                ? 'text-emerald-700 dark:text-emerald-400 font-semibold'
+                                : 'text-gray-500 dark:text-gray-400'
+                            }
+                          >
+                            {rule.label}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
 
-              <div className="pt-2">
-                <button
-                  type="submit"
-                  disabled={
-                    changingPassword ||
-                    !passwordForm.currentPassword ||
-                    passwordForm.newPassword.length < 8 ||
-                    !/[A-Z]/.test(passwordForm.newPassword) ||
-                    !/[a-z]/.test(passwordForm.newPassword) ||
-                    !/\d/.test(passwordForm.newPassword) ||
-                    !/[@$!%*?&#_~^+=.-]/.test(passwordForm.newPassword) ||
-                    passwordForm.newPassword !== passwordForm.confirmPassword
-                  }
-                  className="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white rounded-2xl text-xs sm:text-sm font-bold transition flex items-center gap-2 shadow-sm"
-                >
-                  {changingPassword ? (
-                    <>
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                      <span>Updating Password...</span>
-                    </>
-                  ) : (
-                    <>
-                      <KeyRound className="w-4 h-4" />
-                      <span>Update Password</span>
-                    </>
-                  )}
-                </button>
-              </div>
+                    <div className="pt-3 border-t border-slate-200 dark:border-slate-800">
+                      <p className="text-[11px] text-gray-500 dark:text-gray-400 leading-relaxed">
+                        Choose a unique password you don&apos;t reuse elsewhere to protect your rentals, chats, and deposit history.
+                      </p>
+                    </div>
+                  </div>
+                );
+              })()}
             </form>
           </div>
 
