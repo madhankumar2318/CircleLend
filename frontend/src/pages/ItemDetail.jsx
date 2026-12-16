@@ -183,10 +183,10 @@ const ItemDetail = () => {
         Back to Items
       </Link>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 sm:gap-8 bg-white dark:bg-slate-900 p-5 sm:p-8 rounded-3xl border border-gray-200 dark:border-slate-800 shadow-xs">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 sm:gap-8 bg-white dark:bg-slate-900 p-5 sm:p-8 rounded-3xl border border-slate-300 dark:border-slate-800 shadow-sm">
         {/* Left: Image & Tags */}
         <div className="space-y-4">
-          <div className="relative rounded-2xl overflow-hidden bg-slate-100 dark:bg-slate-800 aspect-square border border-gray-100 dark:border-slate-800">
+          <div className="relative rounded-2xl overflow-hidden bg-slate-100 dark:bg-slate-800 aspect-square border border-slate-300/80 dark:border-slate-800">
             <img
               src={resolveItemImageUrl(item.imageUrl, item.category, item.title)}
               alt={item.title}
@@ -324,7 +324,7 @@ const ItemDetail = () => {
           </div>
 
           {/* Borrow Request Section */}
-          <div className="bg-slate-50 dark:bg-slate-800/40 p-6 rounded-2xl border border-gray-200 dark:border-slate-800">
+          <div className="bg-slate-50 dark:bg-slate-800/40 p-6 rounded-2xl border border-slate-300 dark:border-slate-800 shadow-2xs">
             {isOwner ? (
               <div className="text-center py-4 space-y-2">
                 <p className="text-sm font-semibold text-gray-700 dark:text-gray-300">You listed this item!</p>
@@ -706,7 +706,7 @@ const ItemDetail = () => {
       )}
 
       {/* Community Reviews Section */}
-      <div className="bg-white dark:bg-slate-900 p-5 sm:p-8 rounded-3xl border border-gray-200 dark:border-slate-800 shadow-xs space-y-5 sm:space-y-6">
+      <div className="bg-white dark:bg-slate-900 p-5 sm:p-8 rounded-3xl border border-slate-300 dark:border-slate-800 shadow-sm space-y-5 sm:space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-gray-100 dark:border-slate-800 pb-4">
           <div className="flex items-center gap-2">
             <Star className="w-5 h-5 fill-amber-400 text-amber-400" />

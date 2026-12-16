@@ -74,7 +74,7 @@ const Navbar = () => {
 
   // 🌟 Unified 4-Option Profile Dropdown Menu (Matches Image 1)
   const renderProfileMenu = (onClose) => (
-    <div className="absolute right-0 mt-2.5 w-72 max-w-[calc(100vw-1.5rem)] bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl shadow-2xl py-2 z-50 divide-y divide-gray-100 dark:divide-slate-800 animate-in fade-in zoom-in-95 duration-150">
+    <div className="absolute right-0 mt-2.5 w-72 max-w-[calc(100vw-1.5rem)] bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-2xl shadow-2xl py-2 z-50 divide-y divide-gray-100 dark:divide-slate-800 animate-in fade-in zoom-in-95 duration-150">
       {/* Header: User Info */}
       <div className="p-3.5 flex items-center gap-3">
         <div className="w-10 h-10 rounded-2xl overflow-hidden bg-gradient-to-tr from-emerald-600 to-teal-500 text-white flex items-center justify-center font-bold text-sm shadow-xs border border-emerald-500/30 flex-shrink-0">
@@ -157,7 +157,7 @@ const Navbar = () => {
 
   return (
     <>
-      <nav className="bg-white dark:bg-slate-950 border-b border-gray-200 dark:border-slate-800 sticky top-0 z-40 shadow-xs transition-colors duration-200">
+      <nav className="bg-white dark:bg-slate-950 border-b border-slate-300 dark:border-slate-800 sticky top-0 z-40 shadow-sm transition-colors duration-200">
         <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
           <div className="flex justify-between h-16 items-center gap-2 sm:gap-4">
             {/* Logo & Location Pill - Left Side */}
@@ -175,7 +175,7 @@ const Navbar = () => {
               <button
                 type="button"
                 onClick={() => setIsModalOpen(true)}
-                className="flex items-center gap-1 px-2 py-1 sm:px-3 sm:py-1.5 rounded-full text-[11px] sm:text-xs font-semibold border border-gray-200 dark:border-slate-800 bg-gray-50 dark:bg-slate-800/80 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 hover:border-emerald-300 dark:hover:border-emerald-700 text-gray-700 dark:text-gray-200 transition group shadow-2xs max-w-[90px] xs:max-w-[115px] sm:max-w-[190px] min-w-0"
+                className="flex items-center gap-1 px-2 py-1 sm:px-3 sm:py-1.5 rounded-full text-[11px] sm:text-xs font-semibold border border-slate-300 dark:border-slate-800 bg-gray-50 dark:bg-slate-800/80 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 hover:border-emerald-300 dark:hover:border-emerald-700 text-gray-700 dark:text-gray-200 transition group shadow-2xs max-w-[90px] xs:max-w-[115px] sm:max-w-[190px] min-w-0"
                 title="Filter items by location"
               >
                 <MapPin className="w-3 h-3 text-emerald-600 dark:text-emerald-400 group-hover:scale-110 transition flex-shrink-0" />
@@ -251,7 +251,7 @@ const Navbar = () => {
                     onClick={toggleTheme}
                     title={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
                     aria-label="Toggle theme"
-                    className="p-2 rounded-xl text-gray-500 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800 border border-gray-200 dark:border-slate-700 transition"
+                    className="p-2 rounded-xl text-gray-500 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800 border border-slate-300 dark:border-slate-700 transition"
                   >
                     {isDark ? (
                       <Sun className="w-4 h-4 text-amber-400" />
@@ -261,11 +261,11 @@ const Navbar = () => {
                   </button>
 
                   {/* 🌟 Desktop User Badge & Dropdown */}
-                  <div className="relative pl-1 border-l border-gray-200 dark:border-slate-800" ref={profileDropdownRef}>
+                  <div className="relative pl-1 border-l border-slate-300 dark:border-slate-800" ref={profileDropdownRef}>
                     <button
                       type="button"
                       onClick={() => setProfileDropdownOpen((prev) => !prev)}
-                      className="flex items-center gap-2 p-1 pl-1.5 pr-2.5 rounded-full hover:bg-gray-100 dark:hover:bg-slate-800 transition border border-gray-200 dark:border-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 group"
+                      className="flex items-center gap-2 p-1 pl-1.5 pr-2.5 rounded-full hover:bg-gray-100 dark:hover:bg-slate-800 transition border border-slate-300 dark:border-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 group"
                       aria-expanded={profileDropdownOpen}
                       aria-label="Open user profile menu"
                     >
@@ -297,7 +297,7 @@ const Navbar = () => {
                     onClick={toggleTheme}
                     title={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
                     aria-label="Toggle theme"
-                    className="p-2 rounded-xl text-gray-500 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800 border border-gray-200 dark:border-slate-700 transition"
+                    className="p-2 rounded-xl text-gray-500 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800 border border-slate-300 dark:border-slate-700 transition"
                   >
                     {isDark ? (
                       <Sun className="w-4 h-4 text-amber-400" />

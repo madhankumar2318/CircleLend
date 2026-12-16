@@ -306,7 +306,7 @@ const Home = () => {
                   setIsSearchFocused(true);
                 }}
                 placeholder={t('searchPlaceholder')}
-                className="w-full pl-11 pr-24 py-3 rounded-2xl border border-stone-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm focus:ring-2 focus:ring-emerald-600 focus:border-emerald-600 outline-none transition text-sm text-gray-800 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500"
+                className="w-full pl-11 pr-24 py-3 rounded-2xl border border-slate-300 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm focus:ring-2 focus:ring-emerald-600 focus:border-emerald-600 outline-none transition text-sm text-gray-800 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500"
               />
               <div className="absolute right-2.5 top-2.5 flex items-center gap-1.5">
                 {search && (
@@ -379,7 +379,7 @@ const Home = () => {
 
           {/* ⚡ Instant Search Autocomplete Suggestions Dropdown */}
           {isSearchFocused && search.trim().length >= 1 && (
-            <div className="absolute top-full left-0 right-0 sm:right-auto sm:w-[500px] mt-2 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl shadow-xl z-50 overflow-hidden divide-y divide-gray-100 dark:divide-slate-800">
+            <div className="absolute top-full left-0 right-0 sm:right-auto sm:w-[500px] mt-2 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-2xl shadow-xl z-50 overflow-hidden divide-y divide-gray-100 dark:divide-slate-800">
               <div className="p-2.5 px-3.5 bg-slate-50 dark:bg-slate-800/60 flex items-center justify-between text-xs text-gray-500 dark:text-gray-400 font-medium">
                 <span className="flex items-center gap-1.5">
                   <Sparkles className="w-3.5 h-3.5 text-emerald-500" />
@@ -472,7 +472,7 @@ const Home = () => {
               className={`px-4 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition flex-shrink-0 ${
                 selectedCategory === cat
                   ? 'bg-emerald-700 dark:bg-emerald-600 text-white shadow-sm'
-                  : 'bg-white dark:bg-slate-900 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800 border border-stone-200 dark:border-slate-800'
+                  : 'bg-white dark:bg-slate-900 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800 border border-slate-300 dark:border-slate-800 shadow-2xs'
               }`}
             >
               {getCategoryLabel(cat)}
@@ -508,7 +508,7 @@ const Home = () => {
             </div>
           </div>
         ) : (
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3 px-4 bg-gray-50 dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl text-xs text-gray-600 dark:text-gray-400">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3 px-4 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-2xl text-xs text-gray-600 dark:text-gray-400 shadow-sm">
             <div className="flex items-center gap-2">
               <Navigation className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 flex-shrink-0" />
               <span>Showing items across all locations in India.</span>
@@ -525,7 +525,7 @@ const Home = () => {
       </div>
 
       {/* Interactive Neighborhood Controls: Distance Radius, Sort, and View Mode Toggle */}
-      <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 p-3.5 bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-2xs">
+      <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 p-3.5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-300 dark:border-slate-800 shadow-sm">
         {/* Distance Radius Filter Buttons */}
         <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
           <span className="text-xs font-bold text-gray-700 dark:text-gray-300 flex items-center gap-1 mr-1">
@@ -542,7 +542,7 @@ const Home = () => {
                 className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition active:scale-95 ${
                   isSelected
                     ? 'bg-emerald-700 dark:bg-emerald-600 text-white shadow-sm'
-                    : 'bg-stone-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-stone-200 dark:hover:bg-slate-700'
+                    : 'bg-stone-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-transparent hover:bg-stone-200 dark:hover:bg-slate-700'
                 }`}
               >
                 {r.value === null ? t('allDistances') : r.label}
@@ -576,7 +576,7 @@ const Home = () => {
             <select
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value)}
-              className="bg-slate-100 dark:bg-slate-800 text-gray-700 dark:text-gray-200 border border-slate-200 dark:border-slate-700 rounded-xl px-2.5 py-1.5 text-xs font-semibold outline-none focus:ring-1 focus:ring-emerald-500 cursor-pointer"
+              className="bg-slate-100 dark:bg-slate-800 text-gray-700 dark:text-gray-200 border border-slate-300 dark:border-slate-700 rounded-xl px-2.5 py-1.5 text-xs font-semibold outline-none focus:ring-1 focus:ring-emerald-500 cursor-pointer"
             >
               <option value="newest">🕒 {t('newestListings')}</option>
               <option value="nearest">📍 Nearest First</option>
@@ -706,9 +706,9 @@ const Home = () => {
                 <div
                   key={item.id}
                   onClick={() => navigate(`/items/${item.id}`)}
-                  className="group bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 overflow-hidden hover:shadow-lg dark:hover:shadow-slate-900/40 transition-all duration-200 flex flex-col cursor-pointer"
+                  className="group bg-white dark:bg-slate-900 rounded-2xl border border-slate-300 dark:border-slate-800 shadow-sm overflow-hidden hover:border-slate-400 dark:hover:border-slate-700 hover:shadow-lg dark:hover:shadow-slate-900/40 transition-all duration-200 flex flex-col cursor-pointer"
                 >
-                  <div className="relative h-48 bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                  <div className="relative h-48 bg-slate-100 dark:bg-slate-800 overflow-hidden border-b border-slate-200 dark:border-slate-800">
                     <img
                       src={resolveItemImageUrl(item.imageUrl, item.category, item.title)}
                       alt={item.title}
