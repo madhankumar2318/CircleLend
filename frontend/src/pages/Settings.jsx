@@ -737,9 +737,9 @@ const Settings = () => {
           </div>
 
           {/* 🔑 Change Password Card */}
-          <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-3xl p-6 sm:p-8 shadow-xs space-y-6">
-            <div className="flex items-center gap-3 pb-5 border-b border-gray-100 dark:border-slate-800">
-              <div className="p-3 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 rounded-2xl flex-shrink-0">
+          <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-3xl p-6 sm:p-8 shadow-sm space-y-6">
+            <div className="flex items-center gap-3 pb-5 border-b border-slate-200 dark:border-slate-800">
+              <div className="p-3 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-transparent rounded-2xl flex-shrink-0">
                 <KeyRound className="w-6 h-6" />
               </div>
               <div>
@@ -768,7 +768,7 @@ const Settings = () => {
                     value={passwordForm.currentPassword}
                     onChange={(e) => setPasswordForm((p) => ({ ...p, currentPassword: e.target.value }))}
                     placeholder="Enter current password"
-                    className="w-full pl-10 pr-10 py-2.5 rounded-2xl border border-gray-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/50 text-sm text-gray-900 dark:text-white focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition"
+                    className="w-full pl-10 pr-10 py-2.5 rounded-2xl border border-slate-300 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/50 text-sm text-gray-900 dark:text-white shadow-2xs focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition"
                   />
                   <button
                     type="button"
@@ -796,7 +796,7 @@ const Settings = () => {
                     value={passwordForm.newPassword}
                     onChange={(e) => setPasswordForm((p) => ({ ...p, newPassword: e.target.value }))}
                     placeholder="Enter new password (min. 6 characters)"
-                    className="w-full pl-10 pr-10 py-2.5 rounded-2xl border border-gray-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/50 text-sm text-gray-900 dark:text-white focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition"
+                    className="w-full pl-10 pr-10 py-2.5 rounded-2xl border border-slate-300 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/50 text-sm text-gray-900 dark:text-white shadow-2xs focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition"
                   />
                   <button
                     type="button"
@@ -823,7 +823,7 @@ const Settings = () => {
                     value={passwordForm.confirmPassword}
                     onChange={(e) => setPasswordForm((p) => ({ ...p, confirmPassword: e.target.value }))}
                     placeholder="Re-enter new password"
-                    className="w-full pl-10 pr-10 py-2.5 rounded-2xl border border-gray-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/50 text-sm text-gray-900 dark:text-white focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition"
+                    className="w-full pl-10 pr-10 py-2.5 rounded-2xl border border-slate-300 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/50 text-sm text-gray-900 dark:text-white shadow-2xs focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition"
                   />
                   <button
                     type="button"
@@ -837,7 +837,7 @@ const Settings = () => {
 
               {/* Password Requirements Checklist */}
               {passwordForm.newPassword && (
-                <div className="p-3 bg-slate-50 dark:bg-slate-800/40 rounded-xl border border-gray-200 dark:border-slate-800 text-xs space-y-1.5">
+                <div className="p-3 bg-slate-50 dark:bg-slate-800/40 rounded-xl border border-slate-300 dark:border-slate-800 text-xs shadow-2xs space-y-1.5">
                   <span className="font-bold text-gray-700 dark:text-gray-300 block mb-1">Password Requirements:</span>
                   <div className="flex items-center gap-2">
                     <CheckCircle2
@@ -949,7 +949,7 @@ const Settings = () => {
                     !/[@$!%*?&#_~^+=.-]/.test(passwordForm.newPassword) ||
                     passwordForm.newPassword !== passwordForm.confirmPassword
                   }
-                  className="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white rounded-2xl text-xs sm:text-sm font-bold transition flex items-center gap-2 shadow-xs"
+                  className="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white rounded-2xl text-xs sm:text-sm font-bold transition flex items-center gap-2 shadow-sm"
                 >
                   {changingPassword ? (
                     <>
@@ -968,9 +968,9 @@ const Settings = () => {
           </div>
 
           {/* 🧹 Data Privacy & Query History Card */}
-          <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-3xl p-6 sm:p-8 shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-5">
+          <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-3xl p-6 sm:p-8 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-5">
             <div className="flex items-start gap-3.5">
-              <div className="p-3 bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 rounded-2xl flex-shrink-0">
+              <div className="p-3 bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-transparent rounded-2xl flex-shrink-0">
                 <History className="w-6 h-6" />
               </div>
               <div className="space-y-1">
@@ -985,7 +985,7 @@ const Settings = () => {
             <button
               type="button"
               onClick={handleClearHistory}
-              className="px-5 py-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-gray-800 dark:text-gray-200 rounded-2xl text-xs font-bold transition flex items-center gap-2 shadow-2xs whitespace-nowrap self-end sm:self-auto"
+              className="px-5 py-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-gray-200 border border-slate-300 dark:border-transparent rounded-2xl text-xs font-bold transition flex items-center gap-2 shadow-2xs whitespace-nowrap self-end sm:self-auto"
             >
               <Trash2 className="w-4 h-4 text-gray-500" />
               <span>Purge Local History</span>
@@ -993,9 +993,9 @@ const Settings = () => {
           </div>
 
           {/* ⚠️ Danger Zone: Account Deactivation */}
-          <div className="bg-rose-50/30 dark:bg-rose-950/20 border border-rose-200 dark:border-rose-900/50 rounded-3xl p-6 sm:p-8 shadow-xs space-y-4">
-            <div className="flex items-center gap-3 pb-3 border-b border-rose-100 dark:border-rose-900/30">
-              <div className="p-3 bg-rose-100 dark:bg-rose-900/40 text-rose-600 dark:text-rose-400 rounded-2xl flex-shrink-0">
+          <div className="bg-rose-50/70 dark:bg-rose-950/20 border border-rose-300 dark:border-rose-900/50 rounded-3xl p-6 sm:p-8 shadow-sm space-y-4">
+            <div className="flex items-center gap-3 pb-3 border-b border-rose-200/80 dark:border-rose-900/30">
+              <div className="p-3 bg-rose-100 dark:bg-rose-900/40 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-transparent rounded-2xl flex-shrink-0">
                 <ShieldAlert className="w-6 h-6" />
               </div>
               <div>
@@ -1022,10 +1022,10 @@ const Settings = () => {
                   setDeactivateReason('');
                   setDeactivateModalOpen(true);
                 }}
-                className="px-5 py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-2xl text-xs sm:text-sm font-bold transition flex items-center gap-2 shadow-xs"
+                className="px-5 py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-2xl text-xs sm:text-sm font-bold transition flex items-center gap-2 shadow-sm"
               >
                 <AlertTriangle className="w-4 h-4" />
-                <span>Deactivate Account...</span>
+                <span>Deactivate Account</span>
               </button>
             </div>
           </div>
