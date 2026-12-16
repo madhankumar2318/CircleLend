@@ -75,6 +75,9 @@ public class ItemReportService {
         String cleanDetails = dto.getDetails() != null && !dto.getDetails().isBlank()
                 ? HtmlSanitizer.sanitize(dto.getDetails().trim())
                 : null;
+        if (cleanDetails == null) {
+            throw new IllegalArgumentException("Please describe the problem in additional details.");
+        }
 
         // Run fair Gemini Vision Referee check on the listing + photo
         GeminiRefereeService.RefereeVerdict verdict = geminiRefereeService.evaluateListing(item, reason, cleanDetails);

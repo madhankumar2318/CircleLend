@@ -630,22 +630,22 @@ const ItemDetail = () => {
 
             <div>
               <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                Additional details (optional)
+                Additional details <span className="text-red-500">*</span>
               </label>
               <textarea
                 rows={2}
+                required
                 maxLength={300}
                 value={reportDetails}
-                onChange={(e) => setReportDetails(e.target.value)}
+                onChange={(e) => {
+                  setReportDetails(e.target.value);
+                  if (reportError) setReportError('');
+                }}
                 disabled={reporting}
                 placeholder="Briefly describe what looks wrong..."
                 className="w-full px-3 py-2 bg-white dark:bg-slate-800 text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 rounded-xl border border-gray-200 dark:border-slate-700 text-xs focus:ring-2 focus:ring-red-500 outline-none"
               />
             </div>
-
-            <p className="text-[11px] text-gray-500 dark:text-gray-400 bg-slate-50 dark:bg-slate-800/60 border border-gray-200/70 dark:border-slate-700/60 rounded-xl px-3 py-2 leading-relaxed">
-              Our automated AI referee checks both the photo and listing details before taking action, so genuine listings stay protected against false reports.
-            </p>
 
             {reportError && (
               <div className="text-xs text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900/60 rounded-xl px-3 py-2">
@@ -666,12 +666,16 @@ const ItemDetail = () => {
                 type="button"
                 disabled={reporting}
                 onClick={async () => {
+                  if (!reportDetails.trim()) {
+                    setReportError('Please describe the problem in additional details.');
+                    return;
+                  }
                   setReporting(true);
                   setReportError('');
                   try {
                     const res = await api.post(`/items/${id}/report`, {
                       reason: reportReason,
-                      details: reportDetails.trim() || null,
+                      details: reportDetails.trim(),
                     });
                     const data = res.data || {};
                     setShowReportModal(false);

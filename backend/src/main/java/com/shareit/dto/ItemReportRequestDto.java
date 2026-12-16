@@ -15,6 +15,7 @@ public class ItemReportRequestDto {
     @Size(max = 40, message = "Invalid reason.")
     private String reason;
 
+    @NotBlank(message = "Please describe the problem in additional details.")
     @Size(max = 300, message = "Details must be 300 characters or fewer.")
     private String details;
 }
