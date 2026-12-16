@@ -26,8 +26,10 @@ public class IpRateLimitingFilter extends OncePerRequestFilter {
 
     private final int maxRequestsPerMinute;
     private final int maxRegistrationsPerWindow;
+    private final int maxLoginsPerWindow;
     private static final long WINDOW_MS = 60_000L; // 1 minute sliding window for general requests
     private static final long REGISTER_WINDOW_MS = 15 * 60_000L; // 15 minutes window for account registration
+    private static final long LOGIN_WINDOW_MS = 15 * 60_000L; // 15 minutes window for login attempts
 
     private static class IpRequestTracker {
         final AtomicInteger count = new AtomicInteger(1);
@@ -40,13 +42,16 @@ public class IpRateLimitingFilter extends OncePerRequestFilter {
 
     private final ConcurrentHashMap<String, IpRequestTracker> ipTrackerCache = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, IpRequestTracker> registerTrackerCache = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<String, IpRequestTracker> loginTrackerCache = new ConcurrentHashMap<>();
 
     public IpRateLimitingFilter(
             @Value("${app.rate-limit.max-per-minute:100}") int maxRequestsPerMinute,
-            @Value("${app.rate-limit.register-max:10}") int maxRegistrationsPerWindow
+            @Value("${app.rate-limit.register-max:10}") int maxRegistrationsPerWindow,
+            @Value("${app.rate-limit.login-max:20}") int maxLoginsPerWindow
     ) {
         this.maxRequestsPerMinute = maxRequestsPerMinute;
         this.maxRegistrationsPerWindow = maxRegistrationsPerWindow;
+        this.maxLoginsPerWindow = maxLoginsPerWindow;
     }
 
     @Override
@@ -92,6 +97,31 @@ public class IpRateLimitingFilter extends OncePerRequestFilter {
                 response.setHeader("Retry-After", "900");
                 response.getWriter().write(
                         "{\"status\":429,\"error\":\"Too Many Requests\",\"message\":\"🚨 Too many registration attempts from your IP address. For security and spam prevention, please wait 15 minutes before registering another account.\"}"
+                );
+                return;
+            }
+        }
+
+        // 3b. Stricter Sub-Bucket: Brute-force & credential-stuffing protection on /auth/login (without locking accounts)
+        if ("POST".equalsIgnoreCase(request.getMethod()) && ("/api/auth/login".equals(path) || "/auth/login".equals(path))) {
+            IpRequestTracker loginTracker = loginTrackerCache.compute(clientIp, (ip, existing) -> {
+                if (existing == null || (now - existing.windowStartMs) >= LOGIN_WINDOW_MS) {
+                    return new IpRequestTracker(now);
+                }
+                existing.count.incrementAndGet();
+                return existing;
+            });
+
+            if (loginTracker.count.get() > maxLoginsPerWindow) {
+                log.warn("🚨 Login rate limit exceeded for client IP: {} ({} attempts in current 15m window)",
+                        clientIp, loginTracker.count.get());
+
+                response.setStatus(429);
+                response.setContentType("application/json");
+                response.setCharacterEncoding("UTF-8");
+                response.setHeader("Retry-After", "900");
+                response.getWriter().write(
+                        "{\"status\":429,\"error\":\"Too Many Requests\",\"message\":\"Too many login attempts from your IP address. Please wait 15 minutes and try again.\"}"
                 );
                 return;
             }
@@ -158,5 +188,8 @@ public class IpRateLimitingFilter extends OncePerRequestFilter {
 
         long registerThreshold = now - (2 * REGISTER_WINDOW_MS);
         registerTrackerCache.entrySet().removeIf(entry -> entry.getValue().windowStartMs < registerThreshold);
+
+        long loginThreshold = now - (2 * LOGIN_WINDOW_MS);
+        loginTrackerCache.entrySet().removeIf(entry -> entry.getValue().windowStartMs < loginThreshold);
     }
 }
