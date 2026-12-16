@@ -28,11 +28,13 @@ import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { useLanguage } from '../context/LanguageContext';
+import { useLocationFilter } from '../context/LocationContext';
 import { compressImage } from '../utils/imageCompressor';
 
 const Settings = () => {
   const { user, updateUser, logout } = useAuth();
   const { t } = useLanguage();
+  const { clearLocation } = useLocationFilter();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const tabParam = searchParams.get('tab');
@@ -325,11 +327,21 @@ const Settings = () => {
   };
 
   const handleClearHistory = () => {
-    localStorage.removeItem('shareit_search_history');
-    localStorage.removeItem('shareit_voice_last_query');
-    localStorage.removeItem('shareit_voice_last_matched');
+    clearLocation();
+    [
+      'shareit_search_history',
+      'shareit_voice_last_query',
+      'shareit_voice_last_matched',
+      'shareit_pwa_prompt_dismissed',
+    ].forEach((key) => {
+      try {
+        localStorage.removeItem(key);
+      } catch {
+        // Ignore browser storage access errors
+      }
+    });
     setPurgeHistoryModalOpen(false);
-    toast.success('Search & voice query history cleared cleanly! 🧹');
+    toast.success('Cached location and local browser data cleared! Location reset to All India. 🧹');
   };
 
   const handleDeactivateAccount = async (e) => {
@@ -968,10 +980,10 @@ const Settings = () => {
               </div>
               <div className="space-y-1">
                 <h3 className="text-base font-bold text-gray-900 dark:text-white">
-                  Clear Search & Voice History
+                  Clear Cached Location & Local History
                 </h3>
                 <p className="text-xs text-gray-500 dark:text-gray-400 max-w-xl">
-                  Remove recent tool search queries, voice speech transcript caches, and local filter preferences stored in this browser session.
+                  Reset saved locality, cached GPS coordinates (back to All India), search/voice caches, and temporary browser preferences on this device.
                 </p>
               </div>
             </div>
@@ -1153,7 +1165,7 @@ const Settings = () => {
               </div>
               <div>
                 <h3 className="text-lg font-bold text-gray-900 dark:text-white">
-                  Purge Local History?
+                  Purge Local History & Location?
                 </h3>
                 <p className="text-xs text-gray-500 dark:text-gray-400 font-medium">
                   Browser privacy cleanup
@@ -1162,7 +1174,7 @@ const Settings = () => {
             </div>
 
             <p className="text-xs text-gray-600 dark:text-gray-400 leading-relaxed">
-              This clears saved search queries, voice transcript caches, and temporary filter data from this browser session. Your account, listings, and bookings will not be affected.
+              This clears your saved locality and cached GPS coordinates (resetting your filter to All India), along with any local search, voice, or banner caches on this browser. Your account, listings, theme, and login session won&apos;t be affected.
             </p>
 
             <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200 dark:border-slate-800">
