@@ -46,10 +46,12 @@ export const AuthProvider = ({ children }) => {
     return response.data;
   };
 
-  const logout = async () => {
+  const logout = async (notifyServer = true) => {
     try {
-      const refreshToken = localStorage.getItem('refreshToken');
-      await api.post('/auth/logout', refreshToken ? { refreshToken } : {});
+      if (notifyServer !== false) {
+        const refreshToken = localStorage.getItem('refreshToken');
+        await api.post('/auth/logout', refreshToken ? { refreshToken } : {});
+      }
     } catch {
       // Ignore network errors so local logout always completes cleanly
     } finally {

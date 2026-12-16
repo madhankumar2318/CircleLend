@@ -68,10 +68,13 @@ public class GlobalExceptionHandler {
             fieldErrors.put(fe.getField(), fe.getDefaultMessage());
         }
 
+        String summaryMessage = String.join(", ", fieldErrors.values());
+
         Map<String, Object> error = new HashMap<>();
         error.put("timestamp", LocalDateTime.now());
         error.put("status", HttpStatus.BAD_REQUEST.value());
         error.put("error", "Validation Failed");
+        error.put("message", summaryMessage.isEmpty() ? "Validation failed" : summaryMessage);
         error.put("details", fieldErrors);
         return new ResponseEntity<>(error, HttpStatus.BAD_REQUEST);
     }

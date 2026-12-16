@@ -299,15 +299,25 @@ const Settings = () => {
     }
     setChangingPassword(true);
     try {
-      const res = await api.put('/users/change-password', {
+      await api.put('/users/change-password', {
         currentPassword: passwordForm.currentPassword,
         newPassword: passwordForm.newPassword,
       });
-      toast.success(res.data?.message || 'Password changed successfully! 🔒');
       setPasswordForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
+      // Backend blacklists the current JWT and revokes refresh tokens upon password change
+      await logout(false);
+      toast.success('Password changed successfully! Please sign in with your new password. 🔒');
+      navigate('/login');
     } catch (err) {
       console.error('Failed to change password', err);
-      toast.error(err.response?.data?.message || 'Failed to update password. Please check your current password.');
+      const detailMessage = err.response?.data?.details
+        ? Object.values(err.response.data.details).join(', ')
+        : '';
+      toast.error(
+        detailMessage ||
+          err.response?.data?.message ||
+          'Failed to update password. Please check your current password.'
+      );
     } finally {
       setChangingPassword(false);
     }
