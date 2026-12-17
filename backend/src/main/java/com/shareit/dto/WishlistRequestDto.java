@@ -1,6 +1,7 @@
 package com.shareit.dto;
 
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -29,4 +30,16 @@ public class WishlistRequestDto {
 
     @Size(max = 200, message = "Location cannot exceed 200 characters")
     private String location;
+
+    @Pattern(regexp = "^$|^[1-9][0-9]{5}$", message = "PIN code must be a valid 6-digit Indian PIN code")
+    private String pincode;
+
+    @Size(max = 120, message = "State cannot exceed 120 characters")
+    private String state;
+
+    @Size(max = 120, message = "District cannot exceed 120 characters")
+    private String district;
+
+    @Size(max = 120, message = "Town cannot exceed 120 characters")
+    private String town;
 }

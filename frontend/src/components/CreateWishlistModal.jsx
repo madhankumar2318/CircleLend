@@ -184,6 +184,10 @@ const CreateWishlistModal = ({ isOpen, onClose, onSuccess }) => {
       await api.post('/wishlists', {
         ...formData,
         location: formattedLocation,
+        pincode: locationData.pincode || null,
+        state: locationData.state || null,
+        district: locationData.district || null,
+        town: locationData.area || null,
       });
       onSuccess();
       onClose();

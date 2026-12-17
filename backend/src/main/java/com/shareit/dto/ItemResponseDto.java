@@ -19,6 +19,10 @@ public class ItemResponseDto {
     private String category;
     private String imageUrl;
     private String location;
+    private String pincode;
+    private String state;
+    private String district;
+    private String town;
     private Double latitude;
     private Double longitude;
     private ItemStatus status;

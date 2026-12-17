@@ -42,12 +42,35 @@ public class ItemWishlistService {
 
         contentModerationService.moderateText(dto.getTitle(), dto.getDescription());
 
+        String rawLocation = dto.getLocation() != null && !dto.getLocation().trim().isEmpty()
+                ? HtmlSanitizer.sanitize(dto.getLocation())
+                : "Local Community";
+        com.shareit.util.LocationQueryHelper.ParsedLocation parsed =
+                com.shareit.util.LocationQueryHelper.parseLegacyLocation(rawLocation);
+
+        String pincode = firstNonNull(
+                com.shareit.util.LocationQueryHelper.normalizePincode(dto.getPincode()),
+                parsed.pincode());
+        String state = firstNonNull(
+                com.shareit.util.LocationQueryHelper.normalizePart(HtmlSanitizer.sanitize(dto.getState())),
+                parsed.state());
+        String district = firstNonNull(
+                com.shareit.util.LocationQueryHelper.normalizeDistrict(HtmlSanitizer.sanitize(dto.getDistrict())),
+                parsed.district());
+        String town = firstNonNull(
+                com.shareit.util.LocationQueryHelper.normalizePart(HtmlSanitizer.sanitize(dto.getTown())),
+                parsed.town());
+
         ItemWishlist wishlist = ItemWishlist.builder()
                 .title(HtmlSanitizer.sanitize(dto.getTitle()))
                 .description(HtmlSanitizer.sanitize(dto.getDescription()))
                 .category(HtmlSanitizer.sanitize(dto.getCategory()))
                 .urgency(dto.getUrgency() != null && !dto.getUrgency().trim().isEmpty() ? HtmlSanitizer.sanitize(dto.getUrgency()) : "Flexible")
-                .location(dto.getLocation() != null && !dto.getLocation().trim().isEmpty() ? HtmlSanitizer.sanitize(dto.getLocation()) : "Local Community")
+                .location(rawLocation)
+                .pincode(pincode)
+                .state(state)
+                .district(district)
+                .town(town)
                 .status(WishlistStatus.OPEN)
                 .user(user)
                 .build();
@@ -77,13 +100,33 @@ public class ItemWishlistService {
                 ));
             }
 
-            List<String> locationTerms = com.shareit.util.LocationQueryHelper.expandSearchTerms(cleanLocation);
-            if (!locationTerms.isEmpty()) {
-                List<jakarta.persistence.criteria.Predicate> locPredicates = new ArrayList<>();
-                for (String term : locationTerms) {
-                    locPredicates.add(cb.like(cb.lower(root.get("location")), "%" + term + "%"));
+            if (cleanLocation != null) {
+                if (com.shareit.util.LocationQueryHelper.isExactPincode(cleanLocation)) {
+                    String exactPin = cleanLocation.trim();
+                    jakarta.persistence.criteria.Predicate missingPin = cb.or(
+                            cb.isNull(root.get("pincode")),
+                            cb.equal(root.get("pincode"), "")
+                    );
+                    predicates.add(cb.or(
+                            cb.equal(root.get("pincode"), exactPin),
+                            cb.and(missingPin, cb.like(cb.lower(root.get("location")), "%" + exactPin + "%"))
+                    ));
+                } else {
+                    List<String> locationTerms = com.shareit.util.LocationQueryHelper.expandSearchTerms(cleanLocation);
+                    if (!locationTerms.isEmpty()) {
+                        jakarta.persistence.criteria.Predicate missingDistrict = cb.or(
+                                cb.isNull(root.get("district")),
+                                cb.equal(root.get("district"), "")
+                        );
+                        List<jakarta.persistence.criteria.Predicate> locPredicates = new ArrayList<>();
+                        for (String term : locationTerms) {
+                            locPredicates.add(cb.equal(cb.lower(root.get("district")), term));
+                            locPredicates.add(cb.equal(cb.lower(root.get("town")), term));
+                            locPredicates.add(cb.and(missingDistrict, cb.like(cb.lower(root.get("location")), "%" + term + "%")));
+                        }
+                        predicates.add(cb.or(locPredicates.toArray(new jakarta.persistence.criteria.Predicate[0])));
+                    }
                 }
-                predicates.add(cb.or(locPredicates.toArray(new jakarta.persistence.criteria.Predicate[0])));
             }
 
             if (status != null) {
@@ -266,6 +309,10 @@ public class ItemWishlistService {
                 .category(w.getCategory())
                 .urgency(w.getUrgency())
                 .location(w.getLocation())
+                .pincode(w.getPincode())
+                .state(w.getState())
+                .district(w.getDistrict())
+                .town(w.getTown())
                 .status(w.getStatus())
                 .userId(w.getUser().getId())
                 .userName(w.getUser().getFullName())
@@ -276,6 +323,10 @@ public class ItemWishlistService {
                 .createdAt(w.getCreatedAt())
                 .updatedAt(w.getUpdatedAt())
                 .build();
+    }
+
+    private String firstNonNull(String primary, String fallback) {
+        return primary != null ? primary : fallback;
     }
 
     public WishlistOfferDto mapOfferToDto(WishlistOffer o) {

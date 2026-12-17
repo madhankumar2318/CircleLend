@@ -46,12 +46,35 @@ public class ItemService {
             throw ex;
         }
 
+        String rawLocation = dto.getLocation() != null && !dto.getLocation().trim().isEmpty()
+                ? HtmlSanitizer.sanitize(dto.getLocation())
+                : "Local Community";
+        com.shareit.util.LocationQueryHelper.ParsedLocation parsed =
+                com.shareit.util.LocationQueryHelper.parseLegacyLocation(rawLocation);
+
+        String pincode = firstNonNull(
+                com.shareit.util.LocationQueryHelper.normalizePincode(dto.getPincode()),
+                parsed.pincode());
+        String state = firstNonNull(
+                com.shareit.util.LocationQueryHelper.normalizePart(HtmlSanitizer.sanitize(dto.getState())),
+                parsed.state());
+        String district = firstNonNull(
+                com.shareit.util.LocationQueryHelper.normalizeDistrict(HtmlSanitizer.sanitize(dto.getDistrict())),
+                parsed.district());
+        String town = firstNonNull(
+                com.shareit.util.LocationQueryHelper.normalizePart(HtmlSanitizer.sanitize(dto.getTown())),
+                parsed.town());
+
         Item item = Item.builder()
                 .title(HtmlSanitizer.sanitize(dto.getTitle()))
                 .description(HtmlSanitizer.sanitize(dto.getDescription()))
                 .category(HtmlSanitizer.sanitize(dto.getCategory()))
                 .imageUrl(normalizeImageUrl(dto.getImageUrl()))
-                .location(dto.getLocation() != null && !dto.getLocation().trim().isEmpty() ? HtmlSanitizer.sanitize(dto.getLocation()) : "Local Community")
+                .location(rawLocation)
+                .pincode(pincode)
+                .state(state)
+                .district(district)
+                .town(town)
                 .latitude(dto.getLatitude())
                 .longitude(dto.getLongitude())
                 .dailyRate(dto.getDailyRate() != null && dto.getDailyRate() >= 0 ? dto.getDailyRate() : 0.0)
@@ -94,13 +117,33 @@ public class ItemService {
                 }
             }
 
-            List<String> locationTerms = com.shareit.util.LocationQueryHelper.expandSearchTerms(cleanLocation);
-            if (!locationTerms.isEmpty()) {
-                java.util.List<jakarta.persistence.criteria.Predicate> locPredicates = new java.util.ArrayList<>();
-                for (String term : locationTerms) {
-                    locPredicates.add(cb.like(cb.lower(root.get("location")), "%" + term + "%"));
+            if (cleanLocation != null) {
+                if (com.shareit.util.LocationQueryHelper.isExactPincode(cleanLocation)) {
+                    String exactPin = cleanLocation.trim();
+                    jakarta.persistence.criteria.Predicate missingPin = cb.or(
+                            cb.isNull(root.get("pincode")),
+                            cb.equal(root.get("pincode"), "")
+                    );
+                    predicates.add(cb.or(
+                            cb.equal(root.get("pincode"), exactPin),
+                            cb.and(missingPin, cb.like(cb.lower(root.get("location")), "%" + exactPin + "%"))
+                    ));
+                } else {
+                    List<String> locationTerms = com.shareit.util.LocationQueryHelper.expandSearchTerms(cleanLocation);
+                    if (!locationTerms.isEmpty()) {
+                        jakarta.persistence.criteria.Predicate missingDistrict = cb.or(
+                                cb.isNull(root.get("district")),
+                                cb.equal(root.get("district"), "")
+                        );
+                        java.util.List<jakarta.persistence.criteria.Predicate> locPredicates = new java.util.ArrayList<>();
+                        for (String term : locationTerms) {
+                            locPredicates.add(cb.equal(cb.lower(root.get("district")), term));
+                            locPredicates.add(cb.equal(cb.lower(root.get("town")), term));
+                            locPredicates.add(cb.and(missingDistrict, cb.like(cb.lower(root.get("location")), "%" + term + "%")));
+                        }
+                        predicates.add(cb.or(locPredicates.toArray(new jakarta.persistence.criteria.Predicate[0])));
+                    }
                 }
-                predicates.add(cb.or(locPredicates.toArray(new jakarta.persistence.criteria.Predicate[0])));
             }
 
             if (status != null) {
@@ -210,8 +253,39 @@ public class ItemService {
         if (dto.getImageUrl() != null) {
             item.setImageUrl(normalizeImageUrl(dto.getImageUrl()));
         }
+        boolean locationChanged = false;
         if (dto.getLocation() != null) {
-            item.setLocation(HtmlSanitizer.sanitize(dto.getLocation()));
+            String sanitizedLocation = HtmlSanitizer.sanitize(dto.getLocation());
+            locationChanged = !java.util.Objects.equals(item.getLocation(), sanitizedLocation);
+            item.setLocation(sanitizedLocation);
+        }
+        if (dto.getPincode() != null) {
+            item.setPincode(com.shareit.util.LocationQueryHelper.normalizePincode(dto.getPincode()));
+        }
+        if (dto.getState() != null) {
+            item.setState(com.shareit.util.LocationQueryHelper.normalizePart(HtmlSanitizer.sanitize(dto.getState())));
+        }
+        if (dto.getDistrict() != null) {
+            item.setDistrict(com.shareit.util.LocationQueryHelper.normalizeDistrict(HtmlSanitizer.sanitize(dto.getDistrict())));
+        }
+        if (dto.getTown() != null) {
+            item.setTown(com.shareit.util.LocationQueryHelper.normalizePart(HtmlSanitizer.sanitize(dto.getTown())));
+        }
+        if (locationChanged) {
+            com.shareit.util.LocationQueryHelper.ParsedLocation parsed =
+                    com.shareit.util.LocationQueryHelper.parseLegacyLocation(item.getLocation());
+            if (dto.getPincode() == null) {
+                item.setPincode(parsed.pincode());
+            }
+            if (dto.getState() == null) {
+                item.setState(parsed.state());
+            }
+            if (dto.getDistrict() == null) {
+                item.setDistrict(parsed.district());
+            }
+            if (dto.getTown() == null) {
+                item.setTown(parsed.town());
+            }
         }
         if (dto.getLatitude() != null) {
             item.setLatitude(dto.getLatitude());
@@ -267,6 +341,10 @@ public class ItemService {
                 .category(item.getCategory())
                 .imageUrl(normalizeImageUrl(item.getImageUrl()))
                 .location(item.getLocation())
+                .pincode(item.getPincode())
+                .state(item.getState())
+                .district(item.getDistrict())
+                .town(item.getTown())
                 .latitude(item.getLatitude())
                 .longitude(item.getLongitude())
                 .dailyRate(item.getDailyRate() != null ? item.getDailyRate() : 0.0)
@@ -282,6 +360,10 @@ public class ItemService {
                 .createdAt(item.getCreatedAt())
                 .updatedAt(item.getUpdatedAt())
                 .build();
+    }
+
+    private String firstNonNull(String primary, String fallback) {
+        return primary != null ? primary : fallback;
     }
 
     private String normalizeImageUrl(String url) {

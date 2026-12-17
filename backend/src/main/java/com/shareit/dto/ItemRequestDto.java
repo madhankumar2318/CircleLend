@@ -34,6 +34,18 @@ public class ItemRequestDto {
     @Size(max = 200, message = "Location cannot exceed 200 characters")
     private String location;
 
+    @Pattern(regexp = "^$|^[1-9][0-9]{5}$", message = "PIN code must be a valid 6-digit Indian PIN code")
+    private String pincode;
+
+    @Size(max = 120, message = "State cannot exceed 120 characters")
+    private String state;
+
+    @Size(max = 120, message = "District cannot exceed 120 characters")
+    private String district;
+
+    @Size(max = 120, message = "Town cannot exceed 120 characters")
+    private String town;
+
     @DecimalMin(value = "-90.0", message = "Latitude must be between -90 and 90")
     @DecimalMax(value = "90.0", message = "Latitude must be between -90 and 90")
     private Double latitude;

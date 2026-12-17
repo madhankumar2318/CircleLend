@@ -20,6 +20,10 @@ public class WishlistResponseDto {
     private String category;
     private String urgency;
     private String location;
+    private String pincode;
+    private String state;
+    private String district;
+    private String town;
     private WishlistStatus status;
 
     private Long userId;

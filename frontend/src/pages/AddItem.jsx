@@ -331,6 +331,10 @@ const AddItem = () => {
         securityDeposit: formData.securityDeposit ? Math.max(0, parseFloat(formData.securityDeposit)) : 0,
         imageUrl: finalImageUrl,
         location: formattedLocation,
+        pincode: locationData.pincode || null,
+        state: locationData.state || null,
+        district: locationData.district || null,
+        town: locationData.area || null,
         latitude: sampleCoords?.lat || null,
         longitude: sampleCoords?.lng || null,
       });

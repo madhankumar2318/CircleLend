@@ -12,7 +12,14 @@ import java.util.ArrayList;
 import java.util.List;
 
 @Entity
-@Table(name = "item_wishlists")
+@Table(
+    name = "item_wishlists",
+    indexes = {
+        @Index(name = "idx_wishlist_district", columnList = "district"),
+        @Index(name = "idx_wishlist_pincode", columnList = "pincode"),
+        @Index(name = "idx_wishlist_town", columnList = "town")
+    }
+)
 @Getter
 @Setter
 @NoArgsConstructor
@@ -39,6 +46,18 @@ public class ItemWishlist {
     private String urgency; // e.g. "Needed Today", "Within 2 Days", "This Weekend", "Flexible"
 
     private String location;
+
+    @Column(length = 6)
+    private String pincode;
+
+    @Column(length = 120)
+    private String state;
+
+    @Column(length = 120)
+    private String district;
+
+    @Column(length = 120)
+    private String town;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)

@@ -14,7 +14,10 @@ import java.time.LocalDateTime;
         @Index(name = "idx_item_status", columnList = "status"),
         @Index(name = "idx_item_category", columnList = "category"),
         @Index(name = "idx_item_owner", columnList = "owner_id"),
-        @Index(name = "idx_item_created_at", columnList = "createdAt")
+        @Index(name = "idx_item_created_at", columnList = "createdAt"),
+        @Index(name = "idx_item_district", columnList = "district"),
+        @Index(name = "idx_item_pincode", columnList = "pincode"),
+        @Index(name = "idx_item_town", columnList = "town")
     }
 )
 @Getter
@@ -42,6 +45,19 @@ public class Item {
     private String imageUrl;
 
     private String location;
+
+    @Column(length = 6)
+    private String pincode;
+
+    @Column(length = 120)
+    private String state;
+
+    @Column(length = 120)
+    private String district;
+
+    @Column(length = 120)
+    private String town;
+
     private Double latitude;
     private Double longitude;
 

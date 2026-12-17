@@ -368,7 +368,7 @@ export function calculateSmartDistance(userCoords, item, userLocationLabel = '')
   const userLoc = (userLocationLabel || '').toLowerCase();
 
   // Extract 6-digit PIN codes for exact same-PIN neighborhood matching across India
-  const itemPin = itemLoc.match(/\b([1-9][0-9]{5})\b/)?.[1];
+  const itemPin = item.pincode || itemLoc.match(/\b([1-9][0-9]{5})\b/)?.[1];
   const userPin = userLoc.match(/\b([1-9][0-9]{5})\b/)?.[1];
 
   // Check if both user and item share the exact same PIN code or town/locality

@@ -60,14 +60,43 @@ public class DatabaseMigrationRunner implements CommandLineRunner {
                 jdbcTemplate.execute("ALTER TABLE items ADD COLUMN IF NOT EXISTS longitude DOUBLE PRECISION;");
                 jdbcTemplate.execute("ALTER TABLE items ADD COLUMN IF NOT EXISTS daily_rate DOUBLE PRECISION DEFAULT 0.0;");
                 jdbcTemplate.execute("ALTER TABLE items ADD COLUMN IF NOT EXISTS security_deposit DOUBLE PRECISION DEFAULT 0.0;");
+                jdbcTemplate.execute("ALTER TABLE items ADD COLUMN IF NOT EXISTS pincode VARCHAR(6);");
+                jdbcTemplate.execute("ALTER TABLE items ADD COLUMN IF NOT EXISTS state VARCHAR(120);");
+                jdbcTemplate.execute("ALTER TABLE items ADD COLUMN IF NOT EXISTS district VARCHAR(120);");
+                jdbcTemplate.execute("ALTER TABLE items ADD COLUMN IF NOT EXISTS town VARCHAR(120);");
                 jdbcTemplate.execute("UPDATE items SET daily_rate = 0.0 WHERE daily_rate IS NULL;");
                 jdbcTemplate.execute("UPDATE items SET security_deposit = 0.0 WHERE security_deposit IS NULL;");
                 // Repair coordinates for any items where location is in Musiri or PIN 621211 to exact Musiri town coordinates
                 jdbcTemplate.execute("UPDATE items SET latitude = 10.9387, longitude = 78.4418 WHERE LOWER(location) LIKE '%musiri%' OR location LIKE '%621211%';");
                 jdbcTemplate.execute("UPDATE items SET latitude = 10.7905, longitude = 78.7047 WHERE (LOWER(location) LIKE '%tiruchirappalli%' OR LOWER(location) LIKE '%trichy%') AND LOWER(location) NOT LIKE '%musiri%' AND (latitude > 12.0 OR latitude IS NULL);");
-                log.info("Items table schema verified successfully (daily_rate, security_deposit, coordinates).");
+                try {
+                    jdbcTemplate.execute("CREATE INDEX IF NOT EXISTS idx_item_district ON items (district);");
+                    jdbcTemplate.execute("CREATE INDEX IF NOT EXISTS idx_item_district_lower ON items (LOWER(district));");
+                    jdbcTemplate.execute("CREATE INDEX IF NOT EXISTS idx_item_pincode ON items (pincode);");
+                    jdbcTemplate.execute("CREATE INDEX IF NOT EXISTS idx_item_town ON items (town);");
+                } catch (Exception ignored) {}
+                backfillStructuredLocations("items");
+                log.info("Items table schema verified successfully (daily_rate, security_deposit, coordinates, structured location).");
             } catch (Exception e) {
                 log.warn("Notice during items migration: {}", e.getMessage());
+            }
+
+            // 2b. Item Wishlists table structured location columns & backfill
+            try {
+                jdbcTemplate.execute("ALTER TABLE item_wishlists ADD COLUMN IF NOT EXISTS pincode VARCHAR(6);");
+                jdbcTemplate.execute("ALTER TABLE item_wishlists ADD COLUMN IF NOT EXISTS state VARCHAR(120);");
+                jdbcTemplate.execute("ALTER TABLE item_wishlists ADD COLUMN IF NOT EXISTS district VARCHAR(120);");
+                jdbcTemplate.execute("ALTER TABLE item_wishlists ADD COLUMN IF NOT EXISTS town VARCHAR(120);");
+                try {
+                    jdbcTemplate.execute("CREATE INDEX IF NOT EXISTS idx_wishlist_district ON item_wishlists (district);");
+                    jdbcTemplate.execute("CREATE INDEX IF NOT EXISTS idx_wishlist_district_lower ON item_wishlists (LOWER(district));");
+                    jdbcTemplate.execute("CREATE INDEX IF NOT EXISTS idx_wishlist_pincode ON item_wishlists (pincode);");
+                    jdbcTemplate.execute("CREATE INDEX IF NOT EXISTS idx_wishlist_town ON item_wishlists (town);");
+                } catch (Exception ignored) {}
+                backfillStructuredLocations("item_wishlists");
+                log.info("Item wishlists table schema verified successfully (structured location).");
+            } catch (Exception e) {
+                log.warn("Notice during item_wishlists migration: {}", e.getMessage());
             }
 
             // 3. Borrow Requests table migrations
@@ -185,5 +214,53 @@ public class DatabaseMigrationRunner implements CommandLineRunner {
         } catch (Exception e) {
             log.warn("Migration warning: {}", e.getMessage());
         }
+    }
+
+    private void backfillStructuredLocations(String tableName) {
+        if (!"items".equals(tableName) && !"item_wishlists".equals(tableName)) {
+            return;
+        }
+        String selectSql = "SELECT id, location, pincode, state, district, town FROM " + tableName +
+                " WHERE location IS NOT NULL AND (district IS NULL OR district = '' OR pincode IS NULL OR pincode = '' OR state IS NULL OR state = '' OR town IS NULL OR town = '')";
+        java.util.List<java.util.Map<String, Object>> rows = jdbcTemplate.queryForList(selectSql);
+        int updatedCount = 0;
+        for (java.util.Map<String, Object> row : rows) {
+            Long id = ((Number) row.get("id")).longValue();
+            String location = (String) row.get("location");
+            String existingPin = (String) row.get("pincode");
+            String existingState = (String) row.get("state");
+            String existingDistrict = (String) row.get("district");
+            String existingTown = (String) row.get("town");
+
+            com.shareit.util.LocationQueryHelper.ParsedLocation parsed =
+                    com.shareit.util.LocationQueryHelper.parseLegacyLocation(location);
+
+            String nextPin = isBlank(existingPin) ? parsed.pincode() : existingPin;
+            String nextState = isBlank(existingState) ? parsed.state() : existingState;
+            String nextDistrict = isBlank(existingDistrict)
+                    ? parsed.district()
+                    : com.shareit.util.LocationQueryHelper.normalizeDistrict(existingDistrict);
+            String nextTown = isBlank(existingTown) ? parsed.town() : existingTown;
+
+            boolean changed = !java.util.Objects.equals(existingPin, nextPin)
+                    || !java.util.Objects.equals(existingState, nextState)
+                    || !java.util.Objects.equals(existingDistrict, nextDistrict)
+                    || !java.util.Objects.equals(existingTown, nextTown);
+
+            if (changed) {
+                jdbcTemplate.update(
+                        "UPDATE " + tableName + " SET pincode = ?, state = ?, district = ?, town = ? WHERE id = ?",
+                        nextPin, nextState, nextDistrict, nextTown, id
+                );
+                updatedCount++;
+            }
+        }
+        if (updatedCount > 0) {
+            log.info("Backfilled structured location fields on {} row(s) in {}.", updatedCount, tableName);
+        }
+    }
+
+    private boolean isBlank(String value) {
+        return value == null || value.trim().isEmpty();
     }
 }

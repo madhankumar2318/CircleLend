@@ -81,6 +81,7 @@ const Home = () => {
   // New Features: "Available Today" Filter, Instant Autocomplete & Sort
   const [availableTodayOnly, setAvailableTodayOnly] = useState(false);
   const [sortBy, setSortBy] = useState('newest'); // 'newest' | 'nearest' | 'rating'
+  const [townFilter, setTownFilter] = useState({ scopeKey: '', town: '' });
   const [isSearchFocused, setIsSearchFocused] = useState(false);
   const searchContainerRef = useRef(null);
   const fetchSeqRef = useRef(0);
@@ -195,9 +196,57 @@ const Home = () => {
       .slice(0, 6);
   }, [items, search]);
 
+  const getItemTownLabel = (item) => {
+    const structuredTown = item?.town?.trim();
+    if (structuredTown) return structuredTown;
+    const fallback = getShortLocality(item?.location)?.trim();
+    if (
+      fallback &&
+      fallback.toLowerCase() !== 'local community' &&
+      fallback.toLowerCase() !== item?.district?.trim().toLowerCase()
+    ) {
+      return fallback;
+    }
+    return '';
+  };
+
+  // Build town filter options dynamically from the loaded district's items (zero CSV / hardcoded lists)
+  const districtTownOptions = useMemo(() => {
+    if (selectedLocation?.type !== 'DISTRICT' || hasRadiusFilter) return [];
+    const counts = new Map();
+    items.forEach((item) => {
+      const town = getItemTownLabel(item);
+      if (!town) return;
+      const key = town.toLowerCase();
+      const existing = counts.get(key);
+      if (existing) {
+        existing.count += 1;
+      } else {
+        counts.set(key, { key, label: town, count: 1 });
+      }
+    });
+    return Array.from(counts.values()).sort((a, b) => a.label.localeCompare(b.label));
+  }, [items, selectedLocation?.type, hasRadiusFilter]);
+
+  const rawSelectedTown =
+    selectedLocation?.type === 'DISTRICT' && !hasRadiusFilter && townFilter.scopeKey === locationFetchKey
+      ? townFilter.town
+      : '';
+  const selectedTown = districtTownOptions.some(
+    (opt) => opt.key === rawSelectedTown.toLowerCase()
+  )
+    ? rawSelectedTown
+    : '';
+
   // Filter & Sort items pipeline
   const displayItems = useMemo(() => {
     let result = [...items];
+
+    // 0. Specific town inside selected district (defaults to "" = All Towns)
+    if (selectedTown) {
+      const townKey = selectedTown.toLowerCase();
+      result = result.filter((item) => getItemTownLabel(item).toLowerCase() === townKey);
+    }
 
     // 1. "Available Today" filter
     if (availableTodayOnly) {
@@ -232,7 +281,7 @@ const Home = () => {
     }
 
     return result;
-  }, [items, availableTodayOnly, distanceRadius, userCoords, sortBy, selectedLocation?.label]);
+  }, [items, selectedTown, availableTodayOnly, distanceRadius, userCoords, sortBy, selectedLocation?.label]);
 
   const handleRadiusClick = (radiusVal) => {
     setDistanceRadius(radiusVal);
@@ -244,6 +293,7 @@ const Home = () => {
 
   const handleShowAll = () => {
     setDistanceRadius(null);
+    setTownFilter({ scopeKey: '', town: '' });
     clearLocation();
   };
 
@@ -550,6 +600,26 @@ const Home = () => {
             </div>
           )}
 
+          {selectedLocation?.type === 'DISTRICT' && !hasRadiusFilter && districtTownOptions.length > 0 && (
+            <select
+              value={selectedTown}
+              onChange={(e) => setTownFilter({ scopeKey: locationFetchKey, town: e.target.value })}
+              aria-label="Filter by town inside district"
+              className={`rounded-xl border px-2.5 py-1.5 text-xs font-semibold outline-none focus:ring-1 focus:ring-emerald-500 cursor-pointer max-w-[180px] transition ${
+                selectedTown
+                  ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-200 border-emerald-300 dark:border-emerald-700'
+                  : 'bg-slate-100 dark:bg-slate-800 text-gray-700 dark:text-gray-200 border-slate-300 dark:border-slate-700'
+              }`}
+            >
+              <option value="">All Towns ({items.length})</option>
+              {districtTownOptions.map((opt) => (
+                <option key={opt.key} value={opt.label}>
+                  {opt.label} ({opt.count})
+                </option>
+              ))}
+            </select>
+          )}
+
           {/* 🔃 Sort Options */}
           <div className="flex items-center gap-1.5 text-xs ml-auto lg:ml-0">
             <span className="text-gray-500 dark:text-gray-400 font-medium hidden sm:inline">Sort:</span>
@@ -583,7 +653,16 @@ const Home = () => {
               <p className="text-sm text-gray-500 dark:text-gray-400 max-w-md mx-auto">
                 All matching items are currently in use or booked for today. Turn off the "Available Today" filter to reserve an upcoming slot!
               </p>
-              <div className="pt-2">
+              <div className="pt-2 flex flex-wrap items-center justify-center gap-2.5">
+                {selectedTown && (
+                  <button
+                    type="button"
+                    onClick={() => setTownFilter({ scopeKey: locationFetchKey, town: '' })}
+                    className="px-4 py-2 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 rounded-xl text-xs font-semibold hover:bg-emerald-100 dark:hover:bg-emerald-900/60 transition"
+                  >
+                    Show All Towns in {selectedLocation.district || selectedLocation.value}
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => setAvailableTodayOnly(false)}
@@ -770,7 +849,7 @@ const Home = () => {
                       <div className="flex items-center gap-1 truncate min-w-0">
                         <MapPin className="w-3.5 h-3.5 text-gray-400 flex-shrink-0" />
                         <span className="truncate">
-                          {getShortLocality(item.location) || 'Local Community'}
+                          {item.town || getShortLocality(item.location) || 'Local Community'}
                         </span>
                       </div>
                       <span className="font-bold text-emerald-600 dark:text-emerald-400 shrink-0">
