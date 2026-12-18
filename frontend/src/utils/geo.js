@@ -397,3 +397,123 @@ export function calculateSmartDistance(userCoords, item, userLocationLabel = '')
     isSameNeighborhood: effectiveDist < 1.0,
   };
 }
+
+const ROAD_ROUTE_CACHE = new Map();
+const ROAD_ROUTE_STORAGE_PREFIX = 'shareit_road_route_v1:';
+
+function isValidLatLng(lat, lng) {
+  const nLat = Number(lat);
+  const nLng = Number(lng);
+  return Number.isFinite(nLat) && Number.isFinite(nLng) && nLat !== 0 && nLng !== 0;
+}
+
+/**
+ * Formats driving duration in minutes (e.g. 37 -> "37 min", 75 -> "1 hr 15 min").
+ */
+export function formatDuration(durationMin) {
+  if (durationMin == null || !Number.isFinite(durationMin)) return '';
+  const rounded = Math.max(1, Math.round(durationMin));
+  if (rounded < 60) return `${rounded} min`;
+  const hrs = Math.floor(rounded / 60);
+  const mins = rounded % 60;
+  return mins === 0 ? `${hrs} hr` : `${hrs} hr ${mins} min`;
+}
+
+/**
+ * Builds a free Google Maps link (no API key required) for live traffic & turn-by-turn directions.
+ */
+export function buildGoogleMapsDirectionsUrl(originCoords, destCoords) {
+  const dLat = destCoords?.lat ?? destCoords?.latitude;
+  const dLng = destCoords?.lng ?? destCoords?.longitude;
+  if (!isValidLatLng(dLat, dLng)) return null;
+
+  const oLat = originCoords?.latitude ?? originCoords?.lat;
+  const oLng = originCoords?.longitude ?? originCoords?.lng;
+  if (isValidLatLng(oLat, oLng)) {
+    return `https://www.google.com/maps/dir/?api=1&origin=${Number(oLat)},${Number(oLng)}&destination=${Number(dLat)},${Number(dLng)}&travelmode=driving`;
+  }
+  return `https://www.google.com/maps/search/?api=1&query=${Number(dLat)},${Number(dLng)}`;
+}
+
+/**
+ * Fetches real road driving distance & free-flow duration from OSRM (no API key),
+ * with session caching, strict timeout, and silent null fallback on errors/rate limits.
+ */
+export async function fetchRoadDistance(originCoords, destCoords, { timeoutMs = 3000, signal } = {}) {
+  const oLat = originCoords?.latitude ?? originCoords?.lat;
+  const oLng = originCoords?.longitude ?? originCoords?.lng;
+  const dLat = destCoords?.lat ?? destCoords?.latitude;
+  const dLng = destCoords?.lng ?? destCoords?.longitude;
+  if (!isValidLatLng(oLat, oLng) || !isValidLatLng(dLat, dLng)) return null;
+
+  const cacheKey = `${Number(oLat).toFixed(4)},${Number(oLng).toFixed(4)}->${Number(dLat).toFixed(4)},${Number(dLng).toFixed(4)}`;
+
+  if (ROAD_ROUTE_CACHE.has(cacheKey)) {
+    return ROAD_ROUTE_CACHE.get(cacheKey);
+  }
+
+  try {
+    const stored = sessionStorage.getItem(ROAD_ROUTE_STORAGE_PREFIX + cacheKey);
+    if (stored) {
+      const parsed = JSON.parse(stored);
+      if (parsed && Number.isFinite(parsed.distanceKm)) {
+        ROAD_ROUTE_CACHE.set(cacheKey, parsed);
+        return parsed;
+      }
+    }
+  } catch {
+    // Ignore storage access errors (private mode / quota)
+  }
+
+  if (signal?.aborted) return null;
+
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+  const handleCallerAbort = () => controller.abort();
+  if (signal) {
+    signal.addEventListener('abort', handleCallerAbort, { once: true });
+  }
+
+  try {
+    // OSRM expects longitude,latitude order
+    const url = `https://router.project-osrm.org/route/v1/driving/${Number(oLng)},${Number(oLat)};${Number(dLng)},${Number(dLat)}?overview=false`;
+    const res = await fetch(url, { signal: controller.signal });
+    if (!res.ok) return null;
+
+    const data = await res.json();
+    const route = data?.code === 'Ok' ? data?.routes?.[0] : null;
+    if (!route || !Number.isFinite(route.distance) || route.distance < 0) {
+      return null;
+    }
+
+    const distanceKm = route.distance / 1000;
+    const durationMin = Number.isFinite(route.duration) ? Math.max(1, Math.round(route.duration / 60)) : null;
+    const formattedDuration = durationMin != null ? formatDuration(durationMin) : '';
+    const distanceLabel = distanceKm < 1 ? `${Math.max(50, Math.round(distanceKm * 1000))} m` : `${distanceKm.toFixed(1)} km`;
+    const result = {
+      distanceKm,
+      durationMin,
+      formattedDuration,
+      formatted: formattedDuration
+        ? `${distanceLabel} by road (~${formattedDuration} est.)`
+        : `${distanceLabel} by road`,
+    };
+
+    ROAD_ROUTE_CACHE.set(cacheKey, result);
+    try {
+      sessionStorage.setItem(ROAD_ROUTE_STORAGE_PREFIX + cacheKey, JSON.stringify(result));
+    } catch {
+      // Ignore storage write errors
+    }
+
+    return result;
+  } catch {
+    // Silent fallback to Haversine when offline, timed out, or rate-limited
+    return null;
+  } finally {
+    clearTimeout(timeoutId);
+    if (signal) {
+      signal.removeEventListener('abort', handleCallerAbort);
+    }
+  }
+}

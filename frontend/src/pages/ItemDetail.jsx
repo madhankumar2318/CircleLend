@@ -6,11 +6,11 @@ import { useLocationFilter } from '../context/LocationContext';
 import { useToast } from '../context/ToastContext';
 import { useScrollLock } from '../hooks/useScrollLock';
 import { formatDateDMY } from '../utils/dateUtils';
-import { MapPin, Calendar, ArrowLeft, CheckCircle2, AlertCircle, Star, ShieldCheck, ShieldAlert, Info, Coins, Flag, Loader2, X } from 'lucide-react';
+import { MapPin, Calendar, ArrowLeft, CheckCircle2, AlertCircle, Star, ShieldCheck, ShieldAlert, Info, Coins, Flag, Loader2, X, Car, ExternalLink } from 'lucide-react';
 import SmartCalendar from '../components/SmartCalendar';
 import TrustBadge from '../components/TrustBadge';
 import FavoriteButton from '../components/FavoriteButton';
-import { calculateSmartDistance } from '../utils/geo';
+import { calculateSmartDistance, getItemCoordinates, fetchRoadDistance, buildGoogleMapsDirectionsUrl } from '../utils/geo';
 import { ItemDetailSkeleton } from '../components/SkeletonCard';
 import { resolveItemImageUrl, handleImageError } from '../utils/imageUtils';
 
@@ -115,6 +115,60 @@ const ItemDetail = () => {
     fetchItemAndDetails();
   }, [id]);
  
+  // Hybrid distance: instant Haversine fallback + cached OSRM driving road route on detail page
+  const [roadRouteState, setRoadRouteState] = useState({ key: '', route: null });
+
+  const itemCoords = useMemo(() => (item ? getItemCoordinates(item) : null), [item]);
+  const smartDistance = useMemo(
+    () =>
+      item && userCoords?.latitude && userCoords?.longitude
+        ? calculateSmartDistance(userCoords, item, selectedLocation?.label)
+        : null,
+    [item, userCoords, selectedLocation?.label]
+  );
+
+  const originLat =
+    smartDistance && !smartDistance.isSameNeighborhood ? Number(userCoords?.latitude) : null;
+  const originLng =
+    smartDistance && !smartDistance.isSameNeighborhood ? Number(userCoords?.longitude) : null;
+  const destLat =
+    smartDistance && !smartDistance.isSameNeighborhood ? Number(itemCoords?.lat) : null;
+  const destLng =
+    smartDistance && !smartDistance.isSameNeighborhood ? Number(itemCoords?.lng) : null;
+  const roadRouteKey =
+    originLat != null &&
+    originLng != null &&
+    destLat != null &&
+    destLng != null &&
+    Number.isFinite(originLat) &&
+    Number.isFinite(originLng) &&
+    Number.isFinite(destLat) &&
+    Number.isFinite(destLng)
+      ? `${originLat.toFixed(4)},${originLng.toFixed(4)}->${destLat.toFixed(4)},${destLng.toFixed(4)}`
+      : '';
+
+  useEffect(() => {
+    if (!roadRouteKey) return undefined;
+    const controller = new AbortController();
+    fetchRoadDistance(
+      { latitude: originLat, longitude: originLng },
+      { lat: destLat, lng: destLng },
+      { timeoutMs: 3000, signal: controller.signal }
+    ).then((route) => {
+      if (!controller.signal.aborted && route) {
+        setRoadRouteState({ key: roadRouteKey, route });
+      }
+    });
+    return () => controller.abort();
+  }, [roadRouteKey, originLat, originLng, destLat, destLng]);
+
+  const activeRoadRoute =
+    roadRouteKey && roadRouteState.key === roadRouteKey ? roadRouteState.route : null;
+  const mapsDirectionsUrl = useMemo(
+    () => buildGoogleMapsDirectionsUrl(userCoords, itemCoords),
+    [userCoords, itemCoords]
+  );
+
   // Real-time Date Conflict Shield detection
   const conflictRange = useMemo(() => {
     if (!startDate || !endDate) return null;
@@ -299,20 +353,42 @@ const ItemDetail = () => {
               )}
             </div>
 
-            <div className="flex flex-wrap items-center gap-3 text-sm text-gray-500 dark:text-gray-400">
+            <div className="flex flex-wrap items-center gap-2.5 text-sm text-gray-500 dark:text-gray-400">
               <span className="flex items-center gap-1">
-                <MapPin className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                <MapPin className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                 {item.location || 'Community Hub'}
               </span>
-              {userCoords?.latitude && (() => {
-                const smart = calculateSmartDistance(userCoords, item, selectedLocation?.label);
-                if (!smart?.formatted) return null;
-                return (
+              {activeRoadRoute ? (
+                <span
+                  title="Estimated driving distance via OpenStreetMap (excludes live traffic)"
+                  className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 px-3 py-1 rounded-xl border border-emerald-200 dark:border-emerald-800/60 shadow-2xs"
+                >
+                  <Car className="w-3.5 h-3.5 shrink-0" />
+                  <span>{activeRoadRoute.formatted}</span>
+                </span>
+              ) : (
+                smartDistance?.formatted && (
                   <span className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 px-3 py-1 rounded-xl border border-emerald-200 dark:border-emerald-800/60 shadow-2xs">
-                    <span>{smart.formatted}</span>
+                    <span>{smartDistance.formatted}</span>
                   </span>
-                );
-              })()}
+                )
+              )}
+              {mapsDirectionsUrl && (
+                <a
+                  href={mapsDirectionsUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title={
+                    userCoords?.latitude
+                      ? 'Open live route & traffic in Google Maps'
+                      : 'View approximate pickup area in Google Maps'
+                  }
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-700 hover:border-emerald-400 dark:hover:border-emerald-600 hover:text-emerald-700 dark:hover:text-emerald-300 px-2.5 py-1 rounded-xl shadow-2xs transition"
+                >
+                  <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                  <span>{userCoords?.latitude ? 'Directions' : 'View on Map'}</span>
+                </a>
+              )}
             </div>
 
             <div className="border-t border-b border-gray-100 dark:border-slate-800 py-4">
