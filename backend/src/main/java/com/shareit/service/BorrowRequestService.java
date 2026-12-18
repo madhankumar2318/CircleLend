@@ -39,6 +39,7 @@ public class BorrowRequestService {
     private final NotificationService notificationService;
     private final UserTrustService userTrustService;
     private final AuditLogService auditLogService;
+    private final FileStorageService fileStorageService;
 
     @Transactional
     public BorrowResponseDto createRequest(BorrowRequestDto dto, String borrowerEmail) {
@@ -900,16 +901,25 @@ public class BorrowRequestService {
             throw new AccessDeniedException("Only the lender or borrower can attach condition snapshots");
         }
 
+        String replacedPhotoUrl = null;
         if ("pickup".equalsIgnoreCase(stage)) {
             if (photoUrl != null && !photoUrl.trim().isEmpty()) {
-                request.setPickupPhotoUrl(photoUrl.trim());
+                String nextUrl = photoUrl.trim();
+                if (request.getPickupPhotoUrl() != null && !request.getPickupPhotoUrl().equals(nextUrl)) {
+                    replacedPhotoUrl = request.getPickupPhotoUrl();
+                }
+                request.setPickupPhotoUrl(nextUrl);
             }
             if (conditionNote != null && !conditionNote.trim().isEmpty()) {
                 request.setPickupConditionNote(HtmlSanitizer.sanitize(conditionNote));
             }
         } else if ("return".equalsIgnoreCase(stage)) {
             if (photoUrl != null && !photoUrl.trim().isEmpty()) {
-                request.setReturnPhotoUrl(photoUrl.trim());
+                String nextUrl = photoUrl.trim();
+                if (request.getReturnPhotoUrl() != null && !request.getReturnPhotoUrl().equals(nextUrl)) {
+                    replacedPhotoUrl = request.getReturnPhotoUrl();
+                }
+                request.setReturnPhotoUrl(nextUrl);
             }
             if (conditionNote != null && !conditionNote.trim().isEmpty()) {
                 request.setReturnConditionNote(HtmlSanitizer.sanitize(conditionNote));
@@ -919,6 +929,9 @@ public class BorrowRequestService {
         }
 
         BorrowRequest saved = borrowRequestRepository.save(request);
+        if (replacedPhotoUrl != null) {
+            fileStorageService.deleteFileByUrl(replacedPhotoUrl);
+        }
 
         auditLogService.log(
                 "CONDITION_SNAPSHOT_UPDATED",
@@ -936,6 +949,54 @@ public class BorrowRequestService {
                 currentUser.getFullName() + " attached a " + stage + " condition snapshot for \"" + request.getItem().getTitle() + "\".",
                 "CONDITION_SNAPSHOT",
                 "/dashboard"
+        );
+
+        return mapToDto(saved, isBorrower);
+    }
+
+    @Transactional
+    public BorrowResponseDto removeConditionSnapshot(Long requestId, String stage, String userEmail) {
+        BorrowRequest request = borrowRequestRepository.findById(requestId)
+                .orElseThrow(() -> new IllegalArgumentException("Request not found with id: " + requestId));
+
+        User currentUser = userRepository.findByEmail(userEmail)
+                .orElseThrow(() -> new IllegalArgumentException("User not found"));
+
+        boolean isOwner = request.getItem().getOwner().getId().equals(currentUser.getId());
+        boolean isBorrower = request.getBorrower().getId().equals(currentUser.getId());
+
+        if (!isOwner && !isBorrower) {
+            throw new AccessDeniedException("Only the lender or borrower can modify condition snapshots");
+        }
+
+        String removedPhotoUrl;
+        if ("pickup".equalsIgnoreCase(stage)) {
+            if (!isOwner) {
+                throw new AccessDeniedException("Only the lender can remove the pickup snapshot");
+            }
+            removedPhotoUrl = request.getPickupPhotoUrl();
+            request.setPickupPhotoUrl(null);
+        } else if ("return".equalsIgnoreCase(stage)) {
+            if (!isBorrower) {
+                throw new AccessDeniedException("Only the borrower can remove the return snapshot");
+            }
+            removedPhotoUrl = request.getReturnPhotoUrl();
+            request.setReturnPhotoUrl(null);
+        } else {
+            throw new IllegalArgumentException("Invalid stage: Must be 'pickup' or 'return'");
+        }
+
+        BorrowRequest saved = borrowRequestRepository.save(request);
+        if (removedPhotoUrl != null && !removedPhotoUrl.isBlank()) {
+            fileStorageService.deleteFileByUrl(removedPhotoUrl);
+        }
+
+        auditLogService.log(
+                "CONDITION_SNAPSHOT_REMOVED",
+                "BorrowRequest",
+                saved.getId(),
+                userEmail,
+                (isOwner ? "Lender " : "Borrower ") + currentUser.getFullName() + " removed " + stage + " condition snapshot"
         );
 
         return mapToDto(saved, isBorrower);

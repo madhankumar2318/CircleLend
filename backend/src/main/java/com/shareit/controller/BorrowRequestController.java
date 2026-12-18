@@ -194,4 +194,12 @@ public class BorrowRequestController {
         String conditionNote = payload.get("conditionNote");
         return ResponseEntity.ok(borrowRequestService.updateConditionSnapshot(id, stage, photoUrl, conditionNote, userDetails.getUsername()));
     }
+
+    @DeleteMapping("/{id}/condition-photo")
+    public ResponseEntity<BorrowResponseDto> removeConditionSnapshot(
+            @PathVariable Long id,
+            @RequestParam String stage,
+            @AuthenticationPrincipal UserDetails userDetails) {
+        return ResponseEntity.ok(borrowRequestService.removeConditionSnapshot(id, stage, userDetails.getUsername()));
+    }
 }

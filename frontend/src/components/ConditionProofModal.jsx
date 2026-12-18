@@ -11,7 +11,8 @@ import {
   DollarSign,
   Loader2,
   Eye,
-  Info
+  Info,
+  Trash2
 } from 'lucide-react';
 import api from '../services/api';
 import { useToast } from '../context/ToastContext';
@@ -30,6 +31,7 @@ const ConditionProofModal = ({
   useScrollLock(Boolean(isOpen && request));
   const [lightboxImage, setLightboxImage] = useState(null);
   const [uploadingStage, setUploadingStage] = useState(null);
+  const [removingStage, setRemovingStage] = useState(null);
   const [pickupNoteInput, setPickupNoteInput] = useState('');
   const [returnNoteInput, setReturnNoteInput] = useState('');
   const [editingNoteStage, setEditingNoteStage] = useState(null);
@@ -71,12 +73,14 @@ const ConditionProofModal = ({
   };
 
   const handleFileUpload = async (e, stage) => {
-    const file = e.target.files?.[0];
+    const inputEl = e.target;
+    const file = inputEl.files?.[0];
     if (!file) return;
 
     // Validate size (max 10MB)
     if (file.size > 10 * 1024 * 1024) {
       toast.error('Image size must be less than 10MB');
+      inputEl.value = '';
       return;
     }
 
@@ -88,7 +92,7 @@ const ConditionProofModal = ({
         headers: { 'Content-Type': 'multipart/form-data' }
       });
 
-      const photoUrl = uploadRes.data.url;
+      const photoUrl = uploadRes.data.url || uploadRes.data.fileUrl;
       const note = stage === 'pickup' 
         ? (pickupNoteInput || pickupConditionNote || '') 
         : (returnNoteInput || returnConditionNote || '');
@@ -107,6 +111,24 @@ const ConditionProofModal = ({
       toast.error(err.response?.data?.message || 'Failed to upload photo');
     } finally {
       setUploadingStage(null);
+      inputEl.value = '';
+    }
+  };
+
+  const handleRemovePhoto = async (stage) => {
+    setRemovingStage(stage);
+    try {
+      const res = await api.delete(`/requests/${id}/condition-photo`, {
+        params: { stage }
+      });
+      toast.success(`${stage === 'pickup' ? 'Pickup' : 'Return'} snapshot removed.`);
+      if (onSnapshotUpdated) {
+        onSnapshotUpdated(res.data);
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to remove snapshot');
+    } finally {
+      setRemovingStage(null);
     }
   };
 
@@ -371,30 +393,53 @@ const ConditionProofModal = ({
               )}
             </div>
 
-            {/* Upload / Replace Action — Lender only */}
+            {/* Upload / Replace / Remove Action — Lender only */}
             <div className="pt-2">
               {isOwner ? (
-                <label className="inline-flex items-center justify-center gap-1.5 w-full py-2 px-3 bg-white dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 rounded-xl text-xs font-semibold cursor-pointer transition">
-                  {uploadingStage === 'pickup' ? (
-                    <>
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      Uploading...
-                    </>
-                  ) : (
-                    <>
-                      <Upload className="w-3.5 h-3.5" />
-                      {pickupPhotoUrl ? 'Update Pickup Photo' : 'Upload Pickup Photo'}
-                    </>
+                <div className="flex items-center gap-2">
+                  <label
+                    className={`inline-flex items-center justify-center gap-1.5 flex-1 py-2 px-3 bg-white dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 rounded-xl text-xs font-semibold cursor-pointer transition ${
+                      removingStage !== null ? 'opacity-50 pointer-events-none' : ''
+                    }`}
+                  >
+                    {uploadingStage === 'pickup' ? (
+                      <>
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        Uploading...
+                      </>
+                    ) : (
+                      <>
+                        <Upload className="w-3.5 h-3.5" />
+                        {pickupPhotoUrl ? 'Update Pickup Photo' : 'Upload Pickup Photo'}
+                      </>
+                    )}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      capture="environment"
+                      className="hidden"
+                      onChange={(e) => handleFileUpload(e, 'pickup')}
+                      disabled={uploadingStage !== null || removingStage !== null}
+                    />
+                  </label>
+                  {pickupPhotoUrl && (
+                    <button
+                      type="button"
+                      onClick={() => handleRemovePhoto('pickup')}
+                      disabled={uploadingStage !== null || removingStage !== null}
+                      aria-label="Remove pickup snapshot"
+                      title="Remove blurry or unwanted photo"
+                      className="inline-flex items-center justify-center gap-1.5 py-2 px-3 bg-white dark:bg-slate-800 hover:bg-rose-50 dark:hover:bg-rose-950/40 border border-rose-300 dark:border-rose-800/80 text-rose-600 dark:text-rose-400 rounded-xl text-xs font-semibold transition disabled:opacity-50 cursor-pointer shrink-0"
+                    >
+                      {removingStage === 'pickup' ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Trash2 className="w-3.5 h-3.5" />
+                      )}
+                      <span>{removingStage === 'pickup' ? 'Removing...' : 'Remove'}</span>
+                    </button>
                   )}
-                  <input
-                    type="file"
-                    accept="image/*"
-                    capture="environment"
-                    className="hidden"
-                    onChange={(e) => handleFileUpload(e, 'pickup')}
-                    disabled={uploadingStage !== null}
-                  />
-                </label>
+                </div>
               ) : (
                 <p className="text-[11px] text-center text-slate-500 dark:text-slate-400 py-1.5">
                   Pickup snapshot is uploaded by the Lender.
@@ -523,31 +568,54 @@ const ConditionProofModal = ({
               )}
             </div>
 
-            {/* Upload / Replace Action — Borrower only, and only after Pickup Snapshot is uploaded */}
+            {/* Upload / Replace / Remove Action — Borrower only, and only after Pickup Snapshot is uploaded */}
             <div className="pt-2">
               {!isOwner ? (
                 pickupPhotoUrl ? (
-                  <label className="inline-flex items-center justify-center gap-1.5 w-full py-2 px-3 bg-white dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-blue-950/40 border border-blue-300 dark:border-blue-800 text-blue-700 dark:text-blue-300 rounded-xl text-xs font-semibold cursor-pointer transition">
-                    {uploadingStage === 'return' ? (
-                      <>
-                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                        Uploading...
-                      </>
-                    ) : (
-                      <>
-                        <Upload className="w-3.5 h-3.5" />
-                        {returnPhotoUrl ? 'Update Return Photo' : 'Upload Return Photo'}
-                      </>
+                  <div className="flex items-center gap-2">
+                    <label
+                      className={`inline-flex items-center justify-center gap-1.5 flex-1 py-2 px-3 bg-white dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-blue-950/40 border border-blue-300 dark:border-blue-800 text-blue-700 dark:text-blue-300 rounded-xl text-xs font-semibold cursor-pointer transition ${
+                        removingStage !== null ? 'opacity-50 pointer-events-none' : ''
+                      }`}
+                    >
+                      {uploadingStage === 'return' ? (
+                        <>
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          Uploading...
+                        </>
+                      ) : (
+                        <>
+                          <Upload className="w-3.5 h-3.5" />
+                          {returnPhotoUrl ? 'Update Return Photo' : 'Upload Return Photo'}
+                        </>
+                      )}
+                      <input
+                        type="file"
+                        accept="image/*"
+                        capture="environment"
+                        className="hidden"
+                        onChange={(e) => handleFileUpload(e, 'return')}
+                        disabled={uploadingStage !== null || removingStage !== null}
+                      />
+                    </label>
+                    {returnPhotoUrl && (
+                      <button
+                        type="button"
+                        onClick={() => handleRemovePhoto('return')}
+                        disabled={uploadingStage !== null || removingStage !== null}
+                        aria-label="Remove return snapshot"
+                        title="Remove blurry or unwanted photo"
+                        className="inline-flex items-center justify-center gap-1.5 py-2 px-3 bg-white dark:bg-slate-800 hover:bg-rose-50 dark:hover:bg-rose-950/40 border border-rose-300 dark:border-rose-800/80 text-rose-600 dark:text-rose-400 rounded-xl text-xs font-semibold transition disabled:opacity-50 cursor-pointer shrink-0"
+                      >
+                        {removingStage === 'return' ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <Trash2 className="w-3.5 h-3.5" />
+                        )}
+                        <span>{removingStage === 'return' ? 'Removing...' : 'Remove'}</span>
+                      </button>
                     )}
-                    <input
-                      type="file"
-                      accept="image/*"
-                      capture="environment"
-                      className="hidden"
-                      onChange={(e) => handleFileUpload(e, 'return')}
-                      disabled={uploadingStage !== null}
-                    />
-                  </label>
+                  </div>
                 ) : (
                   <p className="text-[11px] text-center text-amber-600 dark:text-amber-400 py-1.5 font-medium">
                     Waiting for Lender&apos;s Pickup Snapshot first.
