@@ -481,15 +481,13 @@ const IndianLocationPicker = ({
           <MapPin className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
           <span>{variant === 'wishlist' ? 'Your Location in India 🇮🇳 *' : 'Pickup / Handover Location 🇮🇳 *'}</span>
         </div>
-        <span className="text-[10px] text-gray-400 hidden sm:inline">6-digit PIN required (auto-fills details)</span>
+        <span className="text-[10px] text-gray-400 hidden sm:inline">PIN auto-fills details</span>
       </div>
 
       {/* PIN Code Lookup */}
       <div>
         <label className="block text-[11px] font-semibold text-gray-700 dark:text-gray-300 mb-1">
-          {variant === 'wishlist'
-            ? '6-Digit PIN Code (Auto-Fills City & Town, e.g. 621211) *'
-            : '6-Digit Indian PIN Code (Auto-Fills State, District & Town) *'}
+          6-Digit Indian PIN Code *
         </label>
         <div className="relative">
           <input
@@ -501,8 +499,8 @@ const IndianLocationPicker = ({
             title="Please enter a valid 6-digit Indian PIN code (e.g. 621211)"
             value={locationData.pincode}
             onChange={handlePincodeChange}
-            placeholder="Enter 6-digit PIN code *"
-            className="w-full pl-3.5 pr-10 py-2.5 bg-white dark:bg-slate-800 text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 rounded-xl border border-gray-300 dark:border-slate-700 text-xs font-semibold focus:ring-2 focus:ring-emerald-500 outline-none tracking-wider"
+            placeholder="Enter 6-digit PIN code (Auto-fills State, District & Town)"
+            className="w-full pl-3.5 pr-10 py-2.5 bg-white dark:bg-slate-800 text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 placeholder:font-normal placeholder:tracking-normal rounded-xl border border-gray-300 dark:border-slate-700 text-xs font-semibold focus:ring-2 focus:ring-emerald-500 outline-none tracking-wider"
           />
           <div className="absolute right-3 top-2.5">
             {pincodeLoading ? (
