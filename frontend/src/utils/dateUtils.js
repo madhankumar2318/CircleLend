@@ -14,3 +14,14 @@ export const formatDateDMY = (dateStr) => {
   const yyyy = d.getFullYear();
   return `${dd}-${mm}-${yyyy}`;
 };
+
+/**
+ * Returns today's local calendar date in "YYYY-MM-DD" format.
+ */
+export const getLocalTodayIso = () => {
+  const now = new Date();
+  const yyyy = now.getFullYear();
+  const mm = String(now.getMonth() + 1).padStart(2, '0');
+  const dd = String(now.getDate()).padStart(2, '0');
+  return `${yyyy}-${mm}-${dd}`;
+};

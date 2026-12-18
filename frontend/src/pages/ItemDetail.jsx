@@ -5,9 +5,10 @@ import { useAuth } from '../context/AuthContext';
 import { useLocationFilter } from '../context/LocationContext';
 import { useToast } from '../context/ToastContext';
 import { useScrollLock } from '../hooks/useScrollLock';
-import { formatDateDMY } from '../utils/dateUtils';
+import { formatDateDMY, getLocalTodayIso } from '../utils/dateUtils';
 import { MapPin, Calendar, ArrowLeft, CheckCircle2, AlertCircle, Star, ShieldCheck, ShieldAlert, Info, Coins, Flag, Loader2, X, Car, ExternalLink } from 'lucide-react';
 import SmartCalendar from '../components/SmartCalendar';
+import DateInputDMY from '../components/DateInputDMY';
 import TrustBadge from '../components/TrustBadge';
 import FavoriteButton from '../components/FavoriteButton';
 import { calculateSmartDistance, getItemCoordinates, getCachedRoadDistance, fetchRoadDistance, buildGoogleMapsDirectionsUrl } from '../utils/geo';
@@ -39,6 +40,7 @@ const ItemDetail = () => {
   const [isFavorited, setIsFavorited] = useState(false);
 
   // Request form state
+  const [todayIso] = useState(() => getLocalTodayIso());
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [message, setMessage] = useState('');
@@ -203,7 +205,7 @@ const ItemDetail = () => {
     }
     if (conflictRange) {
       setRequestError(
-        `Cannot submit request: Chosen dates overlap with a confirmed booking (${conflictRange.startDate} to ${conflictRange.endDate}).`
+        `Cannot submit request: Chosen dates overlap with a confirmed booking (${formatDateDMY(conflictRange.startDate)} to ${formatDateDMY(conflictRange.endDate)}).`
       );
       return;
     }
@@ -499,7 +501,7 @@ const ItemDetail = () => {
                   <div className="flex items-start gap-2.5 p-3 bg-red-50 dark:bg-red-950/50 rounded-xl border border-red-200 dark:border-red-900 text-xs text-red-700 dark:text-red-300 animate-fadeIn">
                     <ShieldAlert className="w-4 h-4 flex-shrink-0 mt-0.5 text-red-600 dark:text-red-400" />
                     <div>
-                      <span className="font-bold">🛡️ Date Conflict Shield:</span> The selected range ({startDate} to {endDate}) overlaps with an existing booking ({conflictRange.startDate} to {conflictRange.endDate}). Please choose available dates on the calendar.
+                      <span className="font-bold">🛡️ Date Conflict Shield:</span> The selected range ({formatDateDMY(startDate)} to {formatDateDMY(endDate)}) overlaps with an existing booking ({formatDateDMY(conflictRange.startDate)} to {formatDateDMY(conflictRange.endDate)}). Please choose available dates on the calendar.
                     </div>
                   </div>
                 )}
@@ -513,30 +515,30 @@ const ItemDetail = () => {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-semibold text-gray-600 dark:text-gray-400 mb-1">Start Date</label>
-                    <input
-                      type="date"
+                    <DateInputDMY
                       required
-                      min={new Date().toISOString().split('T')[0]}
+                      min={todayIso}
                       value={startDate}
-                      onChange={(e) => {
-                        setStartDate(e.target.value);
+                      ariaLabel="Start Date"
+                      onChange={(nextStart) => {
+                        setStartDate(nextStart);
                         setRequestError('');
                       }}
-                      className="w-full px-3 py-2 bg-white dark:bg-slate-800 text-gray-900 dark:text-gray-100 rounded-xl border border-gray-300 dark:border-slate-700 text-xs focus:ring-2 focus:ring-emerald-500 outline-none"
+                      className="w-full px-3 py-2 bg-white dark:bg-slate-800 text-gray-900 dark:text-gray-100 rounded-xl border border-gray-300 dark:border-slate-700 text-xs outline-none"
                     />
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-gray-600 dark:text-gray-400 mb-1">End Date</label>
-                    <input
-                      type="date"
+                    <DateInputDMY
                       required
-                      min={startDate || new Date().toISOString().split('T')[0]}
+                      min={startDate || todayIso}
                       value={endDate}
-                      onChange={(e) => {
-                        setEndDate(e.target.value);
+                      ariaLabel="End Date"
+                      onChange={(nextEnd) => {
+                        setEndDate(nextEnd);
                         setRequestError('');
                       }}
-                      className="w-full px-3 py-2 bg-white dark:bg-slate-800 text-gray-900 dark:text-gray-100 rounded-xl border border-gray-300 dark:border-slate-700 text-xs focus:ring-2 focus:ring-emerald-500 outline-none"
+                      className="w-full px-3 py-2 bg-white dark:bg-slate-800 text-gray-900 dark:text-gray-100 rounded-xl border border-gray-300 dark:border-slate-700 text-xs outline-none"
                     />
                   </div>
                 </div>

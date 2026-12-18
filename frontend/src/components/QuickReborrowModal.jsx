@@ -1,4 +1,5 @@
 import { formatDateDMY } from '../utils/dateUtils';
+import DateInputDMY from './DateInputDMY';
 import React, { useState, useEffect } from 'react';
 import api from '../services/api';
 import {
@@ -192,26 +193,26 @@ const QuickReborrowModal = ({ isOpen, onClose, request, onSuccess }) => {
               <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
                 New Pickup Date
               </label>
-              <input
-                type="date"
+              <DateInputDMY
                 min={todayStr}
                 value={startDate}
-                onChange={(e) => setStartDate(e.target.value)}
+                ariaLabel="New Pickup Date"
+                onChange={setStartDate}
                 required
-                className="w-full px-3 py-2 text-xs rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-800 dark:text-gray-200 dark:[color-scheme:dark] outline-none focus:ring-2 focus:ring-emerald-500"
+                className="w-full px-3 py-2 text-xs rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-800 dark:text-gray-200 outline-none"
               />
             </div>
             <div>
               <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
                 New Return Date
               </label>
-              <input
-                type="date"
+              <DateInputDMY
                 min={startDate || todayStr}
                 value={endDate}
-                onChange={(e) => setEndDate(e.target.value)}
+                ariaLabel="New Return Date"
+                onChange={setEndDate}
                 required
-                className="w-full px-3 py-2 text-xs rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-800 dark:text-gray-200 dark:[color-scheme:dark] outline-none focus:ring-2 focus:ring-emerald-500"
+                className="w-full px-3 py-2 text-xs rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-800 dark:text-gray-200 outline-none"
               />
             </div>
           </div>

@@ -1,4 +1,5 @@
 import { formatDateDMY } from '../utils/dateUtils';
+import DateInputDMY from './DateInputDMY';
 import React, { useState } from 'react';
 import api from '../services/api';
 import { AlertCircle, X, RefreshCw, Coins } from 'lucide-react';
@@ -180,16 +181,16 @@ const ExtendReturnModal = ({ isOpen, onClose, request, onSuccess }) => {
                 </span>
               )}
             </label>
-            <input
-              type="date"
+            <DateInputDMY
               min={calculateDate(1)}
               value={selectedDate}
-              onChange={(e) => {
-                setSelectedDate(e.target.value);
+              ariaLabel="Proposed New Return Date"
+              onChange={(nextDate) => {
+                setSelectedDate(nextDate);
                 setError('');
               }}
               required
-              className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-sm font-semibold text-gray-900 dark:text-white focus:ring-2 focus:ring-emerald-500 outline-none"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-sm font-semibold text-gray-900 dark:text-white outline-none"
             />
           </div>
 
