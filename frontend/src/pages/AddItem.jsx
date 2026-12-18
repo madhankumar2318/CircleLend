@@ -1,20 +1,17 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../services/api';
-import { INDIAN_LOCATIONS } from '../data/indianLocations';
 import { getItemCoordinates, resolveLocationCoordinates, PIN_PREFIX_COORDINATES } from '../utils/geo';
 import { useLocationFilter } from '../context/LocationContext';
-import { 
-  PlusCircle, 
-  AlertCircle, 
-  ArrowLeft, 
-  Upload, 
-  CheckCircle2, 
-  Image as ImageIcon, 
-  MapPin, 
-  Loader2, 
-  Search,
-  Coins
+import IndianLocationPicker from '../components/IndianLocationPicker';
+import {
+  PlusCircle,
+  AlertCircle,
+  ArrowLeft,
+  Upload,
+  CheckCircle2,
+  Image as ImageIcon,
+  Coins,
 } from 'lucide-react';
 import { useToast } from '../context/ToastContext';
 import { compressImage } from '../utils/imageCompressor';
@@ -50,140 +47,14 @@ const AddItem = () => {
     area: '',
     landmark: '',
   });
-
-  const [pincodeLoading, setPincodeLoading] = useState(false);
-  const [pincodeMessage, setPincodeMessage] = useState('');
-  const [availablePostOffices, setAvailablePostOffices] = useState([]);
+  const [pickedTownCoords, setPickedTownCoords] = useState(null);
 
   const [selectedFile, setSelectedFile] = useState(null);
   const [previewUrl, setPreviewUrl] = useState('');
   const [uploadingImage, setUploadingImage] = useState(false);
 
-  // Indian Postal PIN code auto-lookup (6 digits)
-  const handlePincodeLookup = async (pin) => {
-    if (!pin || pin.length !== 6) return;
-    setPincodeLoading(true);
-    try {
-      // Fetch authoritative Indian Post Office data
-      const response = await fetch(`https://api.postalpincode.in/pincode/${pin}`);
-      const data = await response.json();
-
-      if (data && data[0]?.Status === 'Success' && data[0]?.PostOffice?.length > 0) {
-        const poList = data[0].PostOffice;
-        const firstPO = poList[0];
-
-        const apiState = firstPO.State || '';
-        const matchedState = Object.keys(INDIAN_LOCATIONS).find(
-          (s) => s.toLowerCase() === apiState.toLowerCase()
-        ) || apiState;
-
-        const districtList = INDIAN_LOCATIONS[matchedState] || [];
-        const apiDistrict = firstPO.District || '';
-        const matchedDistrict = districtList.find(
-          (d) => d.toLowerCase() === apiDistrict.toLowerCase()
-        ) || apiDistrict;
-
-        const poNames = poList.map((po) => po.Name);
-        setAvailablePostOffices(poNames);
-
-        const bestPO = poNames[0] || '';
-
-        setLocationData((prev) => ({
-          ...prev,
-          pincode: pin,
-          state: matchedState,
-          district: matchedDistrict,
-          area: prev.area && poNames.includes(prev.area) ? prev.area : bestPO,
-        }));
-
-        setPincodeMessage(`✅ Verified: ${matchedDistrict}, ${matchedState}`);
-      } else {
-        setPincodeMessage('⚠️ Invalid Indian PIN code. Please check.');
-      }
-    } catch {
-      setPincodeMessage('⚠️ Could not verify PIN code online. You can choose manually.');
-    } finally {
-      setPincodeLoading(false);
-    }
-  };
-
-  // Pre-fill from active header filter if available
-  useEffect(() => {
-    if (selectedLocation && selectedLocation.type !== 'ALL') {
-      if (selectedLocation.type === 'PINCODE' && selectedLocation.value) {
-        const pin = String(selectedLocation.value).replace(/\D/g, '').slice(0, 6);
-        if (pin.length === 6) {
-          setLocationData((prev) => ({ ...prev, pincode: pin }));
-          handlePincodeLookup(pin);
-          return;
-        }
-      }
-
-      if (selectedLocation.state) {
-        setLocationData((prev) => ({
-          ...prev,
-          state: selectedLocation.state,
-          district: selectedLocation.district || selectedLocation.value || prev.district,
-        }));
-      }
-    }
-  }, [selectedLocation]);
-
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-
-  const handlePincodeChange = (e) => {
-    const pin = e.target.value.replace(/\D/g, '').slice(0, 6);
-    setLocationData((prev) => ({ ...prev, pincode: pin }));
-    setPincodeMessage('');
-    setAvailablePostOffices([]);
-
-    if (pin.length === 6) {
-      handlePincodeLookup(pin);
-    }
-  };
-
-  const handleStateChange = (e) => {
-    const selectedState = e.target.value;
-    setLocationData((prev) => ({
-      ...prev,
-      state: selectedState,
-      district: '',
-      area: '',
-    }));
-    setAvailablePostOffices([]);
-  };
-
-  // Auto-populate Town / Area / Locality dropdown when District changes (without PIN code)
-  useEffect(() => {
-    const dist = locationData.district?.trim();
-    if (!dist || locationData.pincode?.length === 6) return;
-    let cancelled = false;
-    fetch(`https://api.postalpincode.in/postoffice/${encodeURIComponent(dist)}`)
-      .then((res) => res.json())
-      .then((data) => {
-        if (cancelled) return;
-        if (Array.isArray(data) && data[0]?.Status === 'Success' && Array.isArray(data[0].PostOffice)) {
-          const names = [
-            ...new Set(
-              data[0].PostOffice
-                .filter((po) => !locationData.state || po.State?.toLowerCase() === locationData.state.toLowerCase())
-                .map((po) => (po.Block && po.Block !== 'NA' ? po.Block : po.Name))
-                .filter(Boolean)
-            ),
-          ].sort((a, b) => a.localeCompare(b));
-          setAvailablePostOffices(names);
-        } else {
-          setAvailablePostOffices([]);
-        }
-      })
-      .catch(() => {
-        if (!cancelled) setAvailablePostOffices([]);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [locationData.district, locationData.state, locationData.pincode]);
 
   const handleChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
@@ -250,6 +121,10 @@ const AddItem = () => {
       setError('Please select your State and District for the pickup location (or enter 6-digit PIN code).');
       return;
     }
+    if (!locationData.area?.trim()) {
+      setError('Please enter or choose your Town / Area / Locality.');
+      return;
+    }
 
     setLoading(true);
 
@@ -269,9 +144,9 @@ const AddItem = () => {
         .join(', ');
 
       // High-precision coordinates resolution from PIN code and town database:
-      let sampleCoords = null;
+      let sampleCoords = pickedTownCoords ? { ...pickedTownCoords } : null;
 
-      if (locationData.pincode && PIN_PREFIX_COORDINATES[locationData.pincode]) {
+      if (!sampleCoords && locationData.pincode && PIN_PREFIX_COORDINATES[locationData.pincode]) {
         sampleCoords = { ...PIN_PREFIX_COORDINATES[locationData.pincode] };
       }
 
@@ -355,7 +230,6 @@ const AddItem = () => {
     }
   };
 
-  const availableDistricts = INDIAN_LOCATIONS[locationData.state] || [];
   const hasPhoto = !!selectedFile;
 
   return (
@@ -419,125 +293,16 @@ const AddItem = () => {
           </div>
 
           {/* Structured Indian Pickup Location Box */}
-          <div className="p-5 bg-slate-50/80 dark:bg-slate-950/50 border border-gray-200 dark:border-slate-800 rounded-2xl space-y-4">
-            <div className="flex items-center gap-1.5 text-xs font-bold text-gray-800 dark:text-gray-200">
-              <MapPin className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-              <span>Pickup / Handover Location 🇮🇳 *</span>
-            </div>
-
-            {/* PIN Code Lookup */}
-            <div>
-              <label className="block text-[11px] font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                6-Digit Indian PIN Code (Auto-Fills State, District & Town)
-              </label>
-              <div className="relative">
-                <input
-                  type="text"
-                  maxLength={6}
-                  value={locationData.pincode}
-                  onChange={handlePincodeChange}
-                  placeholder="Enter 6-digit PIN code"
-                  className="w-full pl-3.5 pr-10 py-2.5 bg-white dark:bg-slate-800 text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 rounded-xl border border-gray-300 dark:border-slate-700 text-xs font-semibold focus:ring-2 focus:ring-emerald-500 outline-none tracking-widest"
-                />
-                <div className="absolute right-3 top-2.5">
-                  {pincodeLoading ? (
-                    <Loader2 className="w-4 h-4 animate-spin text-emerald-600 dark:text-emerald-400" />
-                  ) : (
-                    <Search className="w-4 h-4 text-gray-400" />
-                  )}
-                </div>
-              </div>
-              {pincodeMessage && (
-                <p className={`text-[11px] mt-1 font-medium ${pincodeMessage.includes('✅') ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400'}`}>
-                  {pincodeMessage}
-                </p>
-              )}
-            </div>
-
-            {/* State and District Dropdowns */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block text-[11px] font-semibold text-gray-700 dark:text-gray-300 mb-1">State / UT *</label>
-                <select
-                  value={locationData.state}
-                  onChange={handleStateChange}
-                  required
-                  className="w-full px-3 py-2.5 bg-white dark:bg-slate-800 text-gray-900 dark:text-gray-100 rounded-xl border border-gray-300 dark:border-slate-700 text-xs focus:ring-2 focus:ring-emerald-500 outline-none font-medium"
-                >
-                  <option value="">-- Choose State / UT * --</option>
-                  {Object.keys(INDIAN_LOCATIONS).map((st) => (
-                    <option key={st} value={st}>
-                      {st}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-semibold text-gray-700 dark:text-gray-300 mb-1">District / City *</label>
-                <select
-                  value={locationData.district}
-                  onChange={(e) => setLocationData((prev) => ({ ...prev, district: e.target.value }))}
-                  required
-                  disabled={!locationData.state}
-                  className="w-full px-3 py-2.5 bg-white dark:bg-slate-800 text-gray-900 dark:text-gray-100 rounded-xl border border-gray-300 dark:border-slate-700 text-xs focus:ring-2 focus:ring-emerald-500 outline-none font-medium disabled:bg-gray-100 dark:disabled:bg-slate-800/50 disabled:text-gray-400"
-                >
-                  <option value="">
-                    {locationData.state ? '-- Choose District * --' : '-- Choose State First --'}
-                  </option>
-                  {locationData.district && !availableDistricts.includes(locationData.district) && (
-                    <option value={locationData.district}>{locationData.district}</option>
-                  )}
-                  {[...availableDistricts].sort((a, b) => a.localeCompare(b)).map((dist) => (
-                    <option key={dist} value={dist}>
-                      {dist}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            {/* Town / Pickup Locality Dropdown & Landmark */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block text-[11px] font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                  Town / Area / Locality *
-                </label>
-                <select
-                  value={locationData.area}
-                  onChange={(e) => setLocationData((prev) => ({ ...prev, area: e.target.value }))}
-                  disabled={!locationData.district || availablePostOffices.length === 0}
-                  className="w-full px-3 py-2.5 bg-white dark:bg-slate-800 text-gray-900 dark:text-gray-100 rounded-xl border border-gray-300 dark:border-slate-700 text-xs focus:ring-2 focus:ring-emerald-500 outline-none font-medium disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  <option value="">
-                    {!locationData.district
-                      ? '-- Select District First --'
-                      : availablePostOffices.length === 0
-                      ? 'Loading localities...'
-                      : '-- Choose Locality --'}
-                  </option>
-                  {availablePostOffices.map((po) => (
-                    <option key={po} value={po}>
-                      {po}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                  Landmark / Street / Gate (Optional)
-                </label>
-                <input
-                  type="text"
-                  value={locationData.landmark}
-                  onChange={(e) => setLocationData((prev) => ({ ...prev, landmark: e.target.value }))}
-                  placeholder="Enter landmark or street (optional)"
-                  className="w-full px-3 py-2.5 bg-white dark:bg-slate-800 text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 rounded-xl border border-gray-300 dark:border-slate-700 text-xs focus:ring-2 focus:ring-emerald-500 outline-none"
-                />
-              </div>
-            </div>
-          </div>
+          <IndianLocationPicker
+            locationData={locationData}
+            setLocationData={(updater) => {
+              setPickedTownCoords(null);
+              setLocationData(updater);
+            }}
+            selectedLocation={selectedLocation}
+            variant="item"
+            onCoordsResolved={setPickedTownCoords}
+          />
 
           {/* Photo Upload Box - MANDATORY */}
           <div>
