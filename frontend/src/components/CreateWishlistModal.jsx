@@ -58,8 +58,13 @@ const CreateWishlistModal = ({ isOpen, onClose, onSuccess }) => {
       return;
     }
 
+    if (!/^[1-9][0-9]{5}$/.test((locationData.pincode || '').trim())) {
+      setError('Please enter a valid 6-digit Indian PIN code so neighbors know where you are asking from.');
+      return;
+    }
+
     if (!locationData.district || !locationData.state) {
-      setError('Please provide your 6-digit PIN code (or select State and District) so neighbors know where you are asking from.');
+      setError('Please provide your State and District so neighbors know where you are asking from.');
       return;
     }
 

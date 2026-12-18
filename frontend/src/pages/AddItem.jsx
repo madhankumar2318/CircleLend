@@ -117,8 +117,12 @@ const AddItem = () => {
     }
 
     // Location validation
+    if (!/^[1-9][0-9]{5}$/.test((locationData.pincode || '').trim())) {
+      setError('Please enter a valid 6-digit Indian PIN code.');
+      return;
+    }
     if (!locationData.district || !locationData.state) {
-      setError('Please select your State and District for the pickup location (or enter 6-digit PIN code).');
+      setError('Please select your State and District for the pickup location.');
       return;
     }
     if (!locationData.area?.trim()) {
