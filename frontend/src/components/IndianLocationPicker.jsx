@@ -23,6 +23,61 @@ const matchStateKey = (rawState) => {
 };
 
 /**
+ * Merges town/locality suggestions while eliminating un-pinned duplicates when
+ * a PIN-verified entry with the same name already exists.
+ */
+const dedupeTownCandidates = (candidates) => {
+  const byName = new Map();
+  const extras = [];
+
+  candidates.forEach((cand) => {
+    const name = (cand?.name || '').trim();
+    if (!name) return;
+    const key = name.toLowerCase();
+    const cleanPin = /^\d{6}$/.test(cand.pincode || '') ? cand.pincode : '';
+    const normalized = { ...cand, name, pincode: cleanPin };
+
+    const existing = byName.get(key);
+    if (!existing) {
+      byName.set(key, normalized);
+      return;
+    }
+
+    // Drop any un-pinned duplicate if either entry has a PIN; merge coordinates if helpful
+    if (!existing.pincode && cleanPin) {
+      byName.set(key, {
+        ...normalized,
+        lat: normalized.lat ?? existing.lat ?? null,
+        lng: normalized.lng ?? existing.lng ?? null,
+      });
+      return;
+    }
+    if (existing.pincode && !cleanPin) {
+      byName.set(key, {
+        ...existing,
+        lat: existing.lat ?? normalized.lat ?? null,
+        lng: existing.lng ?? normalized.lng ?? null,
+      });
+      return;
+    }
+    if (existing.pincode === cleanPin) {
+      byName.set(key, {
+        ...existing,
+        lat: existing.lat ?? normalized.lat ?? null,
+        lng: existing.lng ?? normalized.lng ?? null,
+      });
+      return;
+    }
+    // Distinct 6-digit PINs sharing the exact same locality name
+    if (!extras.some((e) => e.name.toLowerCase() === key && e.pincode === cleanPin)) {
+      extras.push(normalized);
+    }
+  });
+
+  return [...byName.values(), ...extras];
+};
+
+/**
  * Unified Indian pickup/community location picker supporting:
  * 1. Direct 6-digit PIN lookup (auto-fills State, District & all local POs under that PIN)
  * 2. Manual State + District selection with live Town / Area / Locality search
@@ -66,7 +121,7 @@ const IndianLocationPicker = ({
     }
   }, [isOpen]);
 
-  const lookupPincode = async (pin) => {
+  const lookupPincode = async (pin, preferredArea = null) => {
     if (!pin || pin.length !== 6) return;
     setPincodeLoading(true);
     try {
@@ -91,7 +146,7 @@ const IndianLocationPicker = ({
         );
         setFilterPinByTyping(false);
 
-        const bestPO = poNames[0] || '';
+        const bestPO = preferredArea || poNames[0] || '';
         setLocationData((prev) => ({
           ...prev,
           pincode: pin,
@@ -100,16 +155,20 @@ const IndianLocationPicker = ({
           area: bestPO || prev.area,
         }));
 
-        setPincodeMessage(
-          variant === 'wishlist'
-            ? `✅ Verified: ${bestPO ? `${bestPO}, ` : ''}${matchedDistrict}, ${matchedState} (${pin})`
-            : `✅ Verified: ${matchedDistrict}, ${matchedState}`
-        );
-      } else {
+        if (!preferredArea) {
+          setPincodeMessage(
+            variant === 'wishlist'
+              ? `✅ Verified: ${bestPO ? `${bestPO}, ` : ''}${matchedDistrict}, ${matchedState} (${pin})`
+              : `✅ Verified: ${matchedDistrict}, ${matchedState}`
+          );
+        }
+      } else if (!preferredArea) {
         setPincodeMessage('⚠️ Invalid Indian PIN code. Please check.');
       }
     } catch {
-      setPincodeMessage('⚠️ Could not verify PIN code online. You can type your town below.');
+      if (!preferredArea) {
+        setPincodeMessage('⚠️ Could not verify PIN code online. You can type your town below.');
+      }
     } finally {
       setPincodeLoading(false);
     }
@@ -222,15 +281,7 @@ const IndianLocationPicker = ({
 
         if (controller.signal.aborted) return;
 
-        const merged = [];
-        const seen = new Set();
-        const addCandidate = (cand) => {
-          if (!cand.name) return;
-          const key = `${cand.name.toLowerCase()}|${cand.pincode || ''}`;
-          if (seen.has(key)) return;
-          seen.add(key);
-          merged.push(cand);
-        };
+        const rawCandidates = [];
 
         // 1. OpenStreetMap Nominatim matches (places/boundaries/localities; ignore road/highway names)
         if (nomRes.status === 'fulfilled' && Array.isArray(nomRes.value)) {
@@ -263,7 +314,7 @@ const IndianLocationPicker = ({
             if (!districtMatches) {
               return;
             }
-            addCandidate({
+            rawCandidates.push({
               name: townName,
               pincode: /^\d{6}$/.test(addr.postcode || '') ? addr.postcode : '',
               district: rawDist || cleanDist,
@@ -287,7 +338,7 @@ const IndianLocationPicker = ({
             const poState = (po.State || '').trim();
             if (st && poState && poState.toLowerCase() !== st.toLowerCase()) return;
             if (cleanDist && poDistrict && poDistrict.toLowerCase() !== cleanDist.toLowerCase()) return;
-            addCandidate({
+            rawCandidates.push({
               name: (po.Name || '').trim(),
               pincode: po.Pincode || '',
               district: poDistrict,
@@ -295,6 +346,8 @@ const IndianLocationPicker = ({
             });
           });
         }
+
+        const merged = dedupeTownCandidates(rawCandidates);
 
         // Prefer entries that match query closely and include a verified PIN code
         merged.sort((a, b) => {
@@ -375,6 +428,9 @@ const IndianLocationPicker = ({
     }));
     if (sug.pincode) {
       setPincodeMessage(`✅ Auto-filled PIN ${sug.pincode} for ${sug.name}`);
+      if (/^\d{6}$/.test(sug.pincode)) {
+        lookupPincode(sug.pincode, sug.name);
+      }
     }
     if (sug.lat && sug.lng && onCoordsResolved) {
       onCoordsResolved({ lat: sug.lat, lng: sug.lng });
@@ -393,15 +449,8 @@ const IndianLocationPicker = ({
         : pinPostOffices;
     }
     if (areaQuery.length >= 2) {
-      const combined = [...townSearchResults];
-      const existing = new Set(combined.map((c) => `${c.name.toLowerCase()}|${c.pincode || ''}`));
-      districtHubs.forEach((h) => {
-        if (h.name.toLowerCase().includes(areaQuery)) {
-          const key = `${h.name.toLowerCase()}|${h.pincode || ''}`;
-          if (!existing.has(key)) combined.push(h);
-        }
-      });
-      return combined.slice(0, 10);
+      const matchingHubs = districtHubs.filter((h) => h.name.toLowerCase().includes(areaQuery));
+      return dedupeTownCandidates([...townSearchResults, ...matchingHubs]).slice(0, 10);
     }
     return districtHubs.slice(0, 12);
   })();
