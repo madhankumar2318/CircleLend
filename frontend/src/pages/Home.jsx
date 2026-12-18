@@ -634,14 +634,14 @@ const Home = () => {
           )}
         </div>
 
-        {/* Right Controls: Active Location Chip (when filtered) + Sort Dropdown */}
+        {/* Right Controls: Active Location Chip, Town Filter & Sort Dropdown */}
         <div className="flex items-center justify-between lg:justify-end gap-2.5 flex-wrap pt-2 lg:pt-0 border-t lg:border-t-0 border-gray-100 dark:border-slate-800">
           {selectedLocation?.type !== 'ALL' && (
-            <div className="inline-flex items-center rounded-xl border border-emerald-300 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-200 text-xs font-semibold overflow-hidden shadow-2xs max-w-[210px]">
+            <div className="inline-flex items-center h-8 rounded-xl border border-emerald-300 dark:border-emerald-700/80 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-200 text-xs font-semibold overflow-hidden shadow-2xs max-w-[210px]">
               <button
                 type="button"
                 onClick={() => setIsModalOpen(true)}
-                className="inline-flex items-center gap-1.5 pl-2.5 pr-2 py-1.5 hover:bg-emerald-100/70 dark:hover:bg-emerald-900/60 transition min-w-0"
+                className="inline-flex items-center gap-1.5 pl-2.5 pr-2 h-full hover:bg-emerald-100/70 dark:hover:bg-emerald-900/60 transition min-w-0"
                 title="Change location"
               >
                 <MapPin className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 flex-shrink-0" />
@@ -650,7 +650,7 @@ const Home = () => {
               <button
                 type="button"
                 onClick={handleShowAll}
-                className="px-2 py-1.5 border-l border-emerald-200 dark:border-emerald-800 hover:bg-emerald-200/60 dark:hover:bg-emerald-800/60 text-emerald-700 dark:text-emerald-300 transition flex-shrink-0"
+                className="px-2 h-full border-l border-emerald-200 dark:border-emerald-800/80 hover:bg-emerald-200/60 dark:hover:bg-emerald-800/60 text-emerald-700 dark:text-emerald-300 transition flex-shrink-0 flex items-center"
                 title="Clear location filter (Show All India)"
                 aria-label="Clear location filter"
               >
@@ -660,23 +660,26 @@ const Home = () => {
           )}
 
           {selectedLocation?.type === 'DISTRICT' && !hasRadiusFilter && districtTownOptions.length > 0 && (
-            <select
-              value={selectedTown}
-              onChange={(e) => setTownFilter({ scopeKey: locationFetchKey, town: e.target.value })}
-              aria-label="Filter by town inside district"
-              className={`rounded-xl border px-2.5 py-1.5 text-xs font-semibold outline-none focus:ring-1 focus:ring-emerald-500 cursor-pointer max-w-[180px] transition ${
-                selectedTown
-                  ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-200 border-emerald-300 dark:border-emerald-700'
-                  : 'bg-slate-100 dark:bg-slate-800 text-gray-700 dark:text-gray-200 border-slate-300 dark:border-slate-700'
-              }`}
-            >
-              <option value="">All Towns ({items.length})</option>
-              {districtTownOptions.map((opt) => (
-                <option key={opt.key} value={opt.label}>
-                  {opt.label} ({opt.count})
-                </option>
-              ))}
-            </select>
+            <div className="flex items-center gap-1.5 text-xs">
+              <span className="text-gray-500 dark:text-gray-400 font-medium hidden sm:inline">Town:</span>
+              <select
+                value={selectedTown}
+                onChange={(e) => setTownFilter({ scopeKey: locationFetchKey, town: e.target.value })}
+                aria-label="Filter by town inside district"
+                className={`h-8 rounded-xl border px-2.5 text-xs font-semibold outline-none focus:ring-0 focus:border-emerald-500/70 cursor-pointer max-w-[170px] transition ${
+                  selectedTown
+                    ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-200 border-emerald-300 dark:border-emerald-700/80'
+                    : 'bg-slate-100 dark:bg-slate-800 text-gray-700 dark:text-gray-200 border-slate-300 dark:border-slate-700 hover:border-slate-400 dark:hover:border-slate-600'
+                }`}
+              >
+                <option value="">All Towns ({items.length})</option>
+                {districtTownOptions.map((opt) => (
+                  <option key={opt.key} value={opt.label}>
+                    {opt.label} ({opt.count})
+                  </option>
+                ))}
+              </select>
+            </div>
           )}
 
           {/* 🔃 Sort Options */}
@@ -685,7 +688,7 @@ const Home = () => {
             <select
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value)}
-              className="bg-slate-100 dark:bg-slate-800 text-gray-700 dark:text-gray-200 border border-slate-300 dark:border-slate-700 rounded-xl px-2.5 py-1.5 text-xs font-semibold outline-none focus:ring-1 focus:ring-emerald-500 cursor-pointer"
+              className="h-8 bg-slate-100 dark:bg-slate-800 text-gray-700 dark:text-gray-200 border border-slate-300 dark:border-slate-700 hover:border-slate-400 dark:hover:border-slate-600 rounded-xl px-2.5 text-xs font-semibold outline-none focus:ring-0 focus:border-emerald-500/70 cursor-pointer transition"
             >
               <option value="newest">🕒 {t('newestListings')}</option>
               <option value="nearest">📍 Nearest First</option>
