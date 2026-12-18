@@ -2,6 +2,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { useLocationFilter } from '../context/LocationContext';
 import { useScrollLock } from '../hooks/useScrollLock';
 import { INDIAN_LOCATIONS } from '../data/indianLocations';
+import { sortIndiaPostOffices } from '../utils/geo';
 import { 
   MapPin, 
   Search, 
@@ -53,9 +54,7 @@ const LocationModal = () => {
         if (cancelled) return;
         const entry = Array.isArray(data) ? data[0] : null;
         const poList = entry?.Status === 'Success' && entry?.PostOffice;
-        const po = Array.isArray(poList)
-          ? poList.find((p) => p.BranchType === 'Sub Post Office' || p.BranchType === 'Head Post Office') || poList[0]
-          : null;
+        const po = Array.isArray(poList) ? sortIndiaPostOffices(poList)[0] : null;
         if (po) {
           const rawName = (po.Name || '').replace(/\s+(S\.O|B\.O|H\.O)\.?$/i, '').trim();
           const town = rawName || (po.Block && po.Block !== 'NA' ? po.Block : '');

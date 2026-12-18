@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { INDIAN_LOCATIONS } from '../data/indianLocations';
+import { sortIndiaPostOffices } from '../utils/geo';
 import { MapPin, Loader2, Search, CheckCircle2, X } from 'lucide-react';
 
 const matchDistrictInState = (stateKey, rawDistrict) => {
@@ -38,6 +39,7 @@ const IndianLocationPicker = ({
   const [pincodeLoading, setPincodeLoading] = useState(false);
   const [pincodeMessage, setPincodeMessage] = useState('');
   const [pinPostOffices, setPinPostOffices] = useState([]);
+  const [filterPinByTyping, setFilterPinByTyping] = useState(false);
   const [districtHubs, setDistrictHubs] = useState([]);
   const [townSearchResults, setTownSearchResults] = useState([]);
   const [townSearchLoading, setTownSearchLoading] = useState(false);
@@ -72,15 +74,13 @@ const IndianLocationPicker = ({
       const data = await response.json();
 
       if (data && data[0]?.Status === 'Success' && data[0]?.PostOffice?.length > 0) {
-        const poList = data[0].PostOffice;
-        const firstPO =
-          poList.find((p) => p.BranchType === 'Sub Post Office' || p.BranchType === 'Head Post Office') ||
-          poList[0];
+        const sortedPOs = sortIndiaPostOffices(data[0].PostOffice);
+        const firstPO = sortedPOs[0];
 
         const matchedState = matchStateKey(firstPO.State || '');
         const matchedDistrict = matchDistrictInState(matchedState, firstPO.District || '');
 
-        const poNames = [...new Set(poList.map((po) => po.Name).filter(Boolean))];
+        const poNames = [...new Set(sortedPOs.map((po) => po.Name).filter(Boolean))];
         setPinPostOffices(
           poNames.map((name) => ({
             name,
@@ -89,6 +89,7 @@ const IndianLocationPicker = ({
             state: matchedState,
           }))
         );
+        setFilterPinByTyping(false);
 
         const bestPO = poNames[0] || '';
         setLocationData((prev) => ({
@@ -96,7 +97,7 @@ const IndianLocationPicker = ({
           pincode: pin,
           state: matchedState,
           district: matchedDistrict,
-          area: prev.area && poNames.includes(prev.area) ? prev.area : bestPO,
+          area: bestPO || prev.area,
         }));
 
         setPincodeMessage(
@@ -326,6 +327,7 @@ const IndianLocationPicker = ({
     setLocationData((prev) => ({ ...prev, pincode: pin }));
     setPincodeMessage('');
     setPinPostOffices([]);
+    setFilterPinByTyping(false);
     setTownSearchResults([]);
 
     if (pin.length === 6) {
@@ -386,7 +388,7 @@ const IndianLocationPicker = ({
   // Combine PIN POs (if 6-digit PIN), live town search hits, and matching district hubs
   const displayedSuggestions = (() => {
     if (locationData.pincode?.length === 6 && pinPostOffices.length > 0) {
-      return areaQuery
+      return filterPinByTyping && areaQuery
         ? pinPostOffices.filter((p) => p.name.toLowerCase().includes(areaQuery))
         : pinPostOffices;
     }
@@ -528,8 +530,12 @@ const IndianLocationPicker = ({
             <input
               type="text"
               value={locationData.area}
-              onFocus={() => setIsTownDropdownOpen(true)}
+              onFocus={() => {
+                setFilterPinByTyping(false);
+                setIsTownDropdownOpen(true);
+              }}
               onChange={(e) => {
+                setFilterPinByTyping(true);
                 setLocationData((prev) => ({ ...prev, area: e.target.value }));
                 setIsTownDropdownOpen(true);
               }}
@@ -549,6 +555,7 @@ const IndianLocationPicker = ({
                   <button
                     type="button"
                     onClick={() => {
+                      setFilterPinByTyping(true);
                       setLocationData((prev) => ({ ...prev, area: '' }));
                       setIsTownDropdownOpen(true);
                     }}

@@ -507,6 +507,27 @@ export function buildGoogleMapsDirectionsUrl(originCoords, destCoords) {
 }
 
 /**
+ * Ranks India Post offices returned for a PIN so the main town office
+ * (Head Post Office, then Sub Post Office matching the Block) appears first
+ * rather than alphabetical branch post offices (e.g. "A.A. College" before "Musiri").
+ */
+export function sortIndiaPostOffices(poList = []) {
+  if (!Array.isArray(poList)) return [];
+  const score = (po) => {
+    const bt = (po?.BranchType || '').toLowerCase();
+    const name = (po?.Name || '').trim().toLowerCase();
+    const block = (po?.Block && po.Block !== 'NA' ? po.Block : '').trim().toLowerCase();
+    const sameAsBlock = Boolean(
+      block && (name === block || name.replace(/a+/g, 'a') === block.replace(/a+/g, 'a'))
+    );
+    if (bt.includes('head')) return sameAsBlock ? 0 : 1;
+    if (bt.includes('sub')) return sameAsBlock ? 2 : 3;
+    return sameAsBlock ? 4 : 5;
+  };
+  return [...poList].sort((a, b) => score(a) - score(b));
+}
+
+/**
  * Fetches real road driving distance & free-flow duration from OSRM (no API key),
  * with session caching, in-flight request deduplication, strict timeout, and silent null fallback.
  */
