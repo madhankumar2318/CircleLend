@@ -400,12 +400,45 @@ export function calculateSmartDistance(userCoords, item, userLocationLabel = '')
 
 const ROAD_ROUTE_CACHE = new Map();
 const ROAD_ROUTE_INFLIGHT = new Map();
-const ROAD_ROUTE_STORAGE_PREFIX = 'shareit_road_route_v1:';
+const ROAD_ROUTE_STORAGE_PREFIX = 'shareit_road_route_v2:';
 
 function isValidLatLng(lat, lng) {
   const nLat = Number(lat);
   const nLng = Number(lng);
   return Number.isFinite(nLat) && Number.isFinite(nLng) && nLat !== 0 && nLng !== 0;
+}
+
+/**
+ * Calibrates raw free-flow OSRM duration to reflect real-world Indian road speeds
+ * (town crossings, intersections, river bridges, and typical traffic).
+ */
+export function estimateIndianDriveMinutes(distanceKm, osrmDurationSec) {
+  if (!Number.isFinite(osrmDurationSec) || osrmDurationSec <= 0) return null;
+  const rawMin = osrmDurationSec / 60;
+  if (!Number.isFinite(distanceKm) || distanceKm <= 0) {
+    return Math.max(1, Math.round(rawMin));
+  }
+
+  let factor;
+  if (distanceKm <= 15) {
+    factor = 1.55;
+  } else if (distanceKm <= 60) {
+    factor = 1.48;
+  } else if (distanceKm <= 150) {
+    const t = (distanceKm - 60) / 90;
+    factor = 1.48 - t * (1.48 - 1.36);
+  } else {
+    factor = 1.36;
+  }
+
+  let calibrated = rawMin * factor;
+  // Short intra-city trips rarely average over ~30 km/h in Indian traffic
+  if (distanceKm >= 1.5 && distanceKm <= 15) {
+    const urbanMin = (distanceKm / 30) * 60;
+    calibrated = Math.max(calibrated, urbanMin);
+  }
+
+  return Math.max(1, Math.ceil(rawMin), Math.round(calibrated));
 }
 
 /**
@@ -513,7 +546,7 @@ export async function fetchRoadDistance(originCoords, destCoords, { timeoutMs = 
       }
 
       const distanceKm = route.distance / 1000;
-      const durationMin = Number.isFinite(route.duration) ? Math.max(1, Math.round(route.duration / 60)) : null;
+      const durationMin = estimateIndianDriveMinutes(distanceKm, route.duration);
       const formattedDuration = durationMin != null ? formatDuration(durationMin) : '';
       const distanceLabel = distanceKm < 1 ? `${Math.max(50, Math.round(distanceKm * 1000))} m` : `${distanceKm.toFixed(1)} km`;
       const result = {
@@ -522,7 +555,7 @@ export async function fetchRoadDistance(originCoords, destCoords, { timeoutMs = 
         formattedDuration,
         distanceLabel,
         formatted: formattedDuration
-          ? `${distanceLabel} by road (~${formattedDuration} est.)`
+          ? `${distanceLabel} by road (~${formattedDuration})`
           : `${distanceLabel} by road`,
       };
 

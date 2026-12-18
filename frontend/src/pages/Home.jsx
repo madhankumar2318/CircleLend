@@ -862,10 +862,11 @@ const Home = () => {
                           ? `${Math.max(50, Math.round(roadRoute.distanceKm * 1000))} m`
                           : `${roadRoute.distanceKm.toFixed(1)} km`);
                       const locality = getShortLocality(item.location);
-                      distanceBadge = locality ? `${roadDistLabel} • ${locality}` : `${roadDistLabel} by road`;
+                      const timePart = roadRoute.formattedDuration ? `~${roadRoute.formattedDuration}` : '';
+                      distanceBadge = [roadDistLabel, timePart, locality].filter(Boolean).join(' • ');
                       distanceTooltip = roadRoute.formattedDuration
-                        ? `Estimated road distance (~${roadRoute.formattedDuration} est., excludes live traffic)`
-                        : 'Estimated road distance (excludes live traffic)';
+                        ? `Estimated road distance & travel time (~${roadRoute.formattedDuration}). Click card for Google Maps Directions with live traffic.`
+                        : 'Estimated road distance. Click card for Google Maps Directions.';
                       isRoadBadge = true;
                     }
                   }

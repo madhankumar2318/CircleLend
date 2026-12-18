@@ -376,7 +376,7 @@ const ItemDetail = () => {
               </span>
               {activeRoadRoute ? (
                 <span
-                  title="Estimated driving distance via OpenStreetMap (excludes live traffic)"
+                  title="Estimated road distance & travel time for Indian roads; click Directions for real-time traffic"
                   className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 px-3 py-1 rounded-xl border border-emerald-200 dark:border-emerald-800/60 shadow-2xs"
                 >
                   <Car className="w-3.5 h-3.5 shrink-0" />
