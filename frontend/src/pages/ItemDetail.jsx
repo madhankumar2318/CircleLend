@@ -10,7 +10,7 @@ import { MapPin, Calendar, ArrowLeft, CheckCircle2, AlertCircle, Star, ShieldChe
 import SmartCalendar from '../components/SmartCalendar';
 import TrustBadge from '../components/TrustBadge';
 import FavoriteButton from '../components/FavoriteButton';
-import { calculateSmartDistance, getItemCoordinates, fetchRoadDistance, buildGoogleMapsDirectionsUrl } from '../utils/geo';
+import { calculateSmartDistance, getItemCoordinates, getCachedRoadDistance, fetchRoadDistance, buildGoogleMapsDirectionsUrl } from '../utils/geo';
 import { ItemDetailSkeleton } from '../components/SkeletonCard';
 import { resolveItemImageUrl, handleImageError } from '../utils/imageUtils';
 
@@ -147,23 +147,37 @@ const ItemDetail = () => {
       ? `${originLat.toFixed(4)},${originLng.toFixed(4)}->${destLat.toFixed(4)},${destLng.toFixed(4)}`
       : '';
 
+  const cachedRoadRoute = useMemo(
+    () =>
+      roadRouteKey
+        ? getCachedRoadDistance(
+            { latitude: originLat, longitude: originLng },
+            { lat: destLat, lng: destLng }
+          )
+        : null,
+    [roadRouteKey, originLat, originLng, destLat, destLng]
+  );
+
   useEffect(() => {
-    if (!roadRouteKey) return undefined;
-    const controller = new AbortController();
+    if (!roadRouteKey || cachedRoadRoute) return undefined;
+    let cancelled = false;
     fetchRoadDistance(
       { latitude: originLat, longitude: originLng },
       { lat: destLat, lng: destLng },
-      { timeoutMs: 3000, signal: controller.signal }
+      { timeoutMs: 3000 }
     ).then((route) => {
-      if (!controller.signal.aborted && route) {
+      if (!cancelled && route) {
         setRoadRouteState({ key: roadRouteKey, route });
       }
     });
-    return () => controller.abort();
-  }, [roadRouteKey, originLat, originLng, destLat, destLng]);
+    return () => {
+      cancelled = true;
+    };
+  }, [roadRouteKey, cachedRoadRoute, originLat, originLng, destLat, destLng]);
 
   const activeRoadRoute =
-    roadRouteKey && roadRouteState.key === roadRouteKey ? roadRouteState.route : null;
+    (roadRouteKey && roadRouteState.key === roadRouteKey ? roadRouteState.route : null) ||
+    cachedRoadRoute;
   const mapsDirectionsUrl = useMemo(
     () => buildGoogleMapsDirectionsUrl(userCoords, itemCoords),
     [userCoords, itemCoords]

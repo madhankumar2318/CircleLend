@@ -13,11 +13,19 @@ import {
   CheckCircle2, 
   Clock, 
   Mic, 
+  Car,
 } from 'lucide-react';
 import FavoriteButton from '../components/FavoriteButton';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
-import { calculateSmartDistance, getShortLocality } from '../utils/geo';
+import {
+  calculateSmartDistance,
+  getShortLocality,
+  getItemCoordinates,
+  getRoadRouteKey,
+  getCachedRoadDistance,
+  fetchRoadDistance,
+} from '../utils/geo';
 import { ItemCardSkeleton } from '../components/SkeletonCard';
 import VoiceSearchModal from '../components/VoiceSearchModal';
 import { resolveItemImageUrl, handleImageError } from '../utils/imageUtils';
@@ -89,6 +97,7 @@ const Home = () => {
   // Multilingual Voice Search States
   const [isVoiceModalOpen, setIsVoiceModalOpen] = useState(false);
   const [activeVoiceMapping, setActiveVoiceMapping] = useState(null);
+  const [roadRoutesMap, setRoadRoutesMap] = useState({});
 
   useEffect(() => {
     const fetchFavoriteIds = async () => {
@@ -296,6 +305,56 @@ const Home = () => {
     setTownFilter({ scopeKey: '', town: '' });
     clearLocation();
   };
+
+  // Deduplicated unique town-pair road routes (max 8 per view) so Home cards match Item Detail
+  // while sending at most 1 OSRM request per unique origin->town pair.
+  const roadRouteTargetsKey = useMemo(() => {
+    if (!userCoords?.latitude || !userCoords?.longitude) return '';
+    const seen = new Set();
+    const entries = [];
+    for (const item of displayItems) {
+      const smart = calculateSmartDistance(userCoords, item, selectedLocation?.label);
+      if (!smart || smart.isSameNeighborhood) continue;
+      const dest = getItemCoordinates(item);
+      if (!dest) continue;
+      const key = getRoadRouteKey(userCoords, dest);
+      if (!key || seen.has(key) || getCachedRoadDistance(userCoords, dest)) continue;
+      seen.add(key);
+      entries.push(key);
+      if (entries.length >= 8) break;
+    }
+    return entries.join('|');
+  }, [displayItems, userCoords, selectedLocation?.label]);
+
+  useEffect(() => {
+    if (!roadRouteTargetsKey) return undefined;
+    let cancelled = false;
+    const keys = roadRouteTargetsKey.split('|').filter(Boolean);
+
+    const loadRoutesSequentially = async () => {
+      for (const key of keys) {
+        if (cancelled) break;
+        const [originStr, destStr] = key.split('->');
+        if (!originStr || !destStr) continue;
+        const [oLat, oLng] = originStr.split(',').map(Number);
+        const [dLat, dLng] = destStr.split(',').map(Number);
+        const route = await fetchRoadDistance(
+          { latitude: oLat, longitude: oLng },
+          { lat: dLat, lng: dLng },
+          { timeoutMs: 3000 }
+        );
+        if (cancelled) break;
+        if (route) {
+          setRoadRoutesMap((prev) => (prev[key] ? prev : { ...prev, [key]: route }));
+        }
+      }
+    };
+
+    loadRoutesSequentially();
+    return () => {
+      cancelled = true;
+    };
+  }, [roadRouteTargetsKey]);
 
   const getStatusBadge = (item) => {
     const isAvail = item.status === 'AVAILABLE' && !item.isBookedToday;
@@ -782,12 +841,34 @@ const Home = () => {
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
             {displayItems.map((item) => {
-              // Calculate real-time distance from user if userCoords available
+              // Calculate real-time distance from user; prefer cached road distance so Home matches Item Detail
               let distanceBadge = null;
+              let distanceTooltip = undefined;
+              let isRoadBadge = false;
               if (userCoords?.latitude && userCoords?.longitude) {
                 const smart = calculateSmartDistance(userCoords, item, selectedLocation?.label);
                 if (smart?.formatted) {
                   distanceBadge = smart.formatted;
+                  if (!smart.isSameNeighborhood) {
+                    const dest = getItemCoordinates(item);
+                    const routeKey = dest ? getRoadRouteKey(userCoords, dest) : '';
+                    const roadRoute = routeKey
+                      ? roadRoutesMap[routeKey] || getCachedRoadDistance(userCoords, dest)
+                      : null;
+                    if (roadRoute && Number.isFinite(roadRoute.distanceKm)) {
+                      const roadDistLabel =
+                        roadRoute.distanceLabel ||
+                        (roadRoute.distanceKm < 1
+                          ? `${Math.max(50, Math.round(roadRoute.distanceKm * 1000))} m`
+                          : `${roadRoute.distanceKm.toFixed(1)} km`);
+                      const locality = getShortLocality(item.location);
+                      distanceBadge = locality ? `${roadDistLabel} • ${locality}` : `${roadDistLabel} by road`;
+                      distanceTooltip = roadRoute.formattedDuration
+                        ? `Estimated road distance (~${roadRoute.formattedDuration} est., excludes live traffic)`
+                        : 'Estimated road distance (excludes live traffic)';
+                      isRoadBadge = true;
+                    }
+                  }
                 }
               }
 
@@ -811,8 +892,12 @@ const Home = () => {
 
                     {/* Real-time Distance Overlay Tag */}
                     {distanceBadge && (
-                      <div className="absolute bottom-2.5 left-2.5 bg-slate-900/85 backdrop-blur-md text-white px-2.5 py-1 rounded-xl text-[11px] font-bold flex items-center shadow-md border border-white/10">
-                        <span>{distanceBadge}</span>
+                      <div
+                        title={distanceTooltip}
+                        className="absolute bottom-2.5 left-2.5 max-w-[calc(100%-3.75rem)] bg-slate-900/85 backdrop-blur-md text-white px-2.5 py-1 rounded-xl text-[11px] font-bold flex items-center gap-1 shadow-md border border-white/10"
+                      >
+                        {isRoadBadge && <Car className="w-3 h-3 text-emerald-400 shrink-0" />}
+                        <span className="truncate">{distanceBadge}</span>
                       </div>
                     )}
 
