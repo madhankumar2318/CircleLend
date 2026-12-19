@@ -81,7 +81,8 @@ const ChatModal = ({ isOpen, onClose, request }) => {
     setChatError('');
     setEditingMsg(msg);
     setNewMessage(msg.content || '');
-    setTimeout(() => inputRef.current?.focus(), 0);
+    inputRef.current?.focus();
+    setTimeout(() => inputRef.current?.focus(), 40);
   };
 
   const handleCancelEdit = () => {
@@ -158,10 +159,15 @@ const ChatModal = ({ isOpen, onClose, request }) => {
   const otherPartyName = isLender ? request.borrowerName : request.ownerName;
 
   return (
-    <div
-      className="fixed inset-0 !mt-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4 overscroll-contain"
-      onClick={handleCloseModal}
-    >
+    <>
+      <div
+        className="fixed inset-0 !mt-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4 overscroll-contain"
+        onClick={(e) => {
+          if (e.target === e.currentTarget && !menuState) {
+            handleCloseModal();
+          }
+        }}
+      >
       <div
         className="bg-white dark:bg-slate-900 rounded-3xl w-full max-w-lg shadow-2xl flex flex-col h-[550px] max-h-[90vh] overflow-hidden border border-gray-100 dark:border-slate-800"
         onClick={(e) => e.stopPropagation()}
@@ -287,6 +293,7 @@ const ChatModal = ({ isOpen, onClose, request }) => {
             </form>
           </div>
         )}
+        </div>
       </div>
 
       <ChatMessageActionMenu
@@ -297,7 +304,7 @@ const ChatModal = ({ isOpen, onClose, request }) => {
         onDelete={handleDeleteMessage}
         deleting={deletingMsg}
       />
-    </div>
+    </>
   );
 };
 

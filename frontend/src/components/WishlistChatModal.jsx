@@ -83,7 +83,8 @@ const WishlistChatModal = ({
     setChatError('');
     setEditingMsg(msg);
     setNewMessage(msg.content || '');
-    setTimeout(() => inputRef.current?.focus(), 0);
+    inputRef.current?.focus();
+    setTimeout(() => inputRef.current?.focus(), 40);
   };
 
   const handleCancelEdit = () => {
@@ -170,10 +171,15 @@ const WishlistChatModal = ({
   const displayName = otherPartyName || offer.lenderName || 'Neighbor';
 
   return (
-    <div
-      className="fixed inset-0 !mt-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-3 sm:p-4 overscroll-contain animate-fade-in"
-      onClick={handleCloseModal}
-    >
+    <>
+      <div
+        className="fixed inset-0 !mt-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-3 sm:p-4 overscroll-contain animate-fade-in"
+        onClick={(e) => {
+          if (e.target === e.currentTarget && !menuState) {
+            handleCloseModal();
+          }
+        }}
+      >
       <div
         className="bg-white dark:bg-slate-900 rounded-3xl w-full max-w-lg shadow-2xl flex flex-col h-[560px] max-h-[92vh] overflow-hidden border border-gray-100 dark:border-slate-800"
         onClick={(e) => e.stopPropagation()}
@@ -212,6 +218,9 @@ const WishlistChatModal = ({
           </div>
           <span className="text-[10px] font-normal opacity-80 shrink-0 hidden sm:inline">
             Right-click own msg
+          </span>
+          <span className="text-[10px] font-normal opacity-80 shrink-0 sm:hidden">
+            Hold own msg
           </span>
         </div>
 
@@ -307,6 +316,7 @@ const WishlistChatModal = ({
             </button>
           </form>
         </div>
+        </div>
       </div>
 
       <ChatMessageActionMenu
@@ -317,7 +327,7 @@ const WishlistChatModal = ({
         onDelete={handleDeleteMessage}
         deleting={deletingMsg}
       />
-    </div>
+    </>
   );
 };
 

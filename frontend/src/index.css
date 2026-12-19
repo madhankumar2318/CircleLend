@@ -28,3 +28,16 @@ input[type="number"] {
   -moz-appearance: textfield;
   appearance: textfield;
 }
+
+/* Prevent mobile native callout & text selection from interrupting chat bubble long-press */
+.chat-bubble-touch {
+  -webkit-touch-callout: none;
+  touch-action: manipulation;
+}
+
+@media (pointer: coarse) {
+  .chat-bubble-touch {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+}
