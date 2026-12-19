@@ -1351,8 +1351,8 @@ const Dashboard = () => {
                       )
                     )}
 
-                    {/* Friendly Polite Return Reminder Banner for Borrower */}
-                    {req.status === 'ACCEPTED' && !req.returnedAt && (() => {
+                    {/* Friendly Polite Return Reminder Banner for Borrower (only after pickup handover) */}
+                    {req.status === 'ACCEPTED' && req.handoverAt && !req.returnedAt && (() => {
                       const today = new Date();
                       today.setHours(0, 0, 0, 0);
                       const due = new Date(req.endDate);
@@ -1396,7 +1396,7 @@ const Dashboard = () => {
                                 diffDays < 0 ? 'text-red-800/90 dark:text-red-300/90' : 'text-amber-800/90 dark:text-amber-300/90'
                               }`}>
                                 {diffDays === 0
-                                  ? `Reminder: Please return "${req.itemTitle}" to ${req.ownerName} by 6 PM today! Have your 6-digit Return PIN or QR code ready.`
+                                  ? `Reminder: Please return "${req.itemTitle}" to ${req.ownerName} today (${formatDateDMY(req.endDate)})! Have your 6-digit Return PIN or QR code ready.`
                                   : diffDays < 0
                                   ? `"${req.itemTitle}" was due on ${formatDateDMY(req.endDate)}. Please return it to ${req.ownerName} as soon as possible, or request an extension.`
                                   : `Friendly reminder: "${req.itemTitle}" is due for return to ${req.ownerName} tomorrow (${formatDateDMY(req.endDate)}).`}

@@ -1055,8 +1055,8 @@ public class BorrowRequestService {
             throw new AccessDeniedException("Only the item owner can send return reminders");
         }
 
-        if (request.getStatus() != RequestStatus.ACCEPTED || request.getReturnedAt() != null) {
-            throw new IllegalArgumentException("Cannot send reminder for an inactive or already returned booking");
+        if (request.getStatus() != RequestStatus.ACCEPTED || request.getHandoverAt() == null || request.getReturnedAt() != null) {
+            throw new IllegalArgumentException("Cannot send return reminder before pickup handover or after return");
         }
 
         // Rate limit: Allow max 1 manual reminder every 4 hours
@@ -1112,7 +1112,11 @@ public class BorrowRequestService {
 
         List<BorrowRequest> dueRequests = borrowRequestRepository.findActiveRequestsDueSoon(tomorrow);
 
+        java.time.format.DateTimeFormatter dmyFmt = java.time.format.DateTimeFormatter.ofPattern("dd-MM-yyyy");
         for (BorrowRequest req : dueRequests) {
+            if (req.getHandoverAt() == null) {
+                continue;
+            }
             // Check if already reminded in the last 20 hours to prevent duplicate pings
             if (req.getLastReminderSentAt() != null) {
                 long hoursSinceLast = java.time.Duration.between(req.getLastReminderSentAt(), java.time.LocalDateTime.now()).toHours();
@@ -1123,6 +1127,7 @@ public class BorrowRequestService {
 
             String title;
             String message;
+            String formattedDueDate = req.getEndDate().format(dmyFmt);
 
             if (req.getEndDate().isEqual(tomorrow)) {
                 title = "⏰ Return Due Tomorrow!";
@@ -1130,23 +1135,25 @@ public class BorrowRequestService {
                         "Friendly reminder: \"%s\" from %s is due for return tomorrow (%s). Need extra time? Request a 1-day extension on your dashboard!",
                         req.getItem().getTitle(),
                         req.getItem().getOwner().getFullName(),
-                        req.getEndDate()
+                        formattedDueDate
                 );
             } else if (req.getEndDate().isEqual(today)) {
                 title = "⏰ Return Due Today!";
                 message = String.format(
-                        "Reminder: Please return \"%s\" to %s by 6 PM today! Have your 6-digit Return PIN or QR code ready.",
+                        "Reminder: Please return \"%s\" to %s today (%s)! Have your 6-digit Return PIN or QR code ready.",
                         req.getItem().getTitle(),
-                        req.getItem().getOwner().getFullName()
+                        req.getItem().getOwner().getFullName(),
+                        formattedDueDate
                 );
 
                 // Also notify the lender so they know today is return day
                 notificationService.sendNotification(
                         req.getItem().getOwner(),
                         "📅 Return Due Today: " + req.getItem().getTitle(),
-                        String.format("%s is scheduled to return \"%s\" today. Confirm handover on your dashboard using their Return PIN or QR code.",
+                        String.format("%s is scheduled to return \"%s\" today (%s). Confirm handover on your dashboard using their Return PIN or QR code.",
                                 req.getBorrower().getFullName(),
-                                req.getItem().getTitle()),
+                                req.getItem().getTitle(),
+                                formattedDueDate),
                         "RETURN_DUE",
                         "/dashboard"
                 );
@@ -1157,7 +1164,7 @@ public class BorrowRequestService {
                         req.getBorrower().getFullName(),
                         req.getItem().getTitle(),
                         req.getItem().getOwner().getFullName(),
-                        req.getEndDate()
+                        formattedDueDate
                 );
             }
 

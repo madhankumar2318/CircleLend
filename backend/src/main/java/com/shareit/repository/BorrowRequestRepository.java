@@ -50,7 +50,7 @@ public interface BorrowRequestRepository extends JpaRepository<BorrowRequest, Lo
     }
 
     // Active accepted requests due on or before target date that have not been returned yet
-    @Query("SELECT r FROM BorrowRequest r WHERE r.status = 'ACCEPTED' AND r.returnedAt IS NULL AND r.endDate <= :maxDate")
+    @Query("SELECT r FROM BorrowRequest r WHERE r.status = 'ACCEPTED' AND r.handoverAt IS NOT NULL AND r.returnedAt IS NULL AND r.endDate <= :maxDate")
     List<BorrowRequest> findActiveRequestsDueSoon(@Param("maxDate") java.time.LocalDate maxDate);
 
     // Check if user has any active ongoing borrows or lends
