@@ -638,20 +638,24 @@ const Home = () => {
         {/* Right Controls: Active Location Chip, Town Filter & Sort Dropdown */}
         <div className="flex items-center justify-between lg:justify-end gap-2.5 flex-wrap pt-2.5 lg:pt-0 border-t lg:border-t-0 border-gray-100 dark:border-slate-800">
           {selectedLocation?.type !== 'ALL' && (
-            <div className="inline-flex items-center h-8 rounded-xl border border-emerald-300 dark:border-emerald-700/80 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-200 text-xs font-semibold overflow-hidden shadow-2xs max-w-[210px]">
+            <div className="inline-flex items-center h-8 rounded-xl border border-emerald-300 dark:border-emerald-700/80 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-200 text-xs font-semibold overflow-hidden shadow-2xs max-w-[240px]">
               <button
                 type="button"
                 onClick={() => setIsModalOpen(true)}
-                className="inline-flex items-center gap-1.5 pl-2.5 pr-2 h-full hover:bg-emerald-100/70 dark:hover:bg-emerald-900/60 transition min-w-0"
-                title="Change location"
+                className="inline-flex items-center gap-1.5 pl-3 pr-2.5 h-full hover:bg-emerald-100/70 dark:hover:bg-emerald-900/60 transition min-w-0"
+                title={`Change location (${selectedLocation.label})`}
               >
                 <MapPin className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 flex-shrink-0" />
-                <span className="truncate">{selectedLocation.label}</span>
+                <span className="truncate">
+                  {selectedLocation.type === 'DISTRICT'
+                    ? selectedLocation.district || selectedLocation.value || selectedLocation.label
+                    : selectedLocation.label}
+                </span>
               </button>
               <button
                 type="button"
                 onClick={handleShowAll}
-                className="px-2 h-full border-l border-emerald-200 dark:border-emerald-800/80 hover:bg-emerald-200/60 dark:hover:bg-emerald-800/60 text-emerald-700 dark:text-emerald-300 transition flex-shrink-0 flex items-center"
+                className="px-2.5 h-full border-l border-emerald-200 dark:border-emerald-800/80 hover:bg-emerald-200/60 dark:hover:bg-emerald-800/60 text-emerald-700 dark:text-emerald-300 transition flex-shrink-0 flex items-center"
                 title="Clear location filter (Show All India)"
                 aria-label="Clear location filter"
               >
