@@ -636,54 +636,59 @@ const Home = () => {
         </div>
 
         {/* Right Controls: Active Location Chip, Town Filter & Sort Dropdown */}
-        <div className="flex items-center justify-between lg:justify-end gap-2.5 flex-wrap pt-2.5 lg:pt-0 border-t lg:border-t-0 border-gray-100 dark:border-slate-800">
-          {selectedLocation?.type !== 'ALL' && (
-            <div className="inline-flex items-center h-8 rounded-xl border border-emerald-300 dark:border-emerald-700/80 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-200 text-xs font-semibold overflow-hidden shadow-2xs max-w-[240px]">
-              <button
-                type="button"
-                onClick={() => setIsModalOpen(true)}
-                className="inline-flex items-center gap-1.5 pl-3 pr-2.5 h-full hover:bg-emerald-100/70 dark:hover:bg-emerald-900/60 transition min-w-0"
-                title={`Change location (${selectedLocation.label})`}
-              >
-                <MapPin className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 flex-shrink-0" />
-                <span className="truncate">
-                  {selectedLocation.type === 'DISTRICT'
-                    ? selectedLocation.district || selectedLocation.value || selectedLocation.label
-                    : selectedLocation.label}
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={handleShowAll}
-                className="px-2.5 h-full border-l border-emerald-200 dark:border-emerald-800/80 hover:bg-emerald-200/60 dark:hover:bg-emerald-800/60 text-emerald-700 dark:text-emerald-300 transition flex-shrink-0 flex items-center"
-                title="Clear location filter (Show All India)"
-                aria-label="Clear location filter"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          )}
+        <div className="flex items-center justify-between lg:justify-end gap-2.5 flex-wrap pt-2.5 lg:pt-0 border-t lg:border-t-0 border-gray-100 dark:border-slate-800 min-w-0">
+          {(selectedLocation?.type !== 'ALL' ||
+            (selectedLocation?.type === 'DISTRICT' && !hasRadiusFilter && districtTownOptions.length > 0)) && (
+            <div className="w-full sm:w-auto flex items-center justify-between sm:justify-start gap-2 min-w-0">
+              {selectedLocation?.type !== 'ALL' && (
+                <div className="inline-flex items-center h-9 sm:h-8 rounded-xl border border-emerald-300 dark:border-emerald-700/80 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-200 text-xs font-semibold overflow-hidden shadow-2xs min-w-0 max-w-full sm:max-w-[235px] lg:max-w-[240px]">
+                  <button
+                    type="button"
+                    onClick={() => setIsModalOpen(true)}
+                    className="inline-flex items-center gap-1.5 pl-3 pr-2.5 h-full hover:bg-emerald-100/70 dark:hover:bg-emerald-900/60 transition min-w-0"
+                    title={`Change location (${selectedLocation.label})`}
+                  >
+                    <MapPin className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 flex-shrink-0" />
+                    <span className="truncate">
+                      {selectedLocation.type === 'DISTRICT'
+                        ? selectedLocation.district || selectedLocation.value || selectedLocation.label
+                        : selectedLocation.label}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleShowAll}
+                    className="px-2.5 h-full border-l border-emerald-200 dark:border-emerald-800/80 hover:bg-emerald-200/60 dark:hover:bg-emerald-800/60 text-emerald-700 dark:text-emerald-300 transition flex-shrink-0 flex items-center"
+                    title="Clear location filter (Show All India)"
+                    aria-label="Clear location filter"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              )}
 
-          {selectedLocation?.type === 'DISTRICT' && !hasRadiusFilter && districtTownOptions.length > 0 && (
-            <div className="flex items-center gap-1.5 text-xs">
-              <span className="text-gray-500 dark:text-gray-400 font-medium hidden sm:inline">Town:</span>
-              <select
-                value={selectedTown}
-                onChange={(e) => setTownFilter({ scopeKey: locationFetchKey, town: e.target.value })}
-                aria-label="Filter by town inside district"
-                className={`h-8 rounded-xl border px-2.5 text-xs font-semibold outline-none focus:ring-0 focus:border-emerald-500/70 cursor-pointer max-w-[170px] transition ${
-                  selectedTown
-                    ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-200 border-emerald-300 dark:border-emerald-700/80'
-                    : 'bg-slate-100 dark:bg-slate-800 text-gray-700 dark:text-gray-200 border-slate-300 dark:border-slate-700 hover:border-slate-400 dark:hover:border-slate-600'
-                }`}
-              >
-                <option value="">All Towns ({items.length})</option>
-                {districtTownOptions.map((opt) => (
-                  <option key={opt.key} value={opt.label}>
-                    {opt.label} ({opt.count})
-                  </option>
-                ))}
-              </select>
+              {selectedLocation?.type === 'DISTRICT' && !hasRadiusFilter && districtTownOptions.length > 0 && (
+                <div className="flex items-center gap-1.5 text-xs shrink-0 max-w-[46%] sm:max-w-none min-w-0">
+                  <span className="text-gray-500 dark:text-gray-400 font-medium hidden sm:inline shrink-0">Town:</span>
+                  <select
+                    value={selectedTown}
+                    onChange={(e) => setTownFilter({ scopeKey: locationFetchKey, town: e.target.value })}
+                    aria-label="Filter by town inside district"
+                    className={`h-9 sm:h-8 rounded-xl border px-2.5 text-xs font-semibold outline-none focus:ring-0 focus:border-emerald-500/70 cursor-pointer w-full sm:w-auto sm:max-w-[170px] truncate transition ${
+                      selectedTown
+                        ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-200 border-emerald-300 dark:border-emerald-700/80'
+                        : 'bg-slate-100 dark:bg-slate-800 text-gray-700 dark:text-gray-200 border-slate-300 dark:border-slate-700 hover:border-slate-400 dark:hover:border-slate-600'
+                    }`}
+                  >
+                    <option value="">All Towns ({items.length})</option>
+                    {districtTownOptions.map((opt) => (
+                      <option key={opt.key} value={opt.label}>
+                        {opt.label} ({opt.count})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
             </div>
           )}
 
