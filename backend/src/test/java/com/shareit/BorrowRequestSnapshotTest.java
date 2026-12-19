@@ -75,6 +75,9 @@ class BorrowRequestSnapshotTest {
                     if ("findById".equals(method.getName()) && args != null && args.length == 1) {
                         return req.getId().equals(args[0]) ? Optional.of(req) : Optional.empty();
                     }
+                    if ("findByItemIdAndStatus".equals(method.getName())) {
+                        return List.of();
+                    }
                     if ("save".equals(method.getName()) && args != null && args.length == 1) {
                         return args[0];
                     }
@@ -253,6 +256,38 @@ class BorrowRequestSnapshotTest {
                 () -> service.removeConditionSnapshot(100L, "return", "lender@example.com"));
         assertThrows(AccessDeniedException.class,
                 () -> service.updateConditionSnapshot(100L, "pickup", "https://share-it-xd01.onrender.com/api/files/x.jpg", null, "borrower@example.com"));
+        assertTrue(deletedUrls.isEmpty());
+    }
+
+    @Test
+    void lenderCanCancelAcceptedBookingBeforePickupPinAndFreesItem() {
+        BorrowRequest req = sampleBooking();
+        req.setHandoverAt(null);
+        List<String> deletedUrls = new ArrayList<>();
+        BorrowRequestService service = createService(req, deletedUrls);
+
+        BorrowResponseDto dto = service.updateRequestStatus(100L, RequestStatus.CANCELLED, "lender@example.com");
+
+        assertEquals(RequestStatus.CANCELLED, dto.getStatus());
+        assertEquals(ItemStatus.AVAILABLE, req.getItem().getStatus());
+        assertNull(req.getPickupOtp());
+        assertNull(req.getReturnOtp());
+        assertNull(req.getPickupPhotoUrl());
+        assertEquals(List.of("https://share-it-xd01.onrender.com/api/files/blurry-pickup.jpg"), deletedUrls);
+    }
+
+    @Test
+    void cannotCancelBookingAfterPickupPinHandover() {
+        BorrowRequest req = sampleBooking();
+        req.setHandoverAt(LocalDateTime.now());
+        List<String> deletedUrls = new ArrayList<>();
+        BorrowRequestService service = createService(req, deletedUrls);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> service.updateRequestStatus(100L, RequestStatus.CANCELLED, "lender@example.com"));
+        assertThrows(IllegalArgumentException.class,
+                () -> service.updateRequestStatus(100L, RequestStatus.CANCELLED, "borrower@example.com"));
+        assertEquals(RequestStatus.ACCEPTED, req.getStatus());
         assertTrue(deletedUrls.isEmpty());
     }
 }

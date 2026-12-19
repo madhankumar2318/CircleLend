@@ -257,10 +257,37 @@ public class BorrowRequestService {
                 request.setStatus(RequestStatus.REJECTED);
             }
             case CANCELLED -> {
-                if (!isBorrower) {
-                    throw new AccessDeniedException("Only the borrower can cancel the request");
+                if (!isBorrower && !isOwner) {
+                    throw new AccessDeniedException("Only the lender or borrower can cancel this booking");
                 }
+                if (request.getHandoverAt() != null || request.getStatus() == RequestStatus.RETURNED) {
+                    throw new IllegalArgumentException("Cannot cancel after Pickup PIN handover has been verified.");
+                }
+                if (request.getStatus() != RequestStatus.PENDING && request.getStatus() != RequestStatus.ACCEPTED) {
+                    throw new IllegalArgumentException("Only pending or awaiting-pickup bookings can be cancelled.");
+                }
+
+                boolean wasAccepted = request.getStatus() == RequestStatus.ACCEPTED;
                 request.setStatus(RequestStatus.CANCELLED);
+
+                if (wasAccepted) {
+                    request.setPickupOtp(null);
+                    request.setReturnOtp(null);
+                    String pickupPhotoToDelete = request.getPickupPhotoUrl();
+                    request.setPickupPhotoUrl(null);
+                    if (pickupPhotoToDelete != null && !pickupPhotoToDelete.isBlank()) {
+                        fileStorageService.deleteFileByUrl(pickupPhotoToDelete);
+                    }
+
+                    boolean hasOtherActiveAccepted = borrowRequestRepository
+                            .findByItemIdAndStatus(item.getId(), RequestStatus.ACCEPTED)
+                            .stream()
+                            .anyMatch(other -> !other.getId().equals(request.getId()) && other.getReturnedAt() == null);
+                    if (!hasOtherActiveAccepted) {
+                        item.setStatus(ItemStatus.AVAILABLE);
+                        itemRepository.save(item);
+                    }
+                }
             }
             case RETURNED -> {
                 throw new IllegalArgumentException("Please verify the Pickup PIN and Return PIN / QR code to confirm item return.");
@@ -295,6 +322,24 @@ public class BorrowRequestService {
                     "REQUEST_REJECTED",
                     "/dashboard"
             );
+        } else if (newStatus == RequestStatus.CANCELLED) {
+            if (isOwner) {
+                notificationService.sendNotification(
+                        request.getBorrower(),
+                        "Booking Cancelled by Lender",
+                        item.getOwner().getFullName() + " cancelled the awaiting-pickup booking for \"" + item.getTitle() + "\" before handover.",
+                        "REQUEST_CANCELLED",
+                        "/items/" + item.getId()
+                );
+            } else {
+                notificationService.sendNotification(
+                        item.getOwner(),
+                        "Request Cancelled",
+                        request.getBorrower().getFullName() + " cancelled their request for \"" + item.getTitle() + "\".",
+                        "REQUEST_CANCELLED",
+                        "/dashboard"
+                );
+            }
         } else if (newStatus == RequestStatus.RETURNED) {
             User notifyTarget = isOwner ? request.getBorrower() : item.getOwner();
             notificationService.sendNotification(

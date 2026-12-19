@@ -193,6 +193,8 @@ const Dashboard = () => {
   const [selectedChatRequest, setSelectedChatRequest] = useState(null);
   const [selectedReviewRequest, setSelectedReviewRequest] = useState(null);
   const [selectedReborrowRequest, setSelectedReborrowRequest] = useState(null);
+  const [cancelBookingTarget, setCancelBookingTarget] = useState(null);
+  const [cancellingBooking, setCancellingBooking] = useState(false);
 
   // In-App Screen PIN verification states
   const [pinInputs, setPinInputs] = useState({});
@@ -223,7 +225,7 @@ const Dashboard = () => {
   const [photoPreview, setPhotoPreview] = useState('');
   const [savingPhoto, setSavingPhoto] = useState(false);
   const [deletingItem, setDeletingItem] = useState(null);
-  useScrollLock(Boolean(editingPhotoItem || deletingItem));
+  useScrollLock(Boolean(editingPhotoItem || deletingItem || cancelBookingTarget));
   const [deletingLoading, setDeletingLoading] = useState(false);
 
   const handleOpenPhotoEdit = (item) => {
@@ -332,6 +334,21 @@ const Dashboard = () => {
       fetchDashboardData();
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to update request status');
+    }
+  };
+
+  const handleConfirmCancelBooking = async () => {
+    if (!cancelBookingTarget?.req) return;
+    setCancellingBooking(true);
+    try {
+      await api.patch(`/requests/${cancelBookingTarget.req.id}/status`, { status: 'CANCELLED' });
+      toast.success('Booking cancelled — item dates are now available again.');
+      setCancelBookingTarget(null);
+      fetchDashboardData();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to cancel booking');
+    } finally {
+      setCancellingBooking(false);
     }
   };
 
@@ -1058,6 +1075,18 @@ const Dashboard = () => {
                         </button>
                       )}
 
+                      {req.status === 'ACCEPTED' && !req.handoverAt && (
+                        <button
+                          type="button"
+                          onClick={() => setCancelBookingTarget({ req, role: 'lender' })}
+                          className="inline-flex items-center gap-1.5 px-3 py-2 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/60 text-rose-700 dark:text-rose-300 rounded-xl text-xs font-semibold transition border border-rose-200 dark:border-rose-800/60"
+                          title="Cancel this booking before Pickup PIN if borrower didn't show up"
+                        >
+                          <XCircle className="w-3.5 h-3.5" />
+                          Cancel Booking
+                        </button>
+                      )}
+
                       {/* 1-Tap In-App Polite Return Reminder — only shown once item is handed over and not yet returned */}
                       {req.status === 'ACCEPTED' && req.handoverAt && !req.returnedAt && (
                         <button
@@ -1589,6 +1618,17 @@ const Dashboard = () => {
                         Cancel Request
                       </button>
                     )}
+                    {req.status === 'ACCEPTED' && !req.handoverAt && (
+                      <button
+                        type="button"
+                        onClick={() => setCancelBookingTarget({ req, role: 'borrower' })}
+                        className="inline-flex items-center gap-1.5 px-3 py-2 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/60 text-rose-700 dark:text-rose-300 rounded-xl text-xs font-semibold transition border border-rose-200 dark:border-rose-800/60"
+                        title="Cancel this booking before Pickup PIN handover"
+                      >
+                        <XCircle className="w-3.5 h-3.5" />
+                        Cancel Booking
+                      </button>
+                    )}
                     {req.status === 'RETURNED' && (
                       <>
                         <button
@@ -2100,6 +2140,53 @@ const Dashboard = () => {
         mode={collectModalData.mode}
         onSuccess={fetchDashboardData}
       />
+
+      {/* Cancel Awaiting-Pickup Booking Confirmation Modal */}
+      {cancelBookingTarget && (
+        <div
+          className="fixed inset-0 !mt-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm overscroll-contain"
+          onClick={() => !cancellingBooking && setCancelBookingTarget(null)}
+        >
+          <div
+            className="bg-white dark:bg-slate-900 w-full max-w-md rounded-2xl border border-gray-200 dark:border-slate-800 shadow-2xl p-6 space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start gap-3">
+              <div className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 shrink-0">
+                <XCircle className="w-5 h-5" />
+              </div>
+              <div className="space-y-1">
+                <h3 className="text-base font-bold text-gray-900 dark:text-white">Cancel This Booking?</h3>
+                <p className="text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
+                  {cancelBookingTarget.role === 'lender'
+                    ? `Cancel "${cancelBookingTarget.req.itemTitle}" for ${cancelBookingTarget.req.borrowerName}?`
+                    : `Cancel your awaiting-pickup booking for "${cancelBookingTarget.req.itemTitle}"?`}{' '}
+                  This frees up {formatDateDMY(cancelBookingTarget.req.startDate)} to{' '}
+                  {formatDateDMY(cancelBookingTarget.req.endDate)} so someone else can borrow it.
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                disabled={cancellingBooking}
+                onClick={() => setCancelBookingTarget(null)}
+                className="px-4 py-2 rounded-xl text-xs font-semibold bg-gray-100 dark:bg-slate-800 hover:bg-gray-200 dark:hover:bg-slate-700 text-gray-700 dark:text-gray-300 transition disabled:opacity-50"
+              >
+                Keep Booking
+              </button>
+              <button
+                type="button"
+                disabled={cancellingBooking}
+                onClick={handleConfirmCancelBooking}
+                className="px-4 py-2 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white shadow-xs transition disabled:opacity-50"
+              >
+                {cancellingBooking ? 'Cancelling...' : 'Yes, Cancel Booking'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Edit Item Photo Modal */}
       {editingPhotoItem && (
