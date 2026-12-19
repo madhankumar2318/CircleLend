@@ -2,7 +2,11 @@ package com.shareit.util;
 
 import com.shareit.service.ContentModerationService;
 
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -17,6 +21,10 @@ public final class ChatModerationHelper {
 
     public static final String CHAT_BLOCKED_MESSAGE =
             "Message blocked: inappropriate, abusive, or explicit language is not allowed in Share-It chat.";
+
+    public static final long ACTION_WINDOW_MINUTES = 15L;
+    public static final long ACTION_WINDOW_MS = ACTION_WINDOW_MINUTES * 60_000L;
+    public static final String DELETED_FOR_EVERYONE_PLACEHOLDER = "[deleted]";
 
     private static final List<Pattern> PROFANITY_PATTERNS = List.of(
             // Core explicit & severe profanity (strict word boundaries)
@@ -116,5 +124,47 @@ public final class ChatModerationHelper {
             masked = sb.toString();
         }
         return masked;
+    }
+
+    /**
+     * Resolves a message's creation epoch in milliseconds reliably even for legacy rows
+     * written without an explicit sentEpochMs column.
+     */
+    public static long resolveSentEpochMs(Long sentEpochMs, LocalDateTime fallbackTimestamp, long nowEpochMs) {
+        if (sentEpochMs != null) {
+            return sentEpochMs;
+        }
+        if (fallbackTimestamp == null) {
+            return nowEpochMs;
+        }
+        long utcMs = fallbackTimestamp.toInstant(ZoneOffset.UTC).toEpochMilli();
+        // Legacy DB rows in Neon/Render store UTC, whereas local IST tests without sentEpochMs would look ahead of UTC
+        if (utcMs > nowEpochMs + 60_000L) {
+            return fallbackTimestamp.atZone(ZoneId.of("Asia/Kolkata")).toInstant().toEpochMilli();
+        }
+        return utcMs;
+    }
+
+    /**
+     * Returns true when a message is still within the 15-minute window from original send time
+     * for Edit and Delete for Everyone actions.
+     */
+    public static boolean isWithinActionWindow(Long sentEpochMs, LocalDateTime fallbackTimestamp, long nowEpochMs) {
+        long originMs = resolveSentEpochMs(sentEpochMs, fallbackTimestamp, nowEpochMs);
+        return (nowEpochMs - originMs) <= ACTION_WINDOW_MS;
+    }
+
+    /**
+     * Normalizes delete scope to EVERYONE or ME.
+     */
+    public static String normalizeDeleteScope(String scope) {
+        if (scope == null || scope.isBlank()) {
+            return "EVERYONE";
+        }
+        String normalized = scope.trim().toUpperCase(Locale.ROOT);
+        if (!"EVERYONE".equals(normalized) && !"ME".equals(normalized)) {
+            throw new IllegalArgumentException("Invalid delete scope. Use ME or EVERYONE.");
+        }
+        return normalized;
     }
 }

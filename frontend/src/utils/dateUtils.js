@@ -27,16 +27,26 @@ export const getLocalTodayIso = () => {
 };
 
 /**
- * Formats chat timestamp cleanly in local 12-hour h:mm AM/PM format.
+ * Parses a backend LocalDateTime (stored in UTC without trailing Z) or epoch into ms.
  */
-export function formatChatTime(raw) {
-  if (!raw) return '';
+export function parseChatTimestampMs(raw) {
+  if (!raw) return null;
+  if (typeof raw === 'number') return raw;
   const utc =
     typeof raw === 'string' && !raw.endsWith('Z') && !/[+-]\d{2}:?\d{2}$/.test(raw)
       ? `${raw}Z`
       : raw;
-  const d = new Date(utc);
-  if (Number.isNaN(d.getTime())) return '';
+  const ms = new Date(utc).getTime();
+  return Number.isNaN(ms) ? null : ms;
+}
+
+/**
+ * Formats chat timestamp cleanly in local 12-hour h:mm AM/PM format.
+ */
+export function formatChatTime(raw) {
+  const ms = parseChatTimestampMs(raw);
+  if (ms == null) return '';
+  const d = new Date(ms);
   const h = d.getHours();
   const m = String(d.getMinutes()).padStart(2, '0');
   return `${h % 12 || 12}:${m} ${h >= 12 ? 'PM' : 'AM'}`;

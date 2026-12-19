@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Clock, MoreHorizontal, Pencil, Trash2, X } from 'lucide-react';
-import { formatChatTime } from '../utils/dateUtils';
+import { Ban, Check, Clock, Copy, MoreHorizontal, Pencil, Trash2, Users, UserX, X } from 'lucide-react';
+import { formatChatTime, parseChatTimestampMs } from '../utils/dateUtils';
 
 const LONG_PRESS_DELAY_MS = 420;
 const TOUCH_MOVE_CANCEL_PX = 10;
+export const CHAT_ACTION_WINDOW_MS = 15 * 60 * 1000;
 
 // Shared guard against browser-synthesized compatibility mouse/click events
 // emitted on the newly mounted backdrop right when a long-press finger lifts.
@@ -12,7 +13,7 @@ let lastLongPressReleaseAt = 0;
 
 /**
  * Single chat bubble supporting desktop right-click + hover ⋯ menu and mobile long-press
- * for editing or deleting the user's own messages.
+ * for copying, editing (within 15 min), deleting for everyone (within 15 min), or deleting for me (anytime).
  */
 export const ChatMessageBubble = ({
   msg,
@@ -21,9 +22,11 @@ export const ChatMessageBubble = ({
   otherName,
   timestampRaw,
   isEditing = false,
+  isMenuSelected = false,
   onOpenMenu,
   children,
 }) => {
+  const bubbleRef = useRef(null);
   const longPressTimerRef = useRef(null);
   const touchStartPosRef = useRef(null);
   const longPressTriggeredRef = useRef(false);
@@ -31,7 +34,8 @@ export const ChatMessageBubble = ({
   const lastTouchTimeRef = useRef(0);
   const [isPressing, setIsPressing] = useState(false);
 
-  const canAct = isMine && !readOnly;
+  const isDeletedForEveryone = Boolean(msg?.deletedForEveryone);
+  const canOpenMenu = !isDeletedForEveryone || !readOnly;
 
   const clearLongPress = () => {
     if (longPressTimerRef.current) {
@@ -50,7 +54,34 @@ export const ChatMessageBubble = ({
     };
   }, []);
 
-  const openTouchSheet = () => {
+  const getAnchorRect = () => {
+    const r = bubbleRef.current?.getBoundingClientRect();
+    if (!r) return null;
+    return {
+      left: r.left,
+      right: r.right,
+      top: r.top,
+      bottom: r.bottom,
+      width: r.width,
+      height: r.height,
+    };
+  };
+
+  const openMenu = ({ isTouch, x, y }) => {
+    onOpenMenu?.({
+      msg,
+      isMine,
+      readOnly,
+      timestampRaw,
+      rect: getAnchorRect(),
+      x,
+      y,
+      openedAt: Date.now(),
+      isTouch,
+    });
+  };
+
+  const openTouchMenu = () => {
     longPressTriggeredRef.current = true;
     longPressFingerStillDown = true;
     longPressTimerRef.current = null;
@@ -60,16 +91,11 @@ export const ChatMessageBubble = ({
     } catch {
       // Ignore browsers without vibration API
     }
-    onOpenMenu?.({
-      msg,
-      mode: 'sheet',
-      openedAt: Date.now(),
-      isTouch: true,
-    });
+    openMenu({ isTouch: true });
   };
 
   const handleTouchStart = (e) => {
-    if (!canAct || e.touches?.length !== 1) return;
+    if (!canOpenMenu || e.touches?.length !== 1) return;
     const touch = e.touches[0];
     clearLongPress();
     touchStartPosRef.current = { x: touch.clientX, y: touch.clientY };
@@ -79,7 +105,7 @@ export const ChatMessageBubble = ({
     setIsPressing(true);
 
     longPressTimerRef.current = setTimeout(() => {
-      openTouchSheet();
+      openTouchMenu();
     }, LONG_PRESS_DELAY_MS);
   };
 
@@ -105,7 +131,7 @@ export const ChatMessageBubble = ({
   };
 
   const handleContextMenu = (e) => {
-    if (!canAct) return;
+    if (!canOpenMenu) return;
     e.preventDefault();
     e.stopPropagation();
 
@@ -119,43 +145,47 @@ export const ChatMessageBubble = ({
           Date.now() - lastTouchTimeRef.current < 900));
 
     if (isTouchOrigin) {
-      // Android/mobile browsers fire contextmenu around ~500ms during long-press.
-      // Never convert the mobile sheet into a desktop popup, and avoid duplicate opens.
       if (longPressTimerRef.current) {
         clearTimeout(longPressTimerRef.current);
         longPressTimerRef.current = null;
       }
       if (!longPressTriggeredRef.current) {
-        openTouchSheet();
+        openTouchMenu();
       }
       return;
     }
 
     longPressTriggeredRef.current = false;
-    onOpenMenu?.({
-      msg,
-      mode: 'context',
-      x: e.clientX,
-      y: e.clientY,
-      openedAt: Date.now(),
-      isTouch: false,
-    });
+    openMenu({ isTouch: false, x: e.clientX, y: e.clientY });
   };
 
   const handleActionClick = (e) => {
     e.stopPropagation();
     const rect = e.currentTarget.getBoundingClientRect();
-    onOpenMenu?.({
-      msg,
-      mode: 'context',
-      x: rect.left,
-      y: rect.bottom + 4,
-      openedAt: Date.now(),
-      isTouch: false,
-    });
+    openMenu({ isTouch: false, x: rect.left, y: rect.bottom + 4 });
   };
 
   const timeText = formatChatTime(timestampRaw);
+
+  const actionBtn = canOpenMenu ? (
+    <button
+      type="button"
+      onClick={handleActionClick}
+      title="Message options (or right-click)"
+      aria-label="Message actions"
+      className="hidden sm:inline-flex opacity-0 group-hover:opacity-100 focus:opacity-100 p-1.5 rounded-full text-gray-400 hover:text-gray-700 dark:text-slate-500 dark:hover:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-slate-800 transition shrink-0 cursor-pointer"
+    >
+      <MoreHorizontal className="w-3.5 h-3.5" />
+    </button>
+  ) : null;
+
+  const bubbleClasses = isDeletedForEveryone
+    ? isMine
+      ? 'bg-emerald-900/40 dark:bg-emerald-950/60 text-emerald-100/80 border border-emerald-600/40 rounded-br-none'
+      : 'bg-gray-100/90 dark:bg-slate-800/60 text-gray-500 dark:text-slate-400 border border-gray-200 dark:border-slate-700 rounded-bl-none'
+    : isMine
+      ? 'bg-emerald-600 text-white rounded-br-none'
+      : 'bg-white dark:bg-slate-800 text-gray-800 dark:text-gray-100 border border-gray-200 dark:border-slate-700 rounded-bl-none';
 
   return (
     <div className={`w-full flex flex-col ${isMine ? 'items-end' : 'items-start'}`}>
@@ -169,50 +199,46 @@ export const ChatMessageBubble = ({
           isMine ? 'justify-end' : 'justify-start'
         }`}
       >
-        {canAct && (
-          <button
-            type="button"
-            onClick={handleActionClick}
-            title="Edit or delete message (or right-click)"
-            aria-label="Message actions"
-            className="hidden sm:inline-flex opacity-0 group-hover:opacity-100 focus:opacity-100 p-1.5 rounded-full text-gray-400 hover:text-gray-700 dark:text-slate-500 dark:hover:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-slate-800 transition shrink-0 cursor-pointer"
-          >
-            <MoreHorizontal className="w-3.5 h-3.5" />
-          </button>
-        )}
+        {isMine && actionBtn}
 
         <div
+          ref={bubbleRef}
           onContextMenu={handleContextMenu}
           onTouchStart={handleTouchStart}
           onTouchMove={handleTouchMove}
           onTouchEnd={handleTouchEndOrCancel}
           onTouchCancel={handleTouchEndOrCancel}
           style={
-            canAct
+            canOpenMenu
               ? {
                   WebkitTouchCallout: 'none',
-                  ...(isPressing ? { userSelect: 'none', WebkitUserSelect: 'none' } : {}),
+                  ...(isPressing || isMenuSelected ? { userSelect: 'none', WebkitUserSelect: 'none' } : {}),
                 }
               : undefined
           }
-          className={`w-fit max-w-[80%] sm:max-w-[78%] min-w-0 px-3.5 py-2 rounded-2xl text-xs sm:text-[13px] leading-relaxed shadow-sm whitespace-pre-wrap break-words transition-transform duration-150 ${
-            canAct ? 'chat-bubble-touch cursor-context-menu' : ''
+          className={`w-fit max-w-[80%] sm:max-w-[78%] min-w-0 px-3.5 py-2 rounded-2xl text-xs sm:text-[13px] leading-relaxed shadow-sm whitespace-pre-wrap break-words transition-all duration-150 ${
+            canOpenMenu ? 'chat-bubble-touch cursor-context-menu' : ''
           } ${isPressing ? 'scale-[0.97] opacity-90' : ''} ${
-            isEditing ? 'ring-2 ring-amber-400 dark:ring-amber-300' : ''
-          } ${
-            isMine
-              ? 'bg-emerald-600 text-white rounded-br-none'
-              : 'bg-white dark:bg-slate-800 text-gray-800 dark:text-gray-100 border border-gray-200 dark:border-slate-700 rounded-bl-none'
-          }`}
+            isMenuSelected ? 'ring-2 ring-emerald-400 dark:ring-emerald-300 shadow-md relative z-[71]' : ''
+          } ${isEditing ? 'ring-2 ring-amber-400 dark:ring-amber-300' : ''} ${bubbleClasses}`}
         >
-          {children ?? msg.content}
+          {isDeletedForEveryone ? (
+            <span className="inline-flex items-center gap-1.5 italic text-[11px] sm:text-xs">
+              <Ban className="w-3.5 h-3.5 shrink-0 opacity-80" />
+              <span>{isMine ? 'You deleted this message' : 'This message was deleted'}</span>
+            </span>
+          ) : (
+            children ?? msg.content
+          )}
         </div>
+
+        {!isMine && actionBtn}
       </div>
 
       <div className="text-[9px] text-gray-400 dark:text-gray-500 mt-0.5 px-1 flex items-center gap-1">
         <Clock className="w-2.5 h-2.5" />
         <span>{timeText}</span>
-        {msg.edited && (
+        {!isDeletedForEveryone && msg.edited && (
           <span className="text-[9px] text-gray-400 dark:text-slate-400 italic">• edited</span>
         )}
       </div>
@@ -221,16 +247,19 @@ export const ChatMessageBubble = ({
 };
 
 /**
- * Floating Desktop Context Menu + Mobile Bottom Sheet for Edit Message / Delete Message.
+ * Anchored Contextual Popover Menu (works consistently beside the selected bubble on both mobile & desktop)
+ * with Copy, Edit (15m limit), Delete for Everyone (15m limit), and Delete for Me (anytime).
  */
 export const ChatMessageActionMenu = ({
   menuState,
   onClose,
+  onCopy,
   onStartEdit,
   onDelete,
   deleting = false,
 }) => {
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [nowMs, setNowMs] = useState(() => Date.now());
   const backdropGestureStartedRef = useRef(false);
 
   const isOpen = Boolean(menuState?.msg);
@@ -243,18 +272,65 @@ export const ChatMessageActionMenu = ({
       }
     };
     window.addEventListener('keydown', handleEsc);
-    return () => window.removeEventListener('keydown', handleEsc);
+    const tick = setInterval(() => setNowMs(Date.now()), 5000);
+    return () => {
+      window.removeEventListener('keydown', handleEsc);
+      clearInterval(tick);
+    };
   }, [isOpen, deleting, onClose]);
 
   if (!isOpen) return null;
 
-  const isSheet = menuState.mode === 'sheet';
-  const menuW = 196;
-  const menuH = confirmingDelete ? 116 : 96;
-  const vw = typeof window !== 'undefined' ? window.innerWidth : 1024;
-  const vh = typeof window !== 'undefined' ? window.innerHeight : 768;
-  const left = Math.max(12, Math.min(menuState.x ?? vw / 2, vw - menuW - 12));
-  const top = Math.max(12, Math.min(menuState.y ?? vh / 2, vh - menuH - 12));
+  const { msg, isMine, readOnly, timestampRaw, rect } = menuState;
+  const isDeletedForEveryone = Boolean(msg.deletedForEveryone);
+  const originMs = msg.sentEpochMs ?? parseChatTimestampMs(timestampRaw);
+  const elapsedMs = originMs != null ? Math.max(0, nowMs - originMs) : CHAT_ACTION_WINDOW_MS + 1;
+  const remainingMs = Math.max(0, CHAT_ACTION_WINDOW_MS - elapsedMs);
+  const withinWindow = originMs != null && elapsedMs <= CHAT_ACTION_WINDOW_MS;
+  const minsLeft = Math.max(1, Math.ceil(remainingMs / 60000));
+
+  const canCopy = !isDeletedForEveryone && Boolean(msg.content);
+  const canEdit = Boolean(isMine) && !readOnly && !isDeletedForEveryone && withinWindow;
+  const canDeleteForEveryone = Boolean(isMine) && !readOnly && !isDeletedForEveryone && withinWindow;
+  const canDeleteForMe = !readOnly;
+
+  const vw = typeof window !== 'undefined' ? window.innerWidth : 390;
+  const vh = typeof window !== 'undefined' ? window.innerHeight : 844;
+  const menuW = Math.min(238, vw - 24);
+
+  const mainRowCount =
+    (canCopy ? 1 : 0) + (canEdit ? 1 : 0) + (canDeleteForMe || canDeleteForEveryone ? 1 : 0);
+  const showWindowExpiredHint =
+    Boolean(isMine) && !readOnly && !isDeletedForEveryone && !withinWindow;
+  const estH = confirmingDelete
+    ? canDeleteForEveryone
+      ? 198
+      : 152
+    : 38 + mainRowCount * 42 + (showWindowExpiredHint ? 28 : 4);
+
+  let left;
+  if (rect) {
+    left = isMine ? rect.right - menuW : rect.left;
+  } else {
+    left = (menuState.x ?? vw / 2) - (isMine ? menuW : 0);
+  }
+  left = Math.max(12, Math.min(left, vw - menuW - 12));
+
+  let top;
+  if (rect) {
+    const neededBelowH = Math.max(estH, canDeleteForEveryone ? 198 : estH);
+    const belowTop = rect.bottom + 8;
+    const aboveTop = rect.top - estH - 8;
+    if (belowTop + neededBelowH <= vh - 16) {
+      top = belowTop;
+    } else if (aboveTop >= 16) {
+      top = aboveTop;
+    } else {
+      top = Math.max(16, Math.min(belowTop, vh - estH - 16));
+    }
+  } else {
+    top = Math.max(16, Math.min(menuState.y ?? vh / 2, vh - estH - 16));
+  }
 
   const markBackdropTouchStart = (e) => {
     e.stopPropagation();
@@ -268,7 +344,6 @@ export const ChatMessageActionMenu = ({
   const markBackdropMouseDown = (e) => {
     e.stopPropagation();
     if (e.target !== e.currentTarget) return;
-    // Reject synthetic compatibility mousedown generated by touchEnd of the bubble long-press.
     if (
       longPressFingerStillDown ||
       Date.now() - lastLongPressReleaseAt < 650 ||
@@ -282,7 +357,6 @@ export const ChatMessageActionMenu = ({
   const handleBackdropClick = (e) => {
     e.stopPropagation();
     if (e.target !== e.currentTarget || deleting) return;
-    // Ignore trailing synthetic clicks or finger-lift releases from the bubble long-press itself.
     if (!backdropGestureStartedRef.current) return;
     backdropGestureStartedRef.current = false;
     onClose();
@@ -292,149 +366,164 @@ export const ChatMessageActionMenu = ({
     e.preventDefault();
     e.stopPropagation();
     const ageMs = Date.now() - (menuState.openedAt || 0);
-    // Never dismiss a mobile sheet (trailing native contextmenu) or a desktop menu opened in this same click.
-    if (deleting || isSheet || menuState.isTouch || ageMs < 250) return;
+    if (deleting || menuState.isTouch || ageMs < 250) return;
     onClose();
+  };
+
+  const noSelectStyle = {
+    WebkitTouchCallout: 'none',
+    WebkitUserSelect: 'none',
+    userSelect: 'none',
   };
 
   return (
     <div
-      className="fixed inset-0 !mt-0 z-[70]"
+      style={noSelectStyle}
+      className="fixed inset-0 !mt-0 z-[70] bg-black/40 backdrop-blur-[1.5px] select-none chat-bubble-touch"
       onMouseDown={markBackdropMouseDown}
       onTouchStart={markBackdropTouchStart}
       onTouchEnd={(e) => e.stopPropagation()}
       onClick={handleBackdropClick}
       onContextMenu={handleOverlayContextMenu}
     >
-      {isSheet ? (
-        <div
-          className="fixed inset-0 bg-black/50 backdrop-blur-[1px] flex items-end justify-center p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
-          onMouseDown={markBackdropMouseDown}
-          onTouchStart={markBackdropTouchStart}
-          onTouchEnd={(e) => e.stopPropagation()}
-          onClick={handleBackdropClick}
-        >
-          <div
-            className="w-full max-w-md bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xl overflow-hidden"
-            onMouseDown={(e) => e.stopPropagation()}
-            onTouchStart={(e) => e.stopPropagation()}
-            onClick={(e) => e.stopPropagation()}
+      <div
+        role="menu"
+        style={{ left: `${left}px`, top: `${top}px`, width: `${menuW}px`, ...noSelectStyle }}
+        className="fixed bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700/90 shadow-2xl overflow-hidden select-none chat-bubble-touch"
+        onMouseDown={(e) => e.stopPropagation()}
+        onTouchStart={(e) => e.stopPropagation()}
+        onTouchEnd={(e) => e.stopPropagation()}
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Header Bar */}
+        <div className="px-3 py-2 border-b border-gray-100 dark:border-slate-800 flex items-center justify-between gap-2 bg-slate-50/90 dark:bg-slate-800/70">
+          <div className="min-w-0 flex items-center gap-1.5">
+            <span className="text-[11px] font-medium text-gray-600 dark:text-gray-300 truncate italic">
+              {isDeletedForEveryone ? 'Deleted message' : `"${msg.content}"`}
+            </span>
+            {isMine && !readOnly && !isDeletedForEveryone && withinWindow && (
+              <span className="shrink-0 text-[9px] font-semibold px-1.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+                {minsLeft}m
+              </span>
+            )}
+          </div>
+          <button
+            type="button"
+            disabled={deleting}
+            onClick={onClose}
+            aria-label="Close menu"
+            className="p-0.5 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 rounded-md shrink-0"
           >
-            <div className="px-4 py-3 border-b border-gray-100 dark:border-slate-800 flex items-center justify-between gap-2 bg-slate-50 dark:bg-slate-800/60">
-              <p className="text-xs text-gray-600 dark:text-gray-300 truncate italic">
-                "{menuState.msg.content}"
-              </p>
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+
+        {confirmingDelete ? (
+          <div className="p-2.5 space-y-1.5">
+            <div className="px-1 text-[11px] font-semibold text-gray-700 dark:text-gray-200">
+              {canDeleteForEveryone ? 'Delete this message?' : 'Remove from your chat?'}
+            </div>
+
+            {canDeleteForEveryone && (
               <button
                 type="button"
                 disabled={deleting}
-                onClick={onClose}
-                aria-label="Close menu"
-                className="p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 rounded-lg"
+                onClick={() => onDelete(msg, 'EVERYONE')}
+                className="w-full px-3 py-2 rounded-xl text-left text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white flex items-center gap-2 transition disabled:opacity-50"
               >
-                <X className="w-4 h-4" />
+                <Users className="w-3.5 h-3.5 shrink-0" />
+                <span className="flex-1">Delete for Everyone</span>
               </button>
-            </div>
-
-            {confirmingDelete ? (
-              <div className="p-4 space-y-3">
-                <p className="text-xs font-semibold text-gray-800 dark:text-gray-100">
-                  Delete this message for both participants?
-                </p>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    disabled={deleting}
-                    onClick={() => setConfirmingDelete(false)}
-                    className="flex-1 py-2.5 rounded-xl text-xs font-semibold bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-gray-200"
-                  >
-                    Back
-                  </button>
-                  <button
-                    type="button"
-                    disabled={deleting}
-                    onClick={() => onDelete(menuState.msg)}
-                    className="flex-1 py-2.5 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white disabled:opacity-50"
-                  >
-                    {deleting ? 'Deleting...' : 'Yes, Delete'}
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <div className="divide-y divide-gray-100 dark:divide-slate-800">
-                <button
-                  type="button"
-                  onClick={() => onStartEdit(menuState.msg)}
-                  className="w-full px-4 py-3.5 text-left text-sm font-semibold text-gray-800 dark:text-gray-100 hover:bg-emerald-50 dark:hover:bg-slate-800 active:bg-emerald-100 dark:active:bg-slate-800 flex items-center gap-3 transition"
-                >
-                  <Pencil className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                  <span>Edit Message</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setConfirmingDelete(true)}
-                  className="w-full px-4 py-3.5 text-left text-sm font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 active:bg-rose-100 dark:active:bg-rose-950/50 flex items-center gap-3 transition"
-                >
-                  <Trash2 className="w-4 h-4" />
-                  <span>Delete Message</span>
-                </button>
-              </div>
             )}
+
+            <button
+              type="button"
+              disabled={deleting}
+              onClick={() => onDelete(msg, 'ME')}
+              className={`w-full px-3 py-2 rounded-xl text-left text-xs font-semibold flex items-center gap-2 transition disabled:opacity-50 ${
+                canDeleteForEveryone
+                  ? 'bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-gray-800 dark:text-gray-100'
+                  : 'bg-rose-600 hover:bg-rose-700 text-white'
+              }`}
+            >
+              <UserX className="w-3.5 h-3.5 shrink-0" />
+              <span className="flex-1">
+                {deleting ? 'Deleting...' : 'Delete for Me'}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              disabled={deleting}
+              onClick={() => setConfirmingDelete(false)}
+              className="w-full py-1.5 rounded-xl text-[11px] font-semibold text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-800 transition"
+            >
+              Cancel
+            </button>
           </div>
-        </div>
-      ) : (
-        <div
-          style={{ left: `${left}px`, top: `${top}px`, width: `${menuW}px` }}
-          className="fixed bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 shadow-2xl overflow-hidden py-1"
-          onMouseDown={(e) => e.stopPropagation()}
-          onTouchStart={(e) => e.stopPropagation()}
-          onClick={(e) => e.stopPropagation()}
-        >
-          {confirmingDelete ? (
-            <div className="p-2.5 space-y-2">
-              <p className="text-[11px] font-semibold text-gray-800 dark:text-gray-100">
-                Delete this message?
-              </p>
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  disabled={deleting}
-                  onClick={() => setConfirmingDelete(false)}
-                  className="flex-1 py-1.5 rounded-lg text-[11px] font-semibold bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-slate-700"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  disabled={deleting}
-                  onClick={() => onDelete(menuState.msg)}
-                  className="flex-1 py-1.5 rounded-lg text-[11px] font-bold bg-rose-600 hover:bg-rose-700 text-white disabled:opacity-50"
-                >
-                  {deleting ? 'Deleting...' : 'Delete'}
-                </button>
-              </div>
-            </div>
-          ) : (
-            <>
+        ) : (
+          <div className="divide-y divide-gray-100 dark:divide-slate-800/80">
+            {canCopy && (
               <button
                 type="button"
-                onClick={() => onStartEdit(menuState.msg)}
-                className="w-full px-3 py-2 text-left text-xs font-semibold text-gray-700 dark:text-gray-200 hover:bg-emerald-50 dark:hover:bg-slate-800 flex items-center gap-2.5 transition"
+                onClick={() => onCopy?.(msg)}
+                className="w-full px-3.5 py-2.5 text-left text-xs sm:text-[13px] font-semibold text-gray-800 dark:text-gray-100 hover:bg-slate-100 dark:hover:bg-slate-800 active:bg-slate-200 dark:active:bg-slate-800 flex items-center gap-2.5 transition"
               >
-                <Pencil className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                <span>Edit Message</span>
+                <Copy className="w-3.5 h-3.5 text-sky-500 shrink-0" />
+                <span>Copy Message</span>
               </button>
+            )}
+
+            {canEdit && (
+              <button
+                type="button"
+                onClick={() => onStartEdit(msg)}
+                className="w-full px-3.5 py-2.5 text-left text-xs sm:text-[13px] font-semibold text-gray-800 dark:text-gray-100 hover:bg-emerald-50 dark:hover:bg-slate-800 active:bg-emerald-100 dark:active:bg-slate-800 flex items-center gap-2.5 transition"
+              >
+                <Pencil className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                <span className="flex-1">Edit Message</span>
+              </button>
+            )}
+
+            {(canDeleteForMe || canDeleteForEveryone) && (
               <button
                 type="button"
                 onClick={() => setConfirmingDelete(true)}
-                className="w-full px-3 py-2 text-left text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 flex items-center gap-2.5 transition"
+                className="w-full px-3.5 py-2.5 text-left text-xs sm:text-[13px] font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 active:bg-rose-100 dark:active:bg-rose-950/50 flex items-center gap-2.5 transition"
               >
-                <Trash2 className="w-3.5 h-3.5" />
-                <span>Delete Message</span>
+                <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                <span>{canDeleteForEveryone ? 'Delete Message' : 'Delete for Me'}</span>
               </button>
-            </>
-          )}
-        </div>
-      )}
+            )}
+
+            {showWindowExpiredHint && (
+              <div className="px-3.5 py-1.5 bg-slate-50/70 dark:bg-slate-950/40 text-[10px] text-gray-400 dark:text-slate-500">
+                15m limit for edit & Delete for Everyone passed
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+/**
+ * Compact, unobtrusive in-chat feedback pill anchored at the bottom of the message area
+ * so chat headers and close buttons stay completely clear.
+ */
+export const ChatNoticePill = ({ text }) => {
+  if (!text) return null;
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className="pointer-events-none absolute bottom-3 inset-x-0 z-20 flex justify-center px-3"
+    >
+      <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-900/90 dark:bg-slate-800/95 text-white text-[11px] font-medium shadow-lg border border-slate-700/70 backdrop-blur-md">
+        <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+        <span>{text}</span>
+      </div>
     </div>
   );
 };

@@ -118,10 +118,15 @@ public class ItemWishlistController {
     }
 
     @DeleteMapping("/offers/messages/{messageId}")
-    public ResponseEntity<Void> deleteOfferMessage(
+    public ResponseEntity<com.shareit.dto.WishlistOfferMessageDto> deleteOfferMessage(
             @PathVariable Long messageId,
+            @RequestParam(defaultValue = "EVERYONE") String scope,
             @AuthenticationPrincipal UserDetails userDetails) {
-        wishlistService.deleteOfferMessage(messageId, userDetails.getUsername());
-        return ResponseEntity.noContent().build();
+        com.shareit.dto.WishlistOfferMessageDto updated =
+                wishlistService.deleteOfferMessage(messageId, scope, userDetails.getUsername());
+        if (updated == null) {
+            return ResponseEntity.noContent().build();
+        }
+        return ResponseEntity.ok(updated);
     }
 }

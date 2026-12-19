@@ -56,15 +56,20 @@ public class MessageService {
         }
         ChatModerationHelper.validateSafeMessage(sanitized, contentModerationService);
 
+        long nowEpochMs = System.currentTimeMillis();
         Message message = Message.builder()
                 .borrowRequest(request)
                 .sender(sender)
                 .content(sanitized)
                 .edited(false)
+                .deletedForEveryone(false)
+                .deletedBySender(false)
+                .deletedByRecipient(false)
+                .sentEpochMs(nowEpochMs)
                 .build();
 
         Message saved = messageRepository.save(message);
-        return mapToDto(saved);
+        return mapToDto(saved, nowEpochMs);
     }
 
     @Transactional
@@ -84,6 +89,15 @@ public class MessageService {
             throw new IllegalArgumentException("Booking is completed or closed — chat is read-only.");
         }
 
+        if (message.isDeletedForEveryone()) {
+            throw new IllegalArgumentException("Deleted messages cannot be edited.");
+        }
+
+        long nowEpochMs = System.currentTimeMillis();
+        if (!ChatModerationHelper.isWithinActionWindow(message.getSentEpochMs(), message.getSentAt(), nowEpochMs)) {
+            throw new IllegalArgumentException("Messages can only be edited within 15 minutes of sending.");
+        }
+
         String sanitized = HtmlSanitizer.sanitize(dto.getContent());
         if (sanitized == null || sanitized.isBlank()) {
             throw new IllegalArgumentException("Message content cannot be empty");
@@ -95,27 +109,68 @@ public class MessageService {
         message.setEditedAt(ZonedDateTime.now(ZoneId.of("Asia/Kolkata")).toLocalDateTime());
 
         Message saved = messageRepository.save(message);
-        return mapToDto(saved);
+        return mapToDto(saved, nowEpochMs);
     }
 
     @Transactional
-    public void deleteMessage(Long messageId, String userEmail) {
+    public MessageResponseDto deleteMessage(Long messageId, String userEmail) {
+        return deleteMessage(messageId, "EVERYONE", userEmail);
+    }
+
+    @Transactional
+    public MessageResponseDto deleteMessage(Long messageId, String scope, String userEmail) {
         User currentUser = userRepository.findByEmail(userEmail)
                 .orElseThrow(() -> new IllegalArgumentException("User not found"));
 
         Message message = messageRepository.findById(messageId)
                 .orElseThrow(() -> new IllegalArgumentException("Message not found with id: " + messageId));
 
-        if (!message.getSender().getId().equals(currentUser.getId())) {
-            throw new AccessDeniedException("You can only delete your own messages");
+        BorrowRequest request = message.getBorrowRequest();
+        boolean isBorrower = request.getBorrower().getId().equals(currentUser.getId());
+        boolean isOwner = request.getItem().getOwner().getId().equals(currentUser.getId());
+        if (!isBorrower && !isOwner) {
+            throw new AccessDeniedException("You are not part of this borrow request conversation");
         }
 
-        BorrowRequest request = message.getBorrowRequest();
         if (isChatReadOnly(request)) {
             throw new IllegalArgumentException("Booking is completed or closed — chat is read-only.");
         }
 
-        messageRepository.delete(message);
+        String normalizedScope = ChatModerationHelper.normalizeDeleteScope(scope);
+        boolean isSender = message.getSender().getId().equals(currentUser.getId());
+
+        if ("ME".equals(normalizedScope)) {
+            // Delete for me is allowed anytime for any message in the user's conversation
+            if (isSender) {
+                message.setDeletedBySender(true);
+            } else {
+                message.setDeletedByRecipient(true);
+            }
+            messageRepository.save(message);
+            return null;
+        }
+
+        // Delete for everyone: sender-only and strictly within 15 minutes from original message
+        if (!isSender) {
+            throw new AccessDeniedException("You can only delete your own messages for everyone");
+        }
+        if (message.isDeletedForEveryone()) {
+            return mapToDto(message, System.currentTimeMillis());
+        }
+
+        long nowEpochMs = System.currentTimeMillis();
+        if (!ChatModerationHelper.isWithinActionWindow(message.getSentEpochMs(), message.getSentAt(), nowEpochMs)) {
+            throw new IllegalArgumentException("Messages can only be deleted for everyone within 15 minutes of sending.");
+        }
+
+        message.setDeletedForEveryone(true);
+        message.setDeletedAt(ZonedDateTime.now(ZoneId.of("Asia/Kolkata")).toLocalDateTime());
+        message.setContent(ChatModerationHelper.DELETED_FOR_EVERYONE_PLACEHOLDER);
+        message.setEdited(false);
+        message.setEditedAt(null);
+
+        Message saved = messageRepository.save(message);
+        return mapToDto(saved, nowEpochMs);
     }
 
     @Transactional(readOnly = true)
@@ -133,9 +188,15 @@ public class MessageService {
             throw new AccessDeniedException("You are not part of this borrow request conversation");
         }
 
+        long nowEpochMs = System.currentTimeMillis();
+        Long currentUserId = currentUser.getId();
         return messageRepository.findByBorrowRequestIdOrderBySentAtAsc(requestId)
                 .stream()
-                .map(this::mapToDto)
+                .filter(msg -> {
+                    boolean isSender = msg.getSender().getId().equals(currentUserId);
+                    return isSender ? !msg.isDeletedBySender() : !msg.isDeletedByRecipient();
+                })
+                .map(msg -> mapToDto(msg, nowEpochMs))
                 .collect(Collectors.toList());
     }
 
@@ -149,18 +210,20 @@ public class MessageService {
                 || request.getReturnedAt() != null;
     }
 
-    private MessageResponseDto mapToDto(Message msg) {
+    private MessageResponseDto mapToDto(Message msg, long nowEpochMs) {
+        boolean wiped = msg.isDeletedForEveryone();
         return MessageResponseDto.builder()
                 .id(msg.getId())
                 .requestId(msg.getBorrowRequest().getId())
                 .senderId(msg.getSender().getId())
                 .senderName(msg.getSender().getFullName())
                 .senderEmail(msg.getSender().getEmail())
-                .content(ChatModerationHelper.maskLegacyProfanity(msg.getContent()))
-                .edited(msg.isEdited())
-                .editedAt(msg.getEditedAt())
+                .content(wiped ? "" : ChatModerationHelper.maskLegacyProfanity(msg.getContent()))
+                .edited(!wiped && msg.isEdited())
+                .editedAt(wiped ? null : msg.getEditedAt())
+                .deletedForEveryone(wiped)
+                .sentEpochMs(ChatModerationHelper.resolveSentEpochMs(msg.getSentEpochMs(), msg.getSentAt(), nowEpochMs))
                 .sentAt(msg.getSentAt())
                 .build();
     }
 }
-

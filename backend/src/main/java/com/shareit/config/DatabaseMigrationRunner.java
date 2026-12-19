@@ -206,7 +206,15 @@ public class DatabaseMigrationRunner implements CommandLineRunner {
                 );
                 jdbcTemplate.execute("ALTER TABLE wishlist_offer_messages ADD COLUMN IF NOT EXISTS edited BOOLEAN DEFAULT FALSE;");
                 jdbcTemplate.execute("ALTER TABLE wishlist_offer_messages ADD COLUMN IF NOT EXISTS edited_at TIMESTAMP;");
+                jdbcTemplate.execute("ALTER TABLE wishlist_offer_messages ADD COLUMN IF NOT EXISTS deleted_for_everyone BOOLEAN DEFAULT FALSE;");
+                jdbcTemplate.execute("ALTER TABLE wishlist_offer_messages ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMP;");
+                jdbcTemplate.execute("ALTER TABLE wishlist_offer_messages ADD COLUMN IF NOT EXISTS deleted_by_sender BOOLEAN DEFAULT FALSE;");
+                jdbcTemplate.execute("ALTER TABLE wishlist_offer_messages ADD COLUMN IF NOT EXISTS deleted_by_recipient BOOLEAN DEFAULT FALSE;");
+                jdbcTemplate.execute("ALTER TABLE wishlist_offer_messages ADD COLUMN IF NOT EXISTS sent_epoch_ms BIGINT;");
                 jdbcTemplate.execute("UPDATE wishlist_offer_messages SET edited = FALSE WHERE edited IS NULL;");
+                jdbcTemplate.execute("UPDATE wishlist_offer_messages SET deleted_for_everyone = FALSE WHERE deleted_for_everyone IS NULL;");
+                jdbcTemplate.execute("UPDATE wishlist_offer_messages SET deleted_by_sender = FALSE WHERE deleted_by_sender IS NULL;");
+                jdbcTemplate.execute("UPDATE wishlist_offer_messages SET deleted_by_recipient = FALSE WHERE deleted_by_recipient IS NULL;");
                 try {
                     jdbcTemplate.execute("CREATE INDEX IF NOT EXISTS idx_wishlist_offer_messages_offer_id ON wishlist_offer_messages(offer_id);");
                 } catch (Exception ignored) {}
@@ -219,8 +227,16 @@ public class DatabaseMigrationRunner implements CommandLineRunner {
             try {
                 jdbcTemplate.execute("ALTER TABLE messages ADD COLUMN IF NOT EXISTS edited BOOLEAN DEFAULT FALSE;");
                 jdbcTemplate.execute("ALTER TABLE messages ADD COLUMN IF NOT EXISTS edited_at TIMESTAMP;");
+                jdbcTemplate.execute("ALTER TABLE messages ADD COLUMN IF NOT EXISTS deleted_for_everyone BOOLEAN DEFAULT FALSE;");
+                jdbcTemplate.execute("ALTER TABLE messages ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMP;");
+                jdbcTemplate.execute("ALTER TABLE messages ADD COLUMN IF NOT EXISTS deleted_by_sender BOOLEAN DEFAULT FALSE;");
+                jdbcTemplate.execute("ALTER TABLE messages ADD COLUMN IF NOT EXISTS deleted_by_recipient BOOLEAN DEFAULT FALSE;");
+                jdbcTemplate.execute("ALTER TABLE messages ADD COLUMN IF NOT EXISTS sent_epoch_ms BIGINT;");
                 jdbcTemplate.execute("UPDATE messages SET edited = FALSE WHERE edited IS NULL;");
-                log.info("Messages table schema verified successfully (edited metadata).");
+                jdbcTemplate.execute("UPDATE messages SET deleted_for_everyone = FALSE WHERE deleted_for_everyone IS NULL;");
+                jdbcTemplate.execute("UPDATE messages SET deleted_by_sender = FALSE WHERE deleted_by_sender IS NULL;");
+                jdbcTemplate.execute("UPDATE messages SET deleted_by_recipient = FALSE WHERE deleted_by_recipient IS NULL;");
+                log.info("Messages table schema verified successfully (edit/delete metadata).");
             } catch (Exception e) {
                 log.warn("Notice during messages migration: {}", e.getMessage());
             }

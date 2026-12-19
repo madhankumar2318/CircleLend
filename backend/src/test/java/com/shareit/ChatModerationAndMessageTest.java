@@ -161,7 +161,7 @@ class ChatModerationAndMessageTest {
         assertThrows(IllegalArgumentException.class,
                 () -> f.service().editMessage(sent.getId(), badEdit, "borrower@example.com"));
 
-        // Sender can edit cleanly and delete cleanly
+        // Sender can edit cleanly within 15 minutes and Delete for Everyone leaves wiped tombstone
         MessageRequestDto goodEdit = new MessageRequestDto();
         goodEdit.setContent("Hi, coming at 5:30 PM");
         MessageResponseDto edited = f.service().editMessage(sent.getId(), goodEdit, "borrower@example.com");
@@ -169,8 +169,69 @@ class ChatModerationAndMessageTest {
         assertTrue(edited.isEdited());
         assertNotNull(edited.getEditedAt());
 
-        f.service().deleteMessage(sent.getId(), "borrower@example.com");
+        MessageResponseDto wiped = f.service().deleteMessage(sent.getId(), "EVERYONE", "borrower@example.com");
+        assertNotNull(wiped);
+        assertTrue(wiped.isDeletedForEveryone());
+        assertEquals("", wiped.getContent());
+        assertFalse(wiped.isEdited());
+
+        // Both users see the muted deleted-for-everyone tombstone, and cannot edit it anymore
+        List<MessageResponseDto> forLender = f.service().getMessagesByRequest(100L, "lender@example.com");
+        assertEquals(1, forLender.size());
+        assertTrue(forLender.get(0).isDeletedForEveryone());
+        assertEquals("", forLender.get(0).getContent());
+        assertThrows(IllegalArgumentException.class,
+                () -> f.service().editMessage(sent.getId(), goodEdit, "borrower@example.com"));
+
+        // Receiver can clear the tombstone via Delete for Me without affecting sender
+        assertNull(f.service().deleteMessage(sent.getId(), "ME", "lender@example.com"));
+        assertTrue(f.service().getMessagesByRequest(100L, "lender@example.com").isEmpty());
+        assertEquals(1, f.service().getMessagesByRequest(100L, "borrower@example.com").size());
+
+        // Sender can also Delete for Me independently
+        assertNull(f.service().deleteMessage(sent.getId(), "ME", "borrower@example.com"));
         assertTrue(f.service().getMessagesByRequest(100L, "borrower@example.com").isEmpty());
+    }
+
+    @Test
+    void enforcesFifteenMinuteWindowForEditAndDeleteForEveryoneButAllowsDeleteForMeAnytime() {
+        TestFixture f = createFixture(RequestStatus.ACCEPTED);
+
+        MessageRequestDto req = new MessageRequestDto();
+        req.setContent("Original early message");
+        MessageResponseDto sent = f.service().sendMessage(100L, req, "borrower@example.com");
+
+        // Push original send time back 16 minutes (and simulate an edit made 2 mins ago: must still expire!)
+        Message stored = f.store().get(sent.getId());
+        stored.setSentEpochMs(System.currentTimeMillis() - (16L * 60_000L));
+        stored.setEdited(true);
+        stored.setEditedAt(LocalDateTime.now().minusMinutes(2));
+
+        MessageRequestDto lateEdit = new MessageRequestDto();
+        lateEdit.setContent("Late edit attempt");
+        assertThrows(IllegalArgumentException.class,
+                () -> f.service().editMessage(sent.getId(), lateEdit, "borrower@example.com"));
+        assertThrows(IllegalArgumentException.class,
+                () -> f.service().deleteMessage(sent.getId(), "EVERYONE", "borrower@example.com"));
+
+        // Delete for Me is still allowed after 15 minutes for both sender and recipient
+        assertNull(f.service().deleteMessage(sent.getId(), "ME", "borrower@example.com"));
+        assertTrue(f.service().getMessagesByRequest(100L, "borrower@example.com").isEmpty());
+        assertEquals(1, f.service().getMessagesByRequest(100L, "lender@example.com").size());
+
+        assertNull(f.service().deleteMessage(sent.getId(), "ME", "lender@example.com"));
+        assertTrue(f.service().getMessagesByRequest(100L, "lender@example.com").isEmpty());
+    }
+
+    @Test
+    void enforcesTimeWindowBoundaryCleanly() {
+        long now = System.currentTimeMillis();
+        assertTrue(ChatModerationHelper.isWithinActionWindow(now - 14L * 60_000L, null, now));
+        assertTrue(ChatModerationHelper.isWithinActionWindow(now - 15L * 60_000L, null, now));
+        assertFalse(ChatModerationHelper.isWithinActionWindow(now - 15L * 60_000L - 1000L, null, now));
+        assertEquals("ME", ChatModerationHelper.normalizeDeleteScope("me"));
+        assertEquals("EVERYONE", ChatModerationHelper.normalizeDeleteScope(null));
+        assertThrows(IllegalArgumentException.class, () -> ChatModerationHelper.normalizeDeleteScope("ALL"));
     }
 
     @Test

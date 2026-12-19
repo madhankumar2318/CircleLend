@@ -19,5 +19,7 @@ public class WishlistOfferMessageDto {
     private String content;
     private boolean edited;
     private LocalDateTime editedAt;
+    private boolean deletedForEveryone;
+    private Long sentEpochMs;
     private LocalDateTime createdAt;
 }

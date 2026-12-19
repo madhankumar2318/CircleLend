@@ -41,6 +41,22 @@ public class WishlistOfferMessage {
 
     private LocalDateTime editedAt;
 
+    @Builder.Default
+    @Column(nullable = false)
+    private boolean deletedForEveryone = false;
+
+    private LocalDateTime deletedAt;
+
+    @Builder.Default
+    @Column(nullable = false)
+    private boolean deletedBySender = false;
+
+    @Builder.Default
+    @Column(nullable = false)
+    private boolean deletedByRecipient = false;
+
+    private Long sentEpochMs;
+
     @CreationTimestamp
     @Column(updatable = false)
     private LocalDateTime createdAt;

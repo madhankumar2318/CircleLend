@@ -51,10 +51,14 @@ public class MessageController {
     }
 
     @DeleteMapping("/{messageId}")
-    public ResponseEntity<Void> deleteMessage(
+    public ResponseEntity<MessageResponseDto> deleteMessage(
             @PathVariable Long messageId,
+            @RequestParam(defaultValue = "EVERYONE") String scope,
             @AuthenticationPrincipal UserDetails userDetails) {
-        messageService.deleteMessage(messageId, userDetails.getUsername());
-        return ResponseEntity.noContent().build();
+        MessageResponseDto updated = messageService.deleteMessage(messageId, scope, userDetails.getUsername());
+        if (updated == null) {
+            return ResponseEntity.noContent().build();
+        }
+        return ResponseEntity.ok(updated);
     }
 }

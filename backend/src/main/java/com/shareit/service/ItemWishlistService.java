@@ -224,6 +224,11 @@ public class ItemWishlistService {
                 .offer(saved)
                 .sender(lender)
                 .content(saved.getMessage())
+                .edited(false)
+                .deletedForEveryone(false)
+                .deletedBySender(false)
+                .deletedByRecipient(false)
+                .sentEpochMs(System.currentTimeMillis())
                 .build();
         offerMessageRepository.save(initialMessage);
 
@@ -269,6 +274,10 @@ public class ItemWishlistService {
                 .sender(currentUser)
                 .content(sanitized)
                 .edited(false)
+                .deletedForEveryone(false)
+                .deletedBySender(false)
+                .deletedByRecipient(false)
+                .sentEpochMs(System.currentTimeMillis())
                 .build();
         WishlistOfferMessage saved = offerMessageRepository.save(message);
 
@@ -305,6 +314,10 @@ public class ItemWishlistService {
 
         return offerMessageRepository.findByOfferIdOrderByCreatedAtAsc(offerId)
                 .stream()
+                .filter(m -> {
+                    boolean isSender = m.getSender().getId().equals(currentUserId);
+                    return isSender ? !m.isDeletedBySender() : !m.isDeletedByRecipient();
+                })
                 .map(this::mapOfferMessageToDto)
                 .collect(Collectors.toList());
     }
@@ -318,6 +331,14 @@ public class ItemWishlistService {
 
         if (!message.getSender().getId().equals(currentUser.getId())) {
             throw new AccessDeniedException("You can only edit your own messages");
+        }
+        if (message.isDeletedForEveryone()) {
+            throw new IllegalArgumentException("Deleted messages cannot be edited.");
+        }
+
+        long nowEpochMs = System.currentTimeMillis();
+        if (!ChatModerationHelper.isWithinActionWindow(message.getSentEpochMs(), message.getCreatedAt(), nowEpochMs)) {
+            throw new IllegalArgumentException("Messages can only be edited within 15 minutes of sending.");
         }
 
         String sanitized = content != null ? HtmlSanitizer.sanitize(content.trim()) : null;
@@ -338,17 +359,58 @@ public class ItemWishlistService {
     }
 
     @Transactional
-    public void deleteOfferMessage(Long messageId, String userEmail) {
+    public WishlistOfferMessageDto deleteOfferMessage(Long messageId, String userEmail) {
+        return deleteOfferMessage(messageId, "EVERYONE", userEmail);
+    }
+
+    @Transactional
+    public WishlistOfferMessageDto deleteOfferMessage(Long messageId, String scope, String userEmail) {
         WishlistOfferMessage message = offerMessageRepository.findById(messageId)
                 .orElseThrow(() -> new IllegalArgumentException("Message not found with id: " + messageId));
         User currentUser = userRepository.findByEmail(userEmail)
                 .orElseThrow(() -> new IllegalArgumentException("User not found: " + userEmail));
 
-        if (!message.getSender().getId().equals(currentUser.getId())) {
-            throw new AccessDeniedException("You can only delete your own messages");
+        WishlistOffer offer = message.getOffer();
+        Long requesterId = offer.getWishlist().getUser().getId();
+        Long lenderId = offer.getLender().getId();
+        Long currentUserId = currentUser.getId();
+        if (!currentUserId.equals(requesterId) && !currentUserId.equals(lenderId)) {
+            throw new AccessDeniedException("You are not part of this wishlist conversation");
         }
 
-        offerMessageRepository.delete(message);
+        String normalizedScope = ChatModerationHelper.normalizeDeleteScope(scope);
+        boolean isSender = message.getSender().getId().equals(currentUserId);
+
+        if ("ME".equals(normalizedScope)) {
+            if (isSender) {
+                message.setDeletedBySender(true);
+            } else {
+                message.setDeletedByRecipient(true);
+            }
+            offerMessageRepository.save(message);
+            return null;
+        }
+
+        if (!isSender) {
+            throw new AccessDeniedException("You can only delete your own messages for everyone");
+        }
+        if (message.isDeletedForEveryone()) {
+            return mapOfferMessageToDto(message);
+        }
+
+        long nowEpochMs = System.currentTimeMillis();
+        if (!ChatModerationHelper.isWithinActionWindow(message.getSentEpochMs(), message.getCreatedAt(), nowEpochMs)) {
+            throw new IllegalArgumentException("Messages can only be deleted for everyone within 15 minutes of sending.");
+        }
+
+        message.setDeletedForEveryone(true);
+        message.setDeletedAt(java.time.ZonedDateTime.now(java.time.ZoneId.of("Asia/Kolkata")).toLocalDateTime());
+        message.setContent(ChatModerationHelper.DELETED_FOR_EVERYONE_PLACEHOLDER);
+        message.setEdited(false);
+        message.setEditedAt(null);
+
+        WishlistOfferMessage saved = offerMessageRepository.save(message);
+        return mapOfferMessageToDto(saved);
     }
 
     public WishlistResponseDto mapToDto(ItemWishlist w) {
@@ -396,14 +458,20 @@ public class ItemWishlistService {
     }
 
     public WishlistOfferMessageDto mapOfferMessageToDto(WishlistOfferMessage m) {
+        boolean wiped = m.isDeletedForEveryone();
         return WishlistOfferMessageDto.builder()
                 .id(m.getId())
                 .offerId(m.getOffer().getId())
                 .senderId(m.getSender().getId())
                 .senderName(m.getSender().getFullName())
-                .content(ChatModerationHelper.maskLegacyProfanity(m.getContent()))
-                .edited(m.isEdited())
-                .editedAt(m.getEditedAt())
+                .content(wiped ? "" : ChatModerationHelper.maskLegacyProfanity(m.getContent()))
+                .edited(!wiped && m.isEdited())
+                .editedAt(wiped ? null : m.getEditedAt())
+                .deletedForEveryone(wiped)
+                .sentEpochMs(ChatModerationHelper.resolveSentEpochMs(
+                        m.getSentEpochMs(),
+                        m.getCreatedAt(),
+                        System.currentTimeMillis()))
                 .createdAt(m.getCreatedAt())
                 .build();
     }
