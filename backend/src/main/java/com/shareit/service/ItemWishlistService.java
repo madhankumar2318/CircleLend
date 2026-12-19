@@ -380,19 +380,14 @@ public class ItemWishlistService {
 
         String normalizedScope = ChatModerationHelper.normalizeDeleteScope(scope);
         boolean isSender = message.getSender().getId().equals(currentUserId);
-
-        if ("ME".equals(normalizedScope)) {
-            if (isSender) {
-                message.setDeletedBySender(true);
-            } else {
-                message.setDeletedByRecipient(true);
-            }
-            offerMessageRepository.save(message);
-            return null;
+        if (!isSender) {
+            throw new AccessDeniedException("You can only delete your own messages");
         }
 
-        if (!isSender) {
-            throw new AccessDeniedException("You can only delete your own messages for everyone");
+        if ("ME".equals(normalizedScope)) {
+            message.setDeletedBySender(true);
+            offerMessageRepository.save(message);
+            return null;
         }
         if (message.isDeletedForEveryone()) {
             return mapOfferMessageToDto(message);

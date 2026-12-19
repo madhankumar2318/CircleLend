@@ -138,22 +138,18 @@ public class MessageService {
 
         String normalizedScope = ChatModerationHelper.normalizeDeleteScope(scope);
         boolean isSender = message.getSender().getId().equals(currentUser.getId());
+        if (!isSender) {
+            throw new AccessDeniedException("You can only delete your own messages");
+        }
 
         if ("ME".equals(normalizedScope)) {
-            // Delete for me is allowed anytime for any message in the user's conversation
-            if (isSender) {
-                message.setDeletedBySender(true);
-            } else {
-                message.setDeletedByRecipient(true);
-            }
+            // Delete for me is allowed anytime for the sender's own messages
+            message.setDeletedBySender(true);
             messageRepository.save(message);
             return null;
         }
 
         // Delete for everyone: sender-only and strictly within 15 minutes from original message
-        if (!isSender) {
-            throw new AccessDeniedException("You can only delete your own messages for everyone");
-        }
         if (message.isDeletedForEveryone()) {
             return mapToDto(message, System.currentTimeMillis());
         }

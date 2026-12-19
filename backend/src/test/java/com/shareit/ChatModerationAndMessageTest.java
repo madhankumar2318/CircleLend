@@ -183,14 +183,15 @@ class ChatModerationAndMessageTest {
         assertThrows(IllegalArgumentException.class,
                 () -> f.service().editMessage(sent.getId(), goodEdit, "borrower@example.com"));
 
-        // Receiver can clear the tombstone via Delete for Me without affecting sender
-        assertNull(f.service().deleteMessage(sent.getId(), "ME", "lender@example.com"));
-        assertTrue(f.service().getMessagesByRequest(100L, "lender@example.com").isEmpty());
-        assertEquals(1, f.service().getMessagesByRequest(100L, "borrower@example.com").size());
+        // Receiver CANNOT delete sender's message even via Delete for Me
+        assertThrows(AccessDeniedException.class,
+                () -> f.service().deleteMessage(sent.getId(), "ME", "lender@example.com"));
+        assertEquals(1, f.service().getMessagesByRequest(100L, "lender@example.com").size());
 
-        // Sender can also Delete for Me independently
+        // Sender can Delete for Me cleanly without hiding any other participant's copy before their view
         assertNull(f.service().deleteMessage(sent.getId(), "ME", "borrower@example.com"));
         assertTrue(f.service().getMessagesByRequest(100L, "borrower@example.com").isEmpty());
+        assertEquals(1, f.service().getMessagesByRequest(100L, "lender@example.com").size());
     }
 
     @Test
@@ -214,13 +215,14 @@ class ChatModerationAndMessageTest {
         assertThrows(IllegalArgumentException.class,
                 () -> f.service().deleteMessage(sent.getId(), "EVERYONE", "borrower@example.com"));
 
-        // Delete for Me is still allowed after 15 minutes for both sender and recipient
+        // Delete for Me is still allowed after 15 minutes for the sender ONLY (recipient cannot delete it)
         assertNull(f.service().deleteMessage(sent.getId(), "ME", "borrower@example.com"));
         assertTrue(f.service().getMessagesByRequest(100L, "borrower@example.com").isEmpty());
         assertEquals(1, f.service().getMessagesByRequest(100L, "lender@example.com").size());
 
-        assertNull(f.service().deleteMessage(sent.getId(), "ME", "lender@example.com"));
-        assertTrue(f.service().getMessagesByRequest(100L, "lender@example.com").isEmpty());
+        assertThrows(AccessDeniedException.class,
+                () -> f.service().deleteMessage(sent.getId(), "ME", "lender@example.com"));
+        assertEquals(1, f.service().getMessagesByRequest(100L, "lender@example.com").size());
     }
 
     @Test

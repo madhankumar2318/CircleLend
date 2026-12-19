@@ -35,7 +35,7 @@ export const ChatMessageBubble = ({
   const [isPressing, setIsPressing] = useState(false);
 
   const isDeletedForEveryone = Boolean(msg?.deletedForEveryone);
-  const canOpenMenu = !isDeletedForEveryone || !readOnly;
+  const canOpenMenu = !isDeletedForEveryone || (Boolean(isMine) && !readOnly);
 
   const clearLongPress = () => {
     if (longPressTimerRef.current) {
@@ -292,7 +292,7 @@ export const ChatMessageActionMenu = ({
   const canCopy = !isDeletedForEveryone && Boolean(msg.content);
   const canEdit = Boolean(isMine) && !readOnly && !isDeletedForEveryone && withinWindow;
   const canDeleteForEveryone = Boolean(isMine) && !readOnly && !isDeletedForEveryone && withinWindow;
-  const canDeleteForMe = !readOnly;
+  const canDeleteForMe = Boolean(isMine) && !readOnly;
 
   const vw = typeof window !== 'undefined' ? window.innerWidth : 390;
   const vh = typeof window !== 'undefined' ? window.innerHeight : 844;
