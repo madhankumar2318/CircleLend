@@ -14,6 +14,7 @@ import {
   Clock, 
   Mic, 
   Car,
+  ArrowUpDown,
 } from 'lucide-react';
 import FavoriteButton from '../components/FavoriteButton';
 import { useAuth } from '../context/AuthContext';
@@ -635,7 +636,7 @@ const Home = () => {
         </div>
 
         {/* Right Controls: Active Location Chip, Town Filter & Sort Dropdown */}
-        <div className="flex items-center justify-between lg:justify-end gap-2.5 flex-wrap pt-2 lg:pt-0 border-t lg:border-t-0 border-gray-100 dark:border-slate-800">
+        <div className="flex items-center justify-between lg:justify-end gap-2.5 flex-wrap pt-2.5 lg:pt-0 border-t lg:border-t-0 border-gray-100 dark:border-slate-800">
           {selectedLocation?.type !== 'ALL' && (
             <div className="inline-flex items-center h-8 rounded-xl border border-emerald-300 dark:border-emerald-700/80 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-200 text-xs font-semibold overflow-hidden shadow-2xs max-w-[210px]">
               <button
@@ -683,12 +684,16 @@ const Home = () => {
           )}
 
           {/* 🔃 Sort Options */}
-          <div className="flex items-center gap-1.5 text-xs ml-auto lg:ml-0">
-            <span className="text-gray-500 dark:text-gray-400 font-medium hidden sm:inline">Sort:</span>
+          <div className="flex items-center gap-2 text-xs w-full sm:w-auto">
+            <span className="text-xs font-bold sm:font-medium text-gray-700 sm:text-gray-500 dark:text-gray-300 dark:sm:text-gray-400 flex items-center gap-1.5 shrink-0">
+              <ArrowUpDown className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 sm:hidden" />
+              Sort:
+            </span>
             <select
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value)}
-              className="h-8 bg-slate-100 dark:bg-slate-800 text-gray-700 dark:text-gray-200 border border-slate-300 dark:border-slate-700 hover:border-slate-400 dark:hover:border-slate-600 rounded-xl px-2.5 text-xs font-semibold outline-none focus:ring-0 focus:border-emerald-500/70 cursor-pointer transition"
+              aria-label="Sort listings"
+              className="flex-1 sm:flex-initial h-9 sm:h-8 bg-slate-100 dark:bg-slate-800 text-gray-700 dark:text-gray-200 border border-slate-300 dark:border-slate-700 hover:border-slate-400 dark:hover:border-slate-600 rounded-xl px-2.5 text-xs font-semibold outline-none focus:ring-0 focus:border-emerald-500/70 cursor-pointer transition min-w-0"
             >
               <option value="newest">🕒 {t('newestListings')}</option>
               <option value="nearest">📍 Nearest First</option>
