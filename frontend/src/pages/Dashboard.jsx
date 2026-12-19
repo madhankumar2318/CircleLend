@@ -1053,14 +1053,14 @@ const Dashboard = () => {
                         </button>
                       )}
 
-                      {(req.handoverAt || ['APPROVED', 'BORROWED', 'RETURNED'].includes(req.status)) && (
+                      {req.status === 'RETURNED' && (
                         <button
                           onClick={() => setSlipModalData({ isOpen: true, request: req })}
                           className="inline-flex items-center gap-1.5 px-3 py-2 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300 rounded-xl text-xs font-semibold transition border border-emerald-200 dark:border-emerald-800/60 shadow-2xs"
-                          title="View & Download Official Rental Agreement & Receipt PDF"
+                          title="View & Download Official Return Receipt & Slip PDF"
                         >
                           <FileText className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                          {req.status === 'RETURNED' ? 'Return Receipt & Slip' : 'Rental Agreement & Slip'}
+                          Return Receipt &amp; Slip
                         </button>
                       )}
 
@@ -1588,14 +1588,14 @@ const Dashboard = () => {
                       </button>
                     )}
 
-                    {(req.handoverAt || ['APPROVED', 'BORROWED', 'RETURNED'].includes(req.status)) && (
+                    {req.status === 'RETURNED' && (
                       <button
                         onClick={() => setSlipModalData({ isOpen: true, request: req })}
                         className="inline-flex items-center gap-1.5 px-3 py-2 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300 rounded-xl text-xs font-semibold transition border border-emerald-200 dark:border-emerald-800/60 shadow-2xs"
-                        title="View & Download Official Rental Agreement & Receipt PDF"
+                        title="View & Download Official Return Receipt & Slip PDF"
                       >
                         <FileText className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                        {req.status === 'RETURNED' ? 'Return Receipt & Slip' : 'Rental Agreement & Slip'}
+                        Return Receipt &amp; Slip
                       </button>
                     )}
 
@@ -2112,8 +2112,8 @@ const Dashboard = () => {
         onScanSuccess={handleScannerSuccess}
       />
 
-      {/* Digital Handover & Return Slip Modal (Lazy-loaded Print / PDF) */}
-      {slipModalData.isOpen && (
+      {/* Digital Handover & Return Slip Modal (Lazy-loaded Print / PDF, only for completed returns) */}
+      {slipModalData.isOpen && slipModalData.request?.status === 'RETURNED' && (
         <React.Suspense fallback={null}>
           <DigitalHandoverSlipModal
             isOpen={slipModalData.isOpen}
