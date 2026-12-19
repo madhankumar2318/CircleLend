@@ -43,6 +43,7 @@ const DigitalHandoverSlipModal = React.lazy(() => import('../components/DigitalH
 import QuickReborrowModal from '../components/QuickReborrowModal';
 import ContactlessDropoffModal from '../components/ContactlessDropoffModal';
 import ContactlessCollectModal from '../components/ContactlessCollectModal';
+import ScrollableStrip from '../components/ScrollableStrip';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { resolveItemImageUrl, handleImageError } from '../utils/imageUtils';
@@ -210,6 +211,7 @@ const Dashboard = () => {
   const [uploadingPickupPhoto, setUploadingPickupPhoto] = useState({});
   const [uploadingReturnPhoto, setUploadingReturnPhoto] = useState({});
   const [selectedProofRequest, setSelectedProofRequest] = useState(null);
+  const [isScrollingTabs, setIsScrollingTabs] = useState(false);
   const [selectedExtendRequest, setSelectedExtendRequest] = useState(null);
   const [sendingReminderId, setSendingReminderId] = useState(null);
   const [qrModalData, setQrModalData] = useState({ isOpen: false, request: null, type: 'pickup' });
@@ -629,68 +631,110 @@ const Dashboard = () => {
         const historyCount =
           receivedRequests.filter(isHistoryReq).length + myBorrowRequests.filter(isHistoryReq).length;
 
+        const selectDashboardTab = (tabKey, e) => {
+          setActiveTab(tabKey);
+          e?.currentTarget?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+        };
+
+        const inactiveTabClass = isScrollingTabs
+          ? 'border-transparent text-emerald-700 dark:text-emerald-300 bg-emerald-500/10 dark:bg-emerald-500/10'
+          : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200 hover:bg-slate-100/70 dark:hover:bg-slate-800/50';
+
         return (
-          <div className="flex border-b border-gray-200 dark:border-slate-800 gap-4 sm:gap-8 overflow-x-auto scrollbar-none pb-0.5">
+          <ScrollableStrip
+            ariaLabel="Dashboard sections"
+            wrapperClassName="pb-1"
+            className="flex border-b border-gray-200 dark:border-slate-800 gap-2 sm:gap-5 pr-6"
+            onScrollingChange={setIsScrollingTabs}
+          >
             <button
-              onClick={() => setActiveTab('lender')}
-              className={`flex items-center gap-2 pb-3.5 text-sm font-bold border-b-2 whitespace-nowrap flex-shrink-0 transition ${
+              type="button"
+              onClick={(e) => selectDashboardTab('lender', e)}
+              className={`flex items-center gap-1.5 sm:gap-2 px-3 py-2.5 rounded-t-xl text-xs sm:text-sm font-bold border-b-2 whitespace-nowrap flex-shrink-0 transition-colors duration-200 ${
                 activeTab === 'lender'
-                  ? 'border-emerald-600 text-emerald-600 dark:text-emerald-400'
-                  : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200'
+                  ? 'border-emerald-500 text-emerald-700 dark:text-emerald-300 bg-emerald-50/90 dark:bg-emerald-950/50'
+                  : inactiveTabClass
               }`}
             >
-              <ArrowUpRight className="w-4 h-4" />
-              Lending
-              <span className="ml-1 bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-gray-300 px-2 py-0.5 rounded-full text-xs">
+              <ArrowUpRight className="w-4 h-4 shrink-0" />
+              <span>Lending</span>
+              <span
+                className={`ml-0.5 px-2 py-0.5 rounded-full text-[11px] font-semibold transition-colors ${
+                  activeTab === 'lender'
+                    ? 'bg-emerald-600/15 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300'
+                    : 'bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-gray-300'
+                }`}
+              >
                 {myItems.length} items / {activeLenderCount} active
               </span>
             </button>
 
             <button
-              onClick={() => setActiveTab('borrower')}
-              className={`flex items-center gap-2 pb-3.5 text-sm font-bold border-b-2 whitespace-nowrap flex-shrink-0 transition ${
+              type="button"
+              onClick={(e) => selectDashboardTab('borrower', e)}
+              className={`flex items-center gap-1.5 sm:gap-2 px-3 py-2.5 rounded-t-xl text-xs sm:text-sm font-bold border-b-2 whitespace-nowrap flex-shrink-0 transition-colors duration-200 ${
                 activeTab === 'borrower'
-                  ? 'border-emerald-600 text-emerald-600 dark:text-emerald-400'
-                  : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200'
+                  ? 'border-sky-500 text-sky-700 dark:text-sky-300 bg-sky-50/90 dark:bg-sky-950/50'
+                  : inactiveTabClass
               }`}
             >
-              <ArrowDownLeft className="w-4 h-4" />
-              Borrowing
-              <span className="ml-1 bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-gray-300 px-2 py-0.5 rounded-full text-xs">
+              <ArrowDownLeft className="w-4 h-4 shrink-0" />
+              <span>Borrowing</span>
+              <span
+                className={`ml-0.5 px-2 py-0.5 rounded-full text-[11px] font-semibold transition-colors ${
+                  activeTab === 'borrower'
+                    ? 'bg-sky-600/15 text-sky-700 dark:bg-sky-500/20 dark:text-sky-300'
+                    : 'bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-gray-300'
+                }`}
+              >
                 {activeBorrowerCount} active
               </span>
             </button>
 
             <button
-              onClick={() => setActiveTab('history')}
-              className={`flex items-center gap-2 pb-3.5 text-sm font-bold border-b-2 whitespace-nowrap flex-shrink-0 transition ${
+              type="button"
+              onClick={(e) => selectDashboardTab('history', e)}
+              className={`flex items-center gap-1.5 sm:gap-2 px-3 py-2.5 rounded-t-xl text-xs sm:text-sm font-bold border-b-2 whitespace-nowrap flex-shrink-0 transition-colors duration-200 ${
                 activeTab === 'history'
-                  ? 'border-purple-600 text-purple-600 dark:text-purple-400'
-                  : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200'
+                  ? 'border-purple-500 text-purple-700 dark:text-purple-300 bg-purple-50/90 dark:bg-purple-950/50'
+                  : inactiveTabClass
               }`}
             >
-              <Clock className="w-4 h-4" />
-              History
-              <span className="ml-1 bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-gray-300 px-2 py-0.5 rounded-full text-xs">
+              <Clock className="w-4 h-4 shrink-0" />
+              <span>History</span>
+              <span
+                className={`ml-0.5 px-2 py-0.5 rounded-full text-[11px] font-semibold transition-colors ${
+                  activeTab === 'history'
+                    ? 'bg-purple-600/15 text-purple-700 dark:bg-purple-500/20 dark:text-purple-300'
+                    : 'bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-gray-300'
+                }`}
+              >
                 {historyCount}
               </span>
             </button>
 
             <button
-              onClick={() => setActiveTab('saved')}
-              className={`flex items-center gap-2 pb-3.5 text-sm font-bold border-b-2 whitespace-nowrap flex-shrink-0 transition ${
+              type="button"
+              onClick={(e) => selectDashboardTab('saved', e)}
+              className={`flex items-center gap-1.5 sm:gap-2 px-3 py-2.5 rounded-t-xl text-xs sm:text-sm font-bold border-b-2 whitespace-nowrap flex-shrink-0 transition-colors duration-200 ${
                 activeTab === 'saved'
-                  ? 'border-red-500 text-red-500 dark:text-red-400'
-                  : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200'
+                  ? 'border-rose-500 text-rose-600 dark:text-rose-300 bg-rose-50/90 dark:bg-rose-950/50'
+                  : inactiveTabClass
               }`}
             >
-              <Heart className={`w-4 h-4 ${activeTab === 'saved' ? 'fill-red-500 stroke-red-500' : ''}`} />
-              Saved Items
-              <span className="ml-1 bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-gray-300 px-2 py-0.5 rounded-full text-xs">
+              <Heart className={`w-4 h-4 shrink-0 ${activeTab === 'saved' ? 'fill-rose-500 stroke-rose-500' : ''}`} />
+              <span>Saved Items</span>
+              <span
+                className={`ml-0.5 px-2 py-0.5 rounded-full text-[11px] font-semibold transition-colors ${
+                  activeTab === 'saved'
+                    ? 'bg-rose-600/15 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300'
+                    : 'bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-gray-300'
+                }`}
+              >
                 {savedItems.length}
               </span>
             </button>
-          </div>
+          </ScrollableStrip>
         );
       })()}
 

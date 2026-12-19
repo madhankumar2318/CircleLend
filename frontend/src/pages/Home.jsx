@@ -29,6 +29,7 @@ import {
 } from '../utils/geo';
 import { ItemCardSkeleton } from '../components/SkeletonCard';
 import VoiceSearchModal from '../components/VoiceSearchModal';
+import ScrollableStrip from '../components/ScrollableStrip';
 import { resolveItemImageUrl, handleImageError } from '../utils/imageUtils';
 
 const CATEGORIES = [
@@ -89,6 +90,7 @@ const Home = () => {
 
   // New Features: "Available Today" Filter, Instant Autocomplete & Sort
   const [availableTodayOnly, setAvailableTodayOnly] = useState(false);
+  const [isScrollingCats, setIsScrollingCats] = useState(false);
   const [sortBy, setSortBy] = useState('newest'); // 'newest' | 'nearest' | 'rating'
   const [townFilter, setTownFilter] = useState({ scopeKey: '', town: '' });
   const [isSearchFocused, setIsSearchFocused] = useState(false);
@@ -557,11 +559,18 @@ const Home = () => {
         </div>
 
         {/* Category Pills & "Available Today" Filter Chip */}
-        <div className="flex items-center gap-2 overflow-x-auto py-1 px-0.5 scrollbar-none touch-pan-x">
+        <ScrollableStrip
+          ariaLabel="Item categories"
+          className="flex items-center gap-2 py-1 px-0.5 pr-6"
+          onScrollingChange={setIsScrollingCats}
+        >
           {/* 🟢 "Available Today" Quick Filter Chip */}
           <button
             type="button"
-            onClick={() => setAvailableTodayOnly(!availableTodayOnly)}
+            onClick={(e) => {
+              setAvailableTodayOnly(!availableTodayOnly);
+              e.currentTarget.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+            }}
             className={`px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition flex items-center gap-1.5 border active:scale-95 flex-shrink-0 ${
               availableTodayOnly
                 ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs ring-2 ring-emerald-500/30'
@@ -578,17 +587,22 @@ const Home = () => {
           {CATEGORIES.map((cat) => (
             <button
               key={cat}
-              onClick={() => setSelectedCategory(cat)}
+              onClick={(e) => {
+                setSelectedCategory(cat);
+                e.currentTarget.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+              }}
               className={`px-4 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition flex-shrink-0 ${
                 selectedCategory === cat
                   ? 'bg-emerald-700 dark:bg-emerald-600 text-white shadow-sm'
-                  : 'bg-white dark:bg-slate-900 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800 border border-slate-300 dark:border-slate-800 shadow-2xs'
+                  : isScrollingCats
+                    ? 'bg-emerald-500/10 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-400/50 dark:border-emerald-700/60'
+                    : 'bg-white dark:bg-slate-900 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800 border border-slate-300 dark:border-slate-800 shadow-2xs'
               }`}
             >
               {getCategoryLabel(cat)}
             </button>
           ))}
-        </div>
+        </ScrollableStrip>
       </div>
 
       {/* Interactive Neighborhood Controls: Distance Radius, Sort, and View Mode Toggle */}

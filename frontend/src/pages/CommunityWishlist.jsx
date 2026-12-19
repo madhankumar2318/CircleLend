@@ -6,6 +6,7 @@ import { useLocationFilter } from '../context/LocationContext';
 import { useToast } from '../context/ToastContext';
 import CreateWishlistModal from '../components/CreateWishlistModal';
 import WishlistChatModal from '../components/WishlistChatModal';
+import ScrollableStrip from '../components/ScrollableStrip';
 import {
   Sparkles,
   Search,
@@ -43,6 +44,7 @@ const CommunityWishlist = () => {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
+  const [isScrollingCats, setIsScrollingCats] = useState(false);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
 
   // In-app quick offer states
@@ -244,21 +246,30 @@ const CommunityWishlist = () => {
         </form>
 
         {/* Category Pills */}
-        <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-none">
+        <ScrollableStrip
+          ariaLabel="Wishlist categories"
+          className="flex gap-2 py-1 px-0.5 pr-6"
+          onScrollingChange={setIsScrollingCats}
+        >
           {CATEGORIES.map((cat) => (
             <button
               key={cat}
-              onClick={() => setSelectedCategory(cat)}
-              className={`px-4 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition ${
+              onClick={(e) => {
+                setSelectedCategory(cat);
+                e.currentTarget.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+              }}
+              className={`px-4 py-2 rounded-xl text-xs font-semibold whitespace-nowrap flex-shrink-0 transition ${
                 selectedCategory === cat
                   ? 'bg-emerald-600 text-white shadow-xs'
-                  : 'bg-white dark:bg-slate-900 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800 border border-gray-200 dark:border-slate-800'
+                  : isScrollingCats
+                    ? 'bg-emerald-500/10 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-400/50 dark:border-emerald-700/60'
+                    : 'bg-white dark:bg-slate-900 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800 border border-gray-200 dark:border-slate-800'
               }`}
             >
               {cat}
             </button>
           ))}
-        </div>
+        </ScrollableStrip>
 
         {/* Location Status Bar */}
         {selectedLocation?.type !== 'ALL' ? (
