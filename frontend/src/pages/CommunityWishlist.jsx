@@ -248,7 +248,7 @@ const CommunityWishlist = () => {
         {/* Category Pills */}
         <ScrollableStrip
           ariaLabel="Wishlist categories"
-          className="flex gap-2 py-1 px-0.5 pr-6"
+          className="flex gap-2 py-1 px-0.5"
           onScrollingChange={setIsScrollingCats}
         >
           {CATEGORIES.map((cat) => (

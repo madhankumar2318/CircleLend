@@ -644,7 +644,7 @@ const Dashboard = () => {
           <ScrollableStrip
             ariaLabel="Dashboard sections"
             wrapperClassName="pb-1"
-            className="flex border-b border-gray-200 dark:border-slate-800 gap-2 sm:gap-5 pr-6"
+            className="flex border-b border-gray-200 dark:border-slate-800 gap-2 sm:gap-5"
             onScrollingChange={setIsScrollingTabs}
           >
             <button

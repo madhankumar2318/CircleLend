@@ -1,9 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
 
 /**
- * Horizontal scrollable strip with a visible compact scroll indicator pill underneath
- * and left/right overflow arrow cues. Highlights in bright emerald while scrolling.
+ * Horizontal scrollable strip with a clean visible compact scroll indicator pill underneath
+ * and subtle edge fades when content overflows. Highlights in bright emerald while scrolling.
  */
 const ScrollableStrip = ({
   children,
@@ -95,13 +94,6 @@ const ScrollableStrip = ({
     measureScroll();
   };
 
-  const stepScroll = (direction) => {
-    const el = scrollRef.current;
-    if (!el) return;
-    markScrolling();
-    el.scrollBy({ left: direction * Math.max(140, el.clientWidth * 0.55), behavior: 'smooth' });
-  };
-
   const handleTrackClick = (e) => {
     const el = scrollRef.current;
     if (!el || !metrics.hasOverflow) return;
@@ -115,60 +107,34 @@ const ScrollableStrip = ({
 
   return (
     <div className={`relative ${wrapperClassName}`}>
-      <div className="relative flex items-center">
+      <div className="relative">
         <div
           ref={scrollRef}
           onScroll={handleScroll}
           aria-label={ariaLabel}
-          className={`flex-1 min-w-0 overflow-x-auto scrollbar-none touch-pan-x scroll-smooth ${className}`}
+          className={`w-full overflow-x-auto scrollbar-none touch-pan-x scroll-smooth ${className}`}
         >
           {children}
         </div>
 
-        {/* Left edge overflow fade + quick scroll cue */}
+        {/* Subtle non-blocking edge fades when options extend off-screen */}
         {metrics.canLeft && (
           <div
-            className={`pointer-events-none absolute left-0 inset-y-0 w-9 bg-gradient-to-r ${fadeFromClass} via-transparent to-transparent flex items-center justify-start z-10`}
-          >
-            <button
-              type="button"
-              onClick={() => stepScroll(-1)}
-              aria-label="Scroll options left"
-              className={`pointer-events-auto w-6 h-6 rounded-full border shadow-md flex items-center justify-center transition-colors duration-200 ${
-                isScrolling
-                  ? 'bg-emerald-600 text-white border-emerald-400'
-                  : 'bg-white/95 dark:bg-slate-800/95 text-gray-700 dark:text-gray-200 border-slate-300 dark:border-slate-700 hover:border-emerald-500'
-              }`}
-            >
-              <ChevronLeft className="w-3.5 h-3.5" />
-            </button>
-          </div>
+            aria-hidden="true"
+            className={`pointer-events-none absolute left-0 inset-y-0 w-4 bg-gradient-to-r ${fadeFromClass} to-transparent`}
+          />
         )}
-
-        {/* Right edge overflow fade + quick scroll cue */}
         {metrics.canRight && (
           <div
-            className={`pointer-events-none absolute right-0 inset-y-0 w-9 bg-gradient-to-l ${fadeFromClass} via-transparent to-transparent flex items-center justify-end z-10`}
-          >
-            <button
-              type="button"
-              onClick={() => stepScroll(1)}
-              aria-label="Scroll options right"
-              className={`pointer-events-auto w-6 h-6 rounded-full border shadow-md flex items-center justify-center transition-colors duration-200 ${
-                isScrolling
-                  ? 'bg-emerald-600 text-white border-emerald-400'
-                  : 'bg-white/95 dark:bg-slate-800/95 text-gray-700 dark:text-gray-200 border-slate-300 dark:border-slate-700 hover:border-emerald-500'
-              }`}
-            >
-              <ChevronRight className="w-3.5 h-3.5" />
-            </button>
-          </div>
+            aria-hidden="true"
+            className={`pointer-events-none absolute right-0 inset-y-0 w-4 bg-gradient-to-l ${fadeFromClass} to-transparent`}
+          />
         )}
       </div>
 
       {/* Compact visible scroll indicator track (turns bright emerald while scrolling) */}
       {metrics.hasOverflow && (
-        <div className="flex items-center justify-center gap-2 mt-1.5 select-none">
+        <div className="flex items-center justify-center mt-1 select-none">
           <div
             role="scrollbar"
             aria-label="Horizontal scroll position"
@@ -178,23 +144,27 @@ const ScrollableStrip = ({
             aria-valuenow={Math.round(metrics.thumbLeftPct)}
             onClick={handleTrackClick}
             title="Swipe options or tap track to scroll"
-            className={`relative w-32 sm:w-40 h-1.5 rounded-full cursor-pointer overflow-hidden transition-colors duration-200 ${
-              isScrolling
-                ? 'bg-emerald-500/25 dark:bg-emerald-500/25'
-                : 'bg-slate-200/90 dark:bg-slate-800'
-            }`}
+            className="w-36 sm:w-44 py-2 cursor-pointer flex items-center"
           >
             <div
-              style={{
-                width: `${metrics.thumbWidthPct}%`,
-                left: `${metrics.thumbLeftPct}%`,
-              }}
-              className={`absolute top-0 bottom-0 rounded-full transition-[background-color,box-shadow] duration-200 ${
+              className={`relative w-full h-1.5 rounded-full overflow-hidden transition-colors duration-200 ${
                 isScrolling
-                  ? 'bg-emerald-500 dark:bg-emerald-400 shadow-[0_0_8px_rgba(16,185,129,0.75)]'
-                  : 'bg-slate-400/80 dark:bg-slate-500/80'
+                  ? 'bg-emerald-500/25 dark:bg-emerald-500/25'
+                  : 'bg-slate-200/90 dark:bg-slate-800'
               }`}
-            />
+            >
+              <div
+                style={{
+                  width: `${metrics.thumbWidthPct}%`,
+                  left: `${metrics.thumbLeftPct}%`,
+                }}
+                className={`absolute top-0 bottom-0 rounded-full transition-[background-color,box-shadow] duration-200 ${
+                  isScrolling
+                    ? 'bg-emerald-500 dark:bg-emerald-400 shadow-[0_0_8px_rgba(16,185,129,0.75)]'
+                    : 'bg-slate-400/80 dark:bg-slate-500/80'
+                }`}
+              />
+            </div>
           </div>
         </div>
       )}

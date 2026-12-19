@@ -561,7 +561,7 @@ const Home = () => {
         {/* Category Pills & "Available Today" Filter Chip */}
         <ScrollableStrip
           ariaLabel="Item categories"
-          className="flex items-center gap-2 py-1 px-0.5 pr-6"
+          className="flex items-center gap-2 py-1 px-0.5"
           onScrollingChange={setIsScrollingCats}
         >
           {/* 🟢 "Available Today" Quick Filter Chip */}
