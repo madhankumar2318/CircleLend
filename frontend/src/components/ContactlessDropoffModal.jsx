@@ -198,7 +198,7 @@ const ContactlessDropoffModal = ({
             {/* Custom Location Input */}
             <input
               type="text"
-              placeholder="Or type specific spot (e.g. Tower B - Flat 402 shoe rack, Guard Bahadur)"
+              placeholder="e.g. Tower B Flat 402 or Gate"
               value={customLocation}
               onChange={(e) => {
                 setCustomLocation(e.target.value);

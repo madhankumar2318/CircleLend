@@ -585,7 +585,7 @@ const Settings = () => {
                   name="neighborhood"
                   value={formData.neighborhood}
                   onChange={handleInputChange}
-                  placeholder="e.g. Green Glen Layout, Bellandur, Bengaluru"
+                  placeholder="e.g. Area, Town, or City"
                   className="w-full pl-10 pr-3.5 py-2.5 rounded-2xl border border-slate-300 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/50 text-sm text-gray-900 dark:text-white shadow-2xs focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition"
                 />
               </div>
@@ -820,7 +820,7 @@ const Settings = () => {
                       minLength={8}
                       value={passwordForm.newPassword}
                       onChange={(e) => setPasswordForm((p) => ({ ...p, newPassword: e.target.value }))}
-                      placeholder="Enter new password (min. 8 characters)"
+                      placeholder="New password (min 8 chars)"
                       className="w-full pl-10 pr-10 py-2.5 rounded-2xl border border-slate-300 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/50 text-sm text-gray-900 dark:text-white shadow-2xs focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition"
                     />
                     <button

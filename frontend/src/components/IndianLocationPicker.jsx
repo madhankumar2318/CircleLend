@@ -499,7 +499,7 @@ const IndianLocationPicker = ({
             title="Please enter a valid 6-digit Indian PIN code (e.g. 621211)"
             value={locationData.pincode}
             onChange={handlePincodeChange}
-            placeholder="Enter 6-digit PIN code (Auto-fills State, District & Town)"
+            placeholder="Enter 6-digit PIN (auto-fills)"
             className="w-full pl-3.5 pr-10 py-2.5 bg-white dark:bg-slate-800 text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 placeholder:font-normal placeholder:tracking-normal rounded-xl border border-gray-300 dark:border-slate-700 text-xs font-semibold focus:ring-2 focus:ring-emerald-500 outline-none tracking-wider"
           />
           <div className="absolute right-3 top-2.5">
@@ -592,8 +592,8 @@ const IndianLocationPicker = ({
               }}
               placeholder={
                 locationData.district
-                  ? 'Type your town (e.g. Musiri, Lalgudi)...'
-                  : 'Select District first or type town'
+                  ? 'Type town (e.g. Musiri)'
+                  : 'Choose District or type town'
               }
               required={variant === 'item'}
               className="w-full pl-3 pr-8 py-2.5 bg-white dark:bg-slate-800 text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 rounded-xl border border-gray-300 dark:border-slate-700 text-xs focus:ring-2 focus:ring-emerald-500 outline-none font-medium"
@@ -665,7 +665,7 @@ const IndianLocationPicker = ({
             value={locationData.landmark}
             onChange={(e) => setLocationData((prev) => ({ ...prev, landmark: e.target.value }))}
             placeholder={
-              variant === 'wishlist' ? 'E.g. Near Bus Stand / Temple' : 'Enter landmark or street (optional)'
+              variant === 'wishlist' ? 'Near Bus Stand / Main Road' : 'Enter landmark (optional)'
             }
             className="w-full px-3 py-2.5 bg-white dark:bg-slate-800 text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 rounded-xl border border-gray-300 dark:border-slate-700 text-xs focus:ring-2 focus:ring-emerald-500 outline-none"
           />

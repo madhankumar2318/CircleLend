@@ -418,7 +418,7 @@ const Home = () => {
                   setIsSearchFocused(true);
                 }}
                 placeholder={t('searchPlaceholder')}
-                className="w-full pl-11 pr-24 py-3 rounded-2xl border border-slate-300 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm focus:ring-2 focus:ring-emerald-600 focus:border-emerald-600 outline-none transition text-sm text-gray-800 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500"
+                className="w-full pl-11 pr-14 sm:pr-24 py-3 rounded-2xl border border-slate-300 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm focus:ring-2 focus:ring-emerald-600 focus:border-emerald-600 outline-none transition text-sm text-gray-800 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500"
               />
               <div className="absolute right-2.5 top-2.5 flex items-center gap-1.5">
                 {search && (

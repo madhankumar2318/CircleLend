@@ -148,7 +148,7 @@ const CreateWishlistModal = ({ isOpen, onClose, onSuccess }) => {
               name="title"
               value={formData.title}
               onChange={handleChange}
-              placeholder="E.g. 1080p Projector, Hammer Drill, DSLR Tripod, Camping Tent..."
+              placeholder="e.g. Projector, Drill, or Tent"
               required
               className="w-full px-4 py-2.5 rounded-xl border border-gray-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-sm text-gray-800 dark:text-gray-100 focus:ring-2 focus:ring-emerald-500 outline-none"
             />

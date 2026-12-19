@@ -256,7 +256,7 @@ const VoiceSearchModal = ({ isOpen, onClose, onSearchSubmit }) => {
                 setTranscript(e.target.value);
                 setInterimTranscript('');
               }}
-              placeholder={isListening ? 'Speak now... 🎤 Your words will appear here' : 'Speak or type items (e.g. DSLR Camera, Tent)...'}
+              placeholder={isListening ? 'Speak now...' : 'Speak or type item name...'}
               className="w-full bg-transparent text-sm sm:text-base font-semibold text-gray-900 dark:text-white outline-none placeholder-gray-400"
             />
 

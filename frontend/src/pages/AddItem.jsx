@@ -272,7 +272,7 @@ const AddItem = () => {
                 required
                 value={formData.title}
                 onChange={handleChange}
-                placeholder="e.g. Sony Alpha A6400 Camera or DeWalt Drill"
+                placeholder="e.g. DSLR Camera or Drill"
                 className="w-full px-4 py-2.5 rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 focus:ring-2 focus:ring-emerald-500 outline-none transition text-sm"
               />
             </div>
