@@ -35,6 +35,12 @@ public class WishlistOfferMessage {
     @Column(nullable = false, length = 2000)
     private String content;
 
+    @Builder.Default
+    @Column(nullable = false)
+    private boolean edited = false;
+
+    private LocalDateTime editedAt;
+
     @CreationTimestamp
     @Column(updatable = false)
     private LocalDateTime createdAt;

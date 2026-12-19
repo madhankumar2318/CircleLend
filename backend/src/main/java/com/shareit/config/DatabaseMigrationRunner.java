@@ -199,15 +199,30 @@ public class DatabaseMigrationRunner implements CommandLineRunner {
                     "  offer_id BIGINT NOT NULL," +
                     "  sender_id BIGINT NOT NULL," +
                     "  content VARCHAR(2000) NOT NULL," +
+                    "  edited BOOLEAN NOT NULL DEFAULT FALSE," +
+                    "  edited_at TIMESTAMP," +
                     "  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP" +
                     ");"
                 );
+                jdbcTemplate.execute("ALTER TABLE wishlist_offer_messages ADD COLUMN IF NOT EXISTS edited BOOLEAN DEFAULT FALSE;");
+                jdbcTemplate.execute("ALTER TABLE wishlist_offer_messages ADD COLUMN IF NOT EXISTS edited_at TIMESTAMP;");
+                jdbcTemplate.execute("UPDATE wishlist_offer_messages SET edited = FALSE WHERE edited IS NULL;");
                 try {
                     jdbcTemplate.execute("CREATE INDEX IF NOT EXISTS idx_wishlist_offer_messages_offer_id ON wishlist_offer_messages(offer_id);");
                 } catch (Exception ignored) {}
                 log.info("Wishlist offer messages table schema verified successfully.");
             } catch (Exception e) {
                 log.warn("Notice during wishlist_offer_messages migration: {}", e.getMessage());
+            }
+
+            // 7. Borrow Request Messages (edit/delete metadata columns)
+            try {
+                jdbcTemplate.execute("ALTER TABLE messages ADD COLUMN IF NOT EXISTS edited BOOLEAN DEFAULT FALSE;");
+                jdbcTemplate.execute("ALTER TABLE messages ADD COLUMN IF NOT EXISTS edited_at TIMESTAMP;");
+                jdbcTemplate.execute("UPDATE messages SET edited = FALSE WHERE edited IS NULL;");
+                log.info("Messages table schema verified successfully (edited metadata).");
+            } catch (Exception e) {
+                log.warn("Notice during messages migration: {}", e.getMessage());
             }
 
             log.info("All database migration checks completed successfully.");

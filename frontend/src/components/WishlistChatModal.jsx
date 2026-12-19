@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
-import { Send, X, MessageSquare, ShieldCheck } from 'lucide-react';
+import { Send, X, MessageSquare, ShieldCheck, Check, AlertCircle } from 'lucide-react';
 import { useToast } from '../context/ToastContext';
 import { useScrollLock } from '../hooks/useScrollLock';
+import { ChatMessageBubble, ChatMessageActionMenu } from './ChatMessageBubble';
 
 const WishlistChatModal = ({
   isOpen,
@@ -20,54 +21,136 @@ const WishlistChatModal = ({
   const [newMessage, setNewMessage] = useState('');
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
+  const [chatError, setChatError] = useState('');
+  const [menuState, setMenuState] = useState(null);
+  const [editingMsg, setEditingMsg] = useState(null);
+  const [deletingMsg, setDeletingMsg] = useState(false);
+
   const messagesEndRef = useRef(null);
+  const inputRef = useRef(null);
+  const sendingRef = useRef(false);
+  const prevCountRef = useRef(0);
 
   const offerId = offer?.id;
 
-  const fetchMessages = async () => {
-    if (!offerId) return;
-    try {
-      const response = await api.get(`/wishlists/offers/${offerId}/messages`);
-      setMessages(response.data || []);
-    } catch (err) {
-      console.error('Failed to load wishlist chat messages', err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
   useEffect(() => {
-    if (isOpen && offerId) {
-      setLoading(true);
-      fetchMessages();
-      // Polling every 3 seconds while chat modal is open
-      const interval = setInterval(fetchMessages, 3000);
-      return () => clearInterval(interval);
-    } else {
-      setMessages([]);
-      setNewMessage('');
-    }
+    if (!isOpen || !offerId) return undefined;
+    let active = true;
+    prevCountRef.current = 0;
+
+    const loadMessages = async () => {
+      try {
+        const response = await api.get(`/wishlists/offers/${offerId}/messages`);
+        if (active) {
+          setMessages(response.data || []);
+        }
+      } catch (err) {
+        if (active) {
+          console.error('Failed to load wishlist chat messages', err);
+        }
+      } finally {
+        if (active) {
+          setLoading(false);
+        }
+      }
+    };
+
+    loadMessages();
+    const interval = setInterval(loadMessages, 3000);
+    return () => {
+      active = false;
+      clearInterval(interval);
+    };
   }, [isOpen, offerId]);
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages]);
+    if (messages.length > prevCountRef.current) {
+      messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    }
+    prevCountRef.current = messages.length;
+  }, [messages.length]);
 
-  const handleSendMessage = async (e) => {
-    e.preventDefault();
-    if (!newMessage.trim() || sending) return;
+  const handleCloseModal = () => {
+    setMenuState(null);
+    setEditingMsg(null);
+    setChatError('');
+    setNewMessage('');
+    onClose();
+  };
 
-    const text = newMessage.trim();
-    setSending(true);
+  const handleStartEdit = (msg) => {
+    setMenuState(null);
+    setChatError('');
+    setEditingMsg(msg);
+    setNewMessage(msg.content || '');
+    setTimeout(() => inputRef.current?.focus(), 0);
+  };
+
+  const handleCancelEdit = () => {
+    setEditingMsg(null);
+    setNewMessage('');
+    setChatError('');
+  };
+
+  const handleDeleteMessage = async (msg) => {
+    if (deletingMsg) return;
+    setDeletingMsg(true);
+    setChatError('');
     try {
-      const response = await api.post(`/wishlists/offers/${offerId}/messages`, {
-        content: text,
-      });
-      setMessages((prev) => [...prev, response.data]);
-      setNewMessage('');
+      await api.delete(`/wishlists/offers/messages/${msg.id}`);
+      setMessages((prev) => prev.filter((m) => m.id !== msg.id));
+      if (editingMsg?.id === msg.id) {
+        setEditingMsg(null);
+        setNewMessage('');
+      }
+      setMenuState(null);
+      toast.success('Message deleted');
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Failed to send message');
+      const msgText = err.response?.data?.message || 'Failed to delete message';
+      setChatError(msgText);
+      toast.error(msgText);
+      setMenuState(null);
     } finally {
+      setDeletingMsg(false);
+    }
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    const text = newMessage.trim();
+    if (!text || sendingRef.current) return;
+
+    sendingRef.current = true;
+    setSending(true);
+    setChatError('');
+    try {
+      if (editingMsg) {
+        if (text === (editingMsg.content || '').trim()) {
+          handleCancelEdit();
+          return;
+        }
+        const response = await api.put(`/wishlists/offers/messages/${editingMsg.id}`, {
+          content: text,
+        });
+        setMessages((prev) => prev.map((m) => (m.id === editingMsg.id ? response.data : m)));
+        setEditingMsg(null);
+        setNewMessage('');
+        toast.success('Message updated');
+      } else {
+        const response = await api.post(`/wishlists/offers/${offerId}/messages`, {
+          content: text,
+        });
+        setMessages((prev) => [...prev, response.data]);
+        setNewMessage('');
+      }
+    } catch (err) {
+      const msgText =
+        err.response?.data?.message ||
+        (editingMsg ? 'Failed to update message' : 'Failed to send message');
+      setChatError(msgText);
+      toast.error(msgText);
+    } finally {
+      sendingRef.current = false;
       setSending(false);
     }
   };
@@ -75,7 +158,10 @@ const WishlistChatModal = ({
   const handleKeyDown = (e) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
-      handleSendMessage(e);
+      handleSubmit(e);
+    } else if (e.key === 'Escape' && editingMsg) {
+      e.preventDefault();
+      handleCancelEdit();
     }
   };
 
@@ -84,7 +170,10 @@ const WishlistChatModal = ({
   const displayName = otherPartyName || offer.lenderName || 'Neighbor';
 
   return (
-    <div className="fixed inset-0 !mt-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-3 sm:p-4 overscroll-contain animate-fade-in">
+    <div
+      className="fixed inset-0 !mt-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-3 sm:p-4 overscroll-contain animate-fade-in"
+      onClick={handleCloseModal}
+    >
       <div
         className="bg-white dark:bg-slate-900 rounded-3xl w-full max-w-lg shadow-2xl flex flex-col h-[560px] max-h-[92vh] overflow-hidden border border-gray-100 dark:border-slate-800"
         onClick={(e) => e.stopPropagation()}
@@ -107,7 +196,7 @@ const WishlistChatModal = ({
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={handleCloseModal}
             className="p-1.5 rounded-xl hover:bg-white/20 text-white transition flex-shrink-0"
             title="Close Chat"
           >
@@ -116,9 +205,14 @@ const WishlistChatModal = ({
         </div>
 
         {/* Security & Privacy Banner */}
-        <div className="px-4 py-2 bg-emerald-50 dark:bg-emerald-950/40 border-b border-emerald-100 dark:border-emerald-900/40 flex items-center gap-2 text-[11px] font-semibold text-emerald-800 dark:text-emerald-300">
-          <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 flex-shrink-0" />
-          <span>Private In-App Conversation • Mobile numbers remain hidden</span>
+        <div className="px-4 py-2 bg-emerald-50 dark:bg-emerald-950/40 border-b border-emerald-100 dark:border-emerald-900/40 flex items-center justify-between gap-2 text-[11px] font-semibold text-emerald-800 dark:text-emerald-300">
+          <div className="flex items-center gap-2 min-w-0">
+            <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 flex-shrink-0" />
+            <span className="truncate">Private In-App Conversation • Numbers hidden</span>
+          </div>
+          <span className="text-[10px] font-normal opacity-80 shrink-0 hidden sm:inline">
+            Right-click own msg
+          </span>
         </div>
 
         {/* Messages Body */}
@@ -141,71 +235,88 @@ const WishlistChatModal = ({
               </p>
             </div>
           ) : (
-            messages.map((msg) => {
-              const isMine = msg.senderId === user?.id;
-              const timeStr = msg.createdAt
-                ? (() => {
-                    const raw = msg.createdAt;
-                    const utc = typeof raw === 'string' && !raw.endsWith('Z') && !/[+-]\d{2}:?\d{2}$/.test(raw) ? `${raw}Z` : raw;
-                    const d = new Date(utc);
-                    const h = d.getHours();
-                    const m = String(d.getMinutes()).padStart(2, '0');
-                    return `${h % 12 || 12}:${m} ${h >= 12 ? 'PM' : 'AM'}`;
-                  })()
-                : '';
-
-              return (
-                <div
-                  key={msg.id}
-                  className={`flex flex-col ${isMine ? 'items-end' : 'items-start'}`}
-                >
-                  <div className="flex items-center gap-1.5 mb-1 px-1">
-                    <span className="text-[10px] font-semibold text-gray-500 dark:text-gray-400">
-                      {isMine ? 'You' : msg.senderName || displayName}
-                    </span>
-                    <span className="text-[10px] text-gray-400 dark:text-gray-600">
-                      • {timeStr}
-                    </span>
-                  </div>
-                  <div
-                    className={`max-w-[85%] sm:max-w-[75%] p-3 rounded-2xl text-xs sm:text-sm leading-relaxed shadow-sm break-words ${
-                      isMine
-                        ? 'bg-emerald-600 text-white rounded-tr-none'
-                        : 'bg-white dark:bg-slate-800 text-gray-800 dark:text-gray-100 rounded-tl-none border border-gray-100 dark:border-slate-700'
-                    }`}
-                  >
-                    {msg.content}
-                  </div>
-                </div>
-              );
-            })
+            messages.map((msg) => (
+              <ChatMessageBubble
+                key={msg.id}
+                msg={msg}
+                isMine={msg.senderId === user?.id}
+                otherName={displayName}
+                timestampRaw={msg.createdAt}
+                isEditing={editingMsg?.id === msg.id}
+                onOpenMenu={setMenuState}
+              />
+            ))
           )}
           <div ref={messagesEndRef} />
         </div>
 
         {/* Input Footer */}
-        <form
-          onSubmit={handleSendMessage}
-          className="p-3 sm:p-4 bg-white dark:bg-slate-900 border-t border-gray-100 dark:border-slate-800 flex items-center gap-2"
-        >
-          <input
-            type="text"
-            value={newMessage}
-            onChange={(e) => setNewMessage(e.target.value)}
-            onKeyDown={handleKeyDown}
-            placeholder={`Message ${displayName}...`}
-            className="flex-1 text-xs sm:text-sm px-4 py-2.5 rounded-2xl border border-gray-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-emerald-500 transition"
-          />
-          <button
-            type="submit"
-            disabled={!newMessage.trim() || sending}
-            className="p-2.5 sm:px-4 sm:py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white rounded-2xl font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition shadow-sm"
-          >
-            <Send className="w-4 h-4" />
-            <span className="hidden sm:inline">{sending ? 'Sending...' : 'Send'}</span>
-          </button>
-        </form>
+        <div className="bg-white dark:bg-slate-900 border-t border-gray-100 dark:border-slate-800">
+          {chatError && (
+            <div className="mx-3 sm:mx-4 mt-2.5 px-3 py-2 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800/70 text-[11px] text-rose-700 dark:text-rose-300 flex items-center gap-2">
+              <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+              <span className="flex-1">{chatError}</span>
+              <button
+                type="button"
+                onClick={() => setChatError('')}
+                className="text-rose-400 hover:text-rose-600 dark:hover:text-rose-200"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
+
+          {editingMsg && (
+            <div className="mx-3 sm:mx-4 mt-2.5 px-3 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 text-[11px] text-emerald-800 dark:text-emerald-300 flex items-center justify-between gap-2">
+              <span className="truncate">
+                Editing: <strong className="font-semibold">"{editingMsg.content}"</strong>
+              </span>
+              <button
+                type="button"
+                onClick={handleCancelEdit}
+                className="inline-flex items-center gap-0.5 text-emerald-600 dark:text-emerald-400 hover:underline font-semibold shrink-0"
+              >
+                <X className="w-3.5 h-3.5" />
+                Cancel
+              </button>
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit} className="p-3 sm:p-4 flex items-center gap-2">
+            <input
+              ref={inputRef}
+              type="text"
+              value={newMessage}
+              onChange={(e) => {
+                setNewMessage(e.target.value);
+                if (chatError) setChatError('');
+              }}
+              onKeyDown={handleKeyDown}
+              placeholder={editingMsg ? 'Edit your message...' : `Message ${displayName}...`}
+              className="flex-1 text-xs sm:text-sm px-4 py-2.5 rounded-2xl border border-gray-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-emerald-500 transition"
+            />
+            <button
+              type="submit"
+              disabled={!newMessage.trim() || sending}
+              className="p-2.5 sm:px-4 sm:py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white rounded-2xl font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition shadow-sm"
+            >
+              {editingMsg ? <Check className="w-4 h-4" /> : <Send className="w-4 h-4" />}
+              <span className="hidden sm:inline">
+                {sending ? (editingMsg ? 'Saving...' : 'Sending...') : editingMsg ? 'Save' : 'Send'}
+              </span>
+            </button>
+          </form>
+        </div>
       </div>
+
+      <ChatMessageActionMenu
+        key={menuState?.msg?.id || 'closed'}
+        menuState={menuState}
+        onClose={() => setMenuState(null)}
+        onStartEdit={handleStartEdit}
+        onDelete={handleDeleteMessage}
+        deleting={deletingMsg}
+      />
     </div>
   );
 };

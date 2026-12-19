@@ -102,4 +102,26 @@ public class ItemWishlistController {
                 HttpStatus.CREATED
         );
     }
+
+    @PutMapping("/offers/messages/{messageId}")
+    public ResponseEntity<WishlistOfferMessageDto> editOfferMessage(
+            @PathVariable Long messageId,
+            @RequestBody Map<String, String> payload,
+            @AuthenticationPrincipal UserDetails userDetails) {
+        String content = payload != null ? payload.get("content") : null;
+        if (content == null || content.trim().isEmpty()) {
+            throw new IllegalArgumentException("Message content cannot be empty");
+        }
+        return ResponseEntity.ok(
+                wishlistService.editOfferMessage(messageId, content.trim(), userDetails.getUsername())
+        );
+    }
+
+    @DeleteMapping("/offers/messages/{messageId}")
+    public ResponseEntity<Void> deleteOfferMessage(
+            @PathVariable Long messageId,
+            @AuthenticationPrincipal UserDetails userDetails) {
+        wishlistService.deleteOfferMessage(messageId, userDetails.getUsername());
+        return ResponseEntity.noContent().build();
+    }
 }

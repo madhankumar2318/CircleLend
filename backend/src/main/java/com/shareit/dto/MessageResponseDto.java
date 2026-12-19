@@ -18,5 +18,7 @@ public class MessageResponseDto {
     private String senderName;
     private String senderEmail;
     private String content;
+    private boolean edited;
+    private LocalDateTime editedAt;
     private LocalDateTime sentAt;
 }

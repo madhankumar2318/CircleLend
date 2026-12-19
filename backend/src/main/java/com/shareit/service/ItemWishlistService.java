@@ -14,6 +14,7 @@ import com.shareit.repository.UserRepository;
 import com.shareit.repository.WishlistOfferMessageRepository;
 import com.shareit.repository.WishlistOfferRepository;
 import com.shareit.security.HtmlSanitizer;
+import com.shareit.util.ChatModerationHelper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.access.AccessDeniedException;
@@ -205,10 +206,15 @@ public class ItemWishlistService {
             throw new IllegalArgumentException("Offer message cannot exceed 1000 characters");
         }
 
+        String sanitizedOfferMessage = message != null
+                ? HtmlSanitizer.sanitize(message)
+                : "I have this item available and can lend it to you!";
+        ChatModerationHelper.validateSafeMessage(sanitizedOfferMessage, contentModerationService);
+
         WishlistOffer offer = WishlistOffer.builder()
                 .wishlist(wishlist)
                 .lender(lender)
-                .message(message != null ? HtmlSanitizer.sanitize(message) : "I have this item available and can lend it to you!")
+                .message(sanitizedOfferMessage)
                 .build();
 
         WishlistOffer saved = offerRepository.save(offer);
@@ -249,14 +255,20 @@ public class ItemWishlistService {
             throw new AccessDeniedException("You are not part of this wishlist conversation");
         }
 
-        if (content == null || content.trim().isEmpty()) {
+        String sanitized = content != null ? HtmlSanitizer.sanitize(content.trim()) : null;
+        if (sanitized == null || sanitized.isBlank()) {
             throw new IllegalArgumentException("Message content cannot be empty");
         }
+        if (sanitized.length() > 2000) {
+            throw new IllegalArgumentException("Message content cannot exceed 2000 characters");
+        }
+        ChatModerationHelper.validateSafeMessage(sanitized, contentModerationService);
 
         WishlistOfferMessage message = WishlistOfferMessage.builder()
                 .offer(offer)
                 .sender(currentUser)
-                .content(HtmlSanitizer.sanitize(content.trim()))
+                .content(sanitized)
+                .edited(false)
                 .build();
         WishlistOfferMessage saved = offerMessageRepository.save(message);
 
@@ -295,6 +307,48 @@ public class ItemWishlistService {
                 .stream()
                 .map(this::mapOfferMessageToDto)
                 .collect(Collectors.toList());
+    }
+
+    @Transactional
+    public WishlistOfferMessageDto editOfferMessage(Long messageId, String content, String userEmail) {
+        WishlistOfferMessage message = offerMessageRepository.findById(messageId)
+                .orElseThrow(() -> new IllegalArgumentException("Message not found with id: " + messageId));
+        User currentUser = userRepository.findByEmail(userEmail)
+                .orElseThrow(() -> new IllegalArgumentException("User not found: " + userEmail));
+
+        if (!message.getSender().getId().equals(currentUser.getId())) {
+            throw new AccessDeniedException("You can only edit your own messages");
+        }
+
+        String sanitized = content != null ? HtmlSanitizer.sanitize(content.trim()) : null;
+        if (sanitized == null || sanitized.isBlank()) {
+            throw new IllegalArgumentException("Message content cannot be empty");
+        }
+        if (sanitized.length() > 2000) {
+            throw new IllegalArgumentException("Message content cannot exceed 2000 characters");
+        }
+        ChatModerationHelper.validateSafeMessage(sanitized, contentModerationService);
+
+        message.setContent(sanitized);
+        message.setEdited(true);
+        message.setEditedAt(java.time.ZonedDateTime.now(java.time.ZoneId.of("Asia/Kolkata")).toLocalDateTime());
+
+        WishlistOfferMessage saved = offerMessageRepository.save(message);
+        return mapOfferMessageToDto(saved);
+    }
+
+    @Transactional
+    public void deleteOfferMessage(Long messageId, String userEmail) {
+        WishlistOfferMessage message = offerMessageRepository.findById(messageId)
+                .orElseThrow(() -> new IllegalArgumentException("Message not found with id: " + messageId));
+        User currentUser = userRepository.findByEmail(userEmail)
+                .orElseThrow(() -> new IllegalArgumentException("User not found: " + userEmail));
+
+        if (!message.getSender().getId().equals(currentUser.getId())) {
+            throw new AccessDeniedException("You can only delete your own messages");
+        }
+
+        offerMessageRepository.delete(message);
     }
 
     public WishlistResponseDto mapToDto(ItemWishlist w) {
@@ -336,7 +390,7 @@ public class ItemWishlistService {
                 .lenderId(o.getLender().getId())
                 .lenderName(o.getLender().getFullName())
                 .lenderPhone(null) // Protected: Never expose lender phone number in public feed
-                .message(o.getMessage())
+                .message(ChatModerationHelper.maskLegacyProfanity(o.getMessage()))
                 .createdAt(o.getCreatedAt())
                 .build();
     }
@@ -347,7 +401,9 @@ public class ItemWishlistService {
                 .offerId(m.getOffer().getId())
                 .senderId(m.getSender().getId())
                 .senderName(m.getSender().getFullName())
-                .content(m.getContent())
+                .content(ChatModerationHelper.maskLegacyProfanity(m.getContent()))
+                .edited(m.isEdited())
+                .editedAt(m.getEditedAt())
                 .createdAt(m.getCreatedAt())
                 .build();
     }

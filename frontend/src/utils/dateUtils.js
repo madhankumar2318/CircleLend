@@ -25,3 +25,19 @@ export const getLocalTodayIso = () => {
   const dd = String(now.getDate()).padStart(2, '0');
   return `${yyyy}-${mm}-${dd}`;
 };
+
+/**
+ * Formats chat timestamp cleanly in local 12-hour h:mm AM/PM format.
+ */
+export function formatChatTime(raw) {
+  if (!raw) return '';
+  const utc =
+    typeof raw === 'string' && !raw.endsWith('Z') && !/[+-]\d{2}:?\d{2}$/.test(raw)
+      ? `${raw}Z`
+      : raw;
+  const d = new Date(utc);
+  if (Number.isNaN(d.getTime())) return '';
+  const h = d.getHours();
+  const m = String(d.getMinutes()).padStart(2, '0');
+  return `${h % 12 || 12}:${m} ${h >= 12 ? 'PM' : 'AM'}`;
+}

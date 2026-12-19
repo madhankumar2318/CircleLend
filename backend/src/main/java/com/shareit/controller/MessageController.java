@@ -39,4 +39,22 @@ public class MessageController {
                 messageService.getMessagesByRequest(requestId, userDetails.getUsername())
         );
     }
+
+    @PutMapping("/{messageId}")
+    public ResponseEntity<MessageResponseDto> editMessage(
+            @PathVariable Long messageId,
+            @Valid @RequestBody MessageRequestDto dto,
+            @AuthenticationPrincipal UserDetails userDetails) {
+        return ResponseEntity.ok(
+                messageService.editMessage(messageId, dto, userDetails.getUsername())
+        );
+    }
+
+    @DeleteMapping("/{messageId}")
+    public ResponseEntity<Void> deleteMessage(
+            @PathVariable Long messageId,
+            @AuthenticationPrincipal UserDetails userDetails) {
+        messageService.deleteMessage(messageId, userDetails.getUsername());
+        return ResponseEntity.noContent().build();
+    }
 }

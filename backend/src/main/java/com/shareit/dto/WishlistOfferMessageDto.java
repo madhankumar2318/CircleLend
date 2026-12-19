@@ -17,5 +17,7 @@ public class WishlistOfferMessageDto {
     private Long senderId;
     private String senderName;
     private String content;
+    private boolean edited;
+    private LocalDateTime editedAt;
     private LocalDateTime createdAt;
 }
