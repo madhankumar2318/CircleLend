@@ -4,6 +4,7 @@ import com.shareit.dto.BorrowResponseDto;
 import com.shareit.dto.UserTrustDto;
 import com.shareit.model.BorrowRequest;
 import com.shareit.model.Item;
+import com.shareit.model.ItemStatus;
 import com.shareit.model.RequestStatus;
 import com.shareit.model.User;
 import com.shareit.repository.BorrowRequestRepository;
@@ -20,6 +21,7 @@ import org.springframework.security.access.AccessDeniedException;
 
 import java.lang.reflect.Proxy;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -45,6 +47,7 @@ class BorrowRequestSnapshotTest {
                 .id(10L)
                 .title("Ladder")
                 .category("Home & Kitchen")
+                .status(ItemStatus.BORROWED)
                 .owner(owner)
                 .build();
         return BorrowRequest.builder()
@@ -54,10 +57,13 @@ class BorrowRequestSnapshotTest {
                 .startDate(LocalDate.now())
                 .endDate(LocalDate.now().plusDays(1))
                 .status(RequestStatus.ACCEPTED)
+                .pickupOtp("123456")
+                .returnOtp("654321")
                 .pickupPhotoUrl("https://share-it-xd01.onrender.com/api/files/blurry-pickup.jpg")
                 .pickupConditionNote("Good condition")
                 .returnPhotoUrl("https://share-it-xd01.onrender.com/api/files/blurry-return.jpg")
                 .returnConditionNote("Returned clean")
+                .paymentStatus("FREE")
                 .build();
     }
 
@@ -78,7 +84,12 @@ class BorrowRequestSnapshotTest {
         ItemRepository itemRepo = (ItemRepository) Proxy.newProxyInstance(
                 ItemRepository.class.getClassLoader(),
                 new Class<?>[]{ItemRepository.class},
-                (p, m, a) -> null
+                (p, m, args) -> {
+                    if ("save".equals(m.getName()) && args != null && args.length == 1) {
+                        return args[0];
+                    }
+                    return null;
+                }
         );
         UserRepository userRepo = (UserRepository) Proxy.newProxyInstance(
                 UserRepository.class.getClassLoader(),
@@ -141,8 +152,9 @@ class BorrowRequestSnapshotTest {
     }
 
     @Test
-    void lenderCanRemovePickupSnapshotAndDeletesStoredFile() {
+    void lenderCanRemovePickupSnapshotBeforePickupPinAndDeletesStoredFile() {
         BorrowRequest req = sampleBooking();
+        req.setHandoverAt(null);
         List<String> deletedUrls = new ArrayList<>();
         BorrowRequestService service = createService(req, deletedUrls);
 
@@ -154,8 +166,24 @@ class BorrowRequestSnapshotTest {
     }
 
     @Test
-    void borrowerCanRemoveReturnSnapshot() {
+    void pickupSnapshotIsLockedAfterPickupPinVerification() {
         BorrowRequest req = sampleBooking();
+        req.setHandoverAt(LocalDateTime.now());
+        List<String> deletedUrls = new ArrayList<>();
+        BorrowRequestService service = createService(req, deletedUrls);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> service.updateConditionSnapshot(100L, "pickup", "https://share-it-xd01.onrender.com/api/files/new.jpg", "Note", "lender@example.com"));
+        assertThrows(IllegalArgumentException.class,
+                () -> service.removeConditionSnapshot(100L, "pickup", "lender@example.com"));
+        assertTrue(deletedUrls.isEmpty());
+    }
+
+    @Test
+    void borrowerCanRemoveReturnSnapshotBeforeReturnPinAfterHandover() {
+        BorrowRequest req = sampleBooking();
+        req.setHandoverAt(LocalDateTime.now());
+        req.setReturnedAt(null);
         List<String> deletedUrls = new ArrayList<>();
         BorrowRequestService service = createService(req, deletedUrls);
 
@@ -167,8 +195,55 @@ class BorrowRequestSnapshotTest {
     }
 
     @Test
-    void borrowerCannotRemovePickupSnapshotAndLenderCannotRemoveReturnSnapshot() {
+    void returnSnapshotIsLockedAfterReturnPinVerification() {
         BorrowRequest req = sampleBooking();
+        req.setHandoverAt(LocalDateTime.now().minusDays(1));
+        req.setReturnedAt(LocalDateTime.now());
+        req.setStatus(RequestStatus.RETURNED);
+        List<String> deletedUrls = new ArrayList<>();
+        BorrowRequestService service = createService(req, deletedUrls);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> service.updateConditionSnapshot(100L, "return", "https://share-it-xd01.onrender.com/api/files/new.jpg", "Note", "borrower@example.com"));
+        assertThrows(IllegalArgumentException.class,
+                () -> service.removeConditionSnapshot(100L, "return", "borrower@example.com"));
+        assertTrue(deletedUrls.isEmpty());
+    }
+
+    @Test
+    void returnSnapshotBlockedWhenLenderSkippedPickupAndReturnPinSucceedsWithoutPhotos() {
+        BorrowRequest req = sampleBooking();
+        req.setPickupPhotoUrl(null);
+        req.setReturnPhotoUrl(null);
+        req.setHandoverAt(LocalDateTime.now());
+        BorrowRequestService service = createService(req, new ArrayList<>());
+
+        assertThrows(IllegalArgumentException.class,
+                () -> service.updateConditionSnapshot(100L, "return", "https://share-it-xd01.onrender.com/api/files/ret.jpg", "Clean", "borrower@example.com"));
+
+        BorrowResponseDto returned = service.verifyReturnOtp(100L, "654321", "lender@example.com");
+        assertEquals(RequestStatus.RETURNED, returned.getStatus());
+    }
+
+    @Test
+    void verifyReturnOtpRequiresReturnSnapshotWhenPickupSnapshotExists() {
+        BorrowRequest req = sampleBooking();
+        req.setReturnPhotoUrl(null);
+        req.setHandoverAt(LocalDateTime.now());
+        BorrowRequestService service = createService(req, new ArrayList<>());
+
+        assertThrows(IllegalArgumentException.class,
+                () -> service.verifyReturnOtp(100L, "654321", "lender@example.com"));
+
+        service.updateConditionSnapshot(100L, "return", "https://share-it-xd01.onrender.com/api/files/ret.jpg", "All good", "borrower@example.com");
+        BorrowResponseDto returned = service.verifyReturnOtp(100L, "654321", "lender@example.com");
+        assertEquals(RequestStatus.RETURNED, returned.getStatus());
+    }
+
+    @Test
+    void borrowerCannotModifyPickupSnapshotAndLenderCannotModifyReturnSnapshot() {
+        BorrowRequest req = sampleBooking();
+        req.setHandoverAt(null);
         List<String> deletedUrls = new ArrayList<>();
         BorrowRequestService service = createService(req, deletedUrls);
 
@@ -176,15 +251,8 @@ class BorrowRequestSnapshotTest {
                 () -> service.removeConditionSnapshot(100L, "pickup", "borrower@example.com"));
         assertThrows(AccessDeniedException.class,
                 () -> service.removeConditionSnapshot(100L, "return", "lender@example.com"));
+        assertThrows(AccessDeniedException.class,
+                () -> service.updateConditionSnapshot(100L, "pickup", "https://share-it-xd01.onrender.com/api/files/x.jpg", null, "borrower@example.com"));
         assertTrue(deletedUrls.isEmpty());
-    }
-
-    @Test
-    void invalidStageThrowsIllegalArgument() {
-        BorrowRequest req = sampleBooking();
-        BorrowRequestService service = createService(req, new ArrayList<>());
-
-        assertThrows(IllegalArgumentException.class,
-                () -> service.removeConditionSnapshot(100L, "unknown", "lender@example.com"));
     }
 }

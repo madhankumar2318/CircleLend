@@ -12,7 +12,8 @@ import {
   Loader2,
   Eye,
   Info,
-  Trash2
+  Trash2,
+  Lock
 } from 'lucide-react';
 import api from '../services/api';
 import { useToast } from '../context/ToastContext';
@@ -57,7 +58,10 @@ const ConditionProofModal = ({
   } = request;
 
   const isOwner = currentUser?.id === ownerId;
+  const isHandedOver = Boolean(handoverAt);
   const isReturned = status === 'RETURNED' || !!returnedAt;
+  const canEditPickup = isOwner && status === 'ACCEPTED' && !isHandedOver && !isReturned;
+  const canEditReturn = !isOwner && status === 'ACCEPTED' && isHandedOver && !isReturned && Boolean(pickupPhotoUrl);
   const isRefundSettled = paymentStatus === 'REFUND_SETTLED';
   const effectiveRefund = refundAmount != null ? refundAmount : securityDeposit;
 
@@ -327,17 +331,23 @@ const ConditionProofModal = ({
                       Click to Inspect Full Photo
                     </button>
                   </>
+                ) : isHandedOver ? (
+                  <div className="text-center p-4 space-y-2 text-gray-400 dark:text-gray-500">
+                    <Camera className="w-8 h-8 mx-auto opacity-40" />
+                    <p className="text-xs font-semibold">Skipped at pickup</p>
+                    <p className="text-[10px]">Lender handed over without a pickup snapshot</p>
+                  </div>
                 ) : (
                   <div className="text-center p-4 space-y-2 text-gray-400 dark:text-gray-500">
                     <Camera className="w-8 h-8 mx-auto opacity-50" />
                     <p className="text-xs font-semibold">No pickup photo captured yet</p>
-                    <p className="text-[10px]">Take a snapshot to document pre-existing condition</p>
+                    <p className="text-[10px]">Optional: capture before entering Pickup PIN</p>
                   </div>
                 )}
               </div>
 
               {/* Remarks */}
-              {editingNoteStage === 'pickup' ? (
+              {editingNoteStage === 'pickup' && canEditPickup ? (
                 <div className="space-y-2">
                   <textarea
                     rows={2}
@@ -369,16 +379,18 @@ const ConditionProofModal = ({
                     <span className="text-[10px] font-bold text-gray-400 uppercase">
                       Pickup Condition Remarks
                     </span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setPickupNoteInput(pickupConditionNote || '');
-                        setEditingNoteStage('pickup');
-                      }}
-                      className="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold hover:underline"
-                    >
-                      {pickupConditionNote ? 'Edit' : '+ Add Note'}
-                    </button>
+                    {canEditPickup && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPickupNoteInput(pickupConditionNote || '');
+                          setEditingNoteStage('pickup');
+                        }}
+                        className="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold hover:underline"
+                      >
+                        {pickupConditionNote ? 'Edit' : '+ Add Note'}
+                      </button>
+                    )}
                   </div>
                   {pickupConditionNote ? (
                     <p className="text-gray-700 dark:text-gray-300 italic">
@@ -386,16 +398,16 @@ const ConditionProofModal = ({
                     </p>
                   ) : (
                     <p className="text-[11px] text-gray-400 italic">
-                      No remarks added yet.
+                      No remarks added.
                     </p>
                   )}
                 </div>
               )}
             </div>
 
-            {/* Upload / Replace / Remove Action — Lender only */}
+            {/* Upload / Replace / Remove Action — Lender only, strictly BEFORE Pickup PIN */}
             <div className="pt-2">
-              {isOwner ? (
+              {canEditPickup ? (
                 <div className="flex items-center gap-2">
                   <label
                     className={`inline-flex items-center justify-center gap-1.5 flex-1 py-2 px-3 bg-white dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 rounded-xl text-xs font-semibold cursor-pointer transition ${
@@ -440,9 +452,18 @@ const ConditionProofModal = ({
                     </button>
                   )}
                 </div>
+              ) : isHandedOver && pickupPhotoUrl ? (
+                <div className="inline-flex items-center justify-center gap-1.5 w-full py-2 px-3 rounded-xl bg-emerald-100/70 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800/60 text-[11px] font-semibold text-emerald-800 dark:text-emerald-300">
+                  <Lock className="w-3.5 h-3.5 shrink-0" />
+                  <span>Locked after Pickup PIN verification</span>
+                </div>
+              ) : isHandedOver ? (
+                <p className="text-[11px] text-center text-slate-500 dark:text-slate-400 py-1.5">
+                  No pickup snapshot was recorded before Pickup PIN.
+                </p>
               ) : (
                 <p className="text-[11px] text-center text-slate-500 dark:text-slate-400 py-1.5">
-                  Pickup snapshot is uploaded by the Lender.
+                  Pickup snapshot can be uploaded by the Lender before Pickup PIN.
                 </p>
               )}
             </div>
@@ -490,27 +511,46 @@ const ConditionProofModal = ({
                       Click to Inspect Full Photo
                     </button>
                   </>
-                ) : returnedAt ? (
-                  <div className="text-center p-4 space-y-2 text-gray-400 dark:text-gray-500">
-                    <Camera className="w-8 h-8 mx-auto opacity-50" />
-                    <p className="text-xs font-semibold">No return photo captured yet</p>
-                    <p className="text-[10px]">Snap return state to conclude handover</p>
-                  </div>
-                ) : (
+                ) : !isHandedOver ? (
                   <div className="text-center p-4 space-y-2 text-gray-400 dark:text-gray-500">
                     <Clock className="w-8 h-8 mx-auto text-amber-500 opacity-60" />
                     <p className="text-xs font-semibold text-gray-600 dark:text-gray-300">
-                      Item currently in use
+                      Awaiting Pickup Handover
                     </p>
                     <p className="text-[10px]">
-                      Take snapshot upon return for deposit release
+                      Opens during return handover if Lender records a pickup photo
+                    </p>
+                  </div>
+                ) : !pickupPhotoUrl ? (
+                  <div className="text-center p-4 space-y-2 text-gray-400 dark:text-gray-500">
+                    <ShieldCheck className="w-8 h-8 mx-auto opacity-40" />
+                    <p className="text-xs font-semibold text-gray-600 dark:text-gray-300">
+                      No return snapshot needed
+                    </p>
+                    <p className="text-[10px]">
+                      Skipped at pickup — no before/after proof required
+                    </p>
+                  </div>
+                ) : returnedAt ? (
+                  <div className="text-center p-4 space-y-2 text-gray-400 dark:text-gray-500">
+                    <Camera className="w-8 h-8 mx-auto opacity-50" />
+                    <p className="text-xs font-semibold">No return photo recorded</p>
+                  </div>
+                ) : (
+                  <div className="text-center p-4 space-y-2 text-gray-400 dark:text-gray-500">
+                    <Camera className="w-8 h-8 mx-auto text-blue-500 opacity-70" />
+                    <p className="text-xs font-semibold text-gray-600 dark:text-gray-300">
+                      Return snapshot required
+                    </p>
+                    <p className="text-[10px]">
+                      Borrower must upload before Lender enters Return PIN
                     </p>
                   </div>
                 )}
               </div>
 
               {/* Remarks */}
-              {editingNoteStage === 'return' ? (
+              {editingNoteStage === 'return' && canEditReturn ? (
                 <div className="space-y-2">
                   <textarea
                     rows={2}
@@ -542,16 +582,18 @@ const ConditionProofModal = ({
                     <span className="text-[10px] font-bold text-gray-400 uppercase">
                       Return Condition Remarks
                     </span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setReturnNoteInput(returnConditionNote || '');
-                        setEditingNoteStage('return');
-                      }}
-                      className="text-[10px] text-blue-600 dark:text-blue-400 font-semibold hover:underline"
-                    >
-                      {returnConditionNote ? 'Edit' : '+ Add Note'}
-                    </button>
+                    {canEditReturn && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setReturnNoteInput(returnConditionNote || '');
+                          setEditingNoteStage('return');
+                        }}
+                        className="text-[10px] text-blue-600 dark:text-blue-400 font-semibold hover:underline"
+                      >
+                        {returnConditionNote ? 'Edit' : '+ Add Note'}
+                      </button>
+                    )}
                   </div>
                   {returnConditionNote ? (
                     <p className="text-gray-700 dark:text-gray-300 italic">
@@ -561,69 +603,78 @@ const ConditionProofModal = ({
                     <p className="text-[11px] text-gray-400 italic">
                       {returnedAt
                         ? 'No special remarks recorded at return.'
-                        : 'Remarks will be recorded at return verification.'}
+                        : !isHandedOver || !pickupPhotoUrl
+                        ? 'Not required unless a pickup snapshot is recorded.'
+                        : 'Remarks can be added before Return PIN.'}
                     </p>
                   )}
                 </div>
               )}
             </div>
 
-            {/* Upload / Replace / Remove Action — Borrower only, and only after Pickup Snapshot is uploaded */}
+            {/* Upload / Replace / Remove Action — Borrower only, after Pickup PIN & before Return PIN, and only when Pickup Snapshot exists */}
             <div className="pt-2">
-              {!isOwner ? (
-                pickupPhotoUrl ? (
-                  <div className="flex items-center gap-2">
-                    <label
-                      className={`inline-flex items-center justify-center gap-1.5 flex-1 py-2 px-3 bg-white dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-blue-950/40 border border-blue-300 dark:border-blue-800 text-blue-700 dark:text-blue-300 rounded-xl text-xs font-semibold cursor-pointer transition ${
-                        removingStage !== null ? 'opacity-50 pointer-events-none' : ''
-                      }`}
-                    >
-                      {uploadingStage === 'return' ? (
-                        <>
-                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                          Uploading...
-                        </>
-                      ) : (
-                        <>
-                          <Upload className="w-3.5 h-3.5" />
-                          {returnPhotoUrl ? 'Update Return Photo' : 'Upload Return Photo'}
-                        </>
-                      )}
-                      <input
-                        type="file"
-                        accept="image/*"
-                        capture="environment"
-                        className="hidden"
-                        onChange={(e) => handleFileUpload(e, 'return')}
-                        disabled={uploadingStage !== null || removingStage !== null}
-                      />
-                    </label>
-                    {returnPhotoUrl && (
-                      <button
-                        type="button"
-                        onClick={() => handleRemovePhoto('return')}
-                        disabled={uploadingStage !== null || removingStage !== null}
-                        aria-label="Remove return snapshot"
-                        title="Remove blurry or unwanted photo"
-                        className="inline-flex items-center justify-center gap-1.5 py-2 px-3 bg-white dark:bg-slate-800 hover:bg-rose-50 dark:hover:bg-rose-950/40 border border-rose-300 dark:border-rose-800/80 text-rose-600 dark:text-rose-400 rounded-xl text-xs font-semibold transition disabled:opacity-50 cursor-pointer shrink-0"
-                      >
-                        {removingStage === 'return' ? (
-                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                        ) : (
-                          <Trash2 className="w-3.5 h-3.5" />
-                        )}
-                        <span>{removingStage === 'return' ? 'Removing...' : 'Remove'}</span>
-                      </button>
+              {canEditReturn ? (
+                <div className="flex items-center gap-2">
+                  <label
+                    className={`inline-flex items-center justify-center gap-1.5 flex-1 py-2 px-3 bg-white dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-blue-950/40 border border-blue-300 dark:border-blue-800 text-blue-700 dark:text-blue-300 rounded-xl text-xs font-semibold cursor-pointer transition ${
+                      removingStage !== null ? 'opacity-50 pointer-events-none' : ''
+                    }`}
+                  >
+                    {uploadingStage === 'return' ? (
+                      <>
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        Uploading...
+                      </>
+                    ) : (
+                      <>
+                        <Upload className="w-3.5 h-3.5" />
+                        {returnPhotoUrl ? 'Update Return Photo' : 'Upload Return Photo'}
+                      </>
                     )}
-                  </div>
-                ) : (
-                  <p className="text-[11px] text-center text-amber-600 dark:text-amber-400 py-1.5 font-medium">
-                    Waiting for Lender&apos;s Pickup Snapshot first.
-                  </p>
-                )
-              ) : (
+                    <input
+                      type="file"
+                      accept="image/*"
+                      capture="environment"
+                      className="hidden"
+                      onChange={(e) => handleFileUpload(e, 'return')}
+                      disabled={uploadingStage !== null || removingStage !== null}
+                    />
+                  </label>
+                  {returnPhotoUrl && (
+                    <button
+                      type="button"
+                      onClick={() => handleRemovePhoto('return')}
+                      disabled={uploadingStage !== null || removingStage !== null}
+                      aria-label="Remove return snapshot"
+                      title="Remove blurry or unwanted photo"
+                      className="inline-flex items-center justify-center gap-1.5 py-2 px-3 bg-white dark:bg-slate-800 hover:bg-rose-50 dark:hover:bg-rose-950/40 border border-rose-300 dark:border-rose-800/80 text-rose-600 dark:text-rose-400 rounded-xl text-xs font-semibold transition disabled:opacity-50 cursor-pointer shrink-0"
+                    >
+                      {removingStage === 'return' ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Trash2 className="w-3.5 h-3.5" />
+                      )}
+                      <span>{removingStage === 'return' ? 'Removing...' : 'Remove'}</span>
+                    </button>
+                  )}
+                </div>
+              ) : isReturned && returnPhotoUrl ? (
+                <div className="inline-flex items-center justify-center gap-1.5 w-full py-2 px-3 rounded-xl bg-blue-100/70 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800/60 text-[11px] font-semibold text-blue-800 dark:text-blue-300">
+                  <Lock className="w-3.5 h-3.5 shrink-0" />
+                  <span>Locked after Return PIN verification</span>
+                </div>
+              ) : !isHandedOver ? (
                 <p className="text-[11px] text-center text-slate-500 dark:text-slate-400 py-1.5">
-                  Return snapshot is uploaded by the Borrower.
+                  Waiting for Pickup handover first.
+                </p>
+              ) : !pickupPhotoUrl ? (
+                <p className="text-[11px] text-center text-slate-500 dark:text-slate-400 py-1.5">
+                  No return snapshot required (Lender skipped pickup photo).
+                </p>
+              ) : (
+                <p className="text-[11px] text-center text-amber-600 dark:text-amber-400 py-1.5 font-medium">
+                  Return snapshot must be uploaded by the Borrower before Return PIN.
                 </p>
               )}
             </div>

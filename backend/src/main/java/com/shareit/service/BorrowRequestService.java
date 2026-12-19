@@ -456,6 +456,13 @@ public class BorrowRequestService {
             throw new IllegalArgumentException("Pickup handover PIN must be verified before confirming return.");
         }
 
+        boolean hasPickupSnapshot = request.getPickupPhotoUrl() != null && !request.getPickupPhotoUrl().isBlank();
+        boolean hasReturnSnapshot = (request.getReturnPhotoUrl() != null && !request.getReturnPhotoUrl().isBlank())
+                || (photoUrl != null && !photoUrl.trim().isEmpty());
+        if (hasPickupSnapshot && !hasReturnSnapshot) {
+            throw new IllegalArgumentException("Return Snapshot is required before verifying Return PIN because a Pickup Snapshot was recorded.");
+        }
+
         // 1. Check if return security lockout is active
         if (request.getReturnLockoutUntil() != null) {
             if (java.time.LocalDateTime.now().isBefore(request.getReturnLockoutUntil())) {
@@ -901,25 +908,50 @@ public class BorrowRequestService {
             throw new AccessDeniedException("Only the lender or borrower can attach condition snapshots");
         }
 
+        if (request.getStatus() != RequestStatus.ACCEPTED) {
+            throw new IllegalArgumentException("Condition snapshots can only be updated for accepted bookings");
+        }
+
         String replacedPhotoUrl = null;
+        boolean attachedPhoto = false;
         if ("pickup".equalsIgnoreCase(stage)) {
+            if (!isOwner) {
+                throw new AccessDeniedException("Only the lender can update the pickup snapshot");
+            }
+            if (request.getHandoverAt() != null) {
+                throw new IllegalArgumentException("Pickup snapshot is locked after Pickup PIN verification");
+            }
             if (photoUrl != null && !photoUrl.trim().isEmpty()) {
                 String nextUrl = photoUrl.trim();
                 if (request.getPickupPhotoUrl() != null && !request.getPickupPhotoUrl().equals(nextUrl)) {
                     replacedPhotoUrl = request.getPickupPhotoUrl();
                 }
                 request.setPickupPhotoUrl(nextUrl);
+                attachedPhoto = true;
             }
             if (conditionNote != null && !conditionNote.trim().isEmpty()) {
                 request.setPickupConditionNote(HtmlSanitizer.sanitize(conditionNote));
             }
         } else if ("return".equalsIgnoreCase(stage)) {
+            if (!isBorrower) {
+                throw new AccessDeniedException("Only the borrower can update the return snapshot");
+            }
+            if (request.getHandoverAt() == null) {
+                throw new IllegalArgumentException("Pickup handover PIN must be verified before uploading a return snapshot");
+            }
+            if (request.getReturnedAt() != null || request.getStatus() == RequestStatus.RETURNED) {
+                throw new IllegalArgumentException("Return snapshot is locked after Return PIN verification");
+            }
+            if (request.getPickupPhotoUrl() == null || request.getPickupPhotoUrl().isBlank()) {
+                throw new IllegalArgumentException("Return snapshot is not required because no pickup snapshot was recorded");
+            }
             if (photoUrl != null && !photoUrl.trim().isEmpty()) {
                 String nextUrl = photoUrl.trim();
                 if (request.getReturnPhotoUrl() != null && !request.getReturnPhotoUrl().equals(nextUrl)) {
                     replacedPhotoUrl = request.getReturnPhotoUrl();
                 }
                 request.setReturnPhotoUrl(nextUrl);
+                attachedPhoto = true;
             }
             if (conditionNote != null && !conditionNote.trim().isEmpty()) {
                 request.setReturnConditionNote(HtmlSanitizer.sanitize(conditionNote));
@@ -938,18 +970,20 @@ public class BorrowRequestService {
                 "BorrowRequest",
                 saved.getId(),
                 userEmail,
-                (isOwner ? "Lender " : "Borrower ") + currentUser.getFullName() + " attached " + stage + " condition snapshot"
+                (isOwner ? "Lender " : "Borrower ") + currentUser.getFullName() + " updated " + stage + " condition snapshot"
         );
 
-        // Notify other party
-        User recipient = isOwner ? request.getBorrower() : request.getItem().getOwner();
-        notificationService.sendNotification(
-                recipient,
-                "📸 Condition Snapshot Recorded",
-                currentUser.getFullName() + " attached a " + stage + " condition snapshot for \"" + request.getItem().getTitle() + "\".",
-                "CONDITION_SNAPSHOT",
-                "/dashboard"
-        );
+        // Notify other party when a photo snapshot is attached
+        if (attachedPhoto) {
+            User recipient = isOwner ? request.getBorrower() : request.getItem().getOwner();
+            notificationService.sendNotification(
+                    recipient,
+                    "📸 Condition Snapshot Recorded",
+                    currentUser.getFullName() + " attached a " + stage + " condition snapshot for \"" + request.getItem().getTitle() + "\".",
+                    "CONDITION_SNAPSHOT",
+                    "/dashboard"
+            );
+        }
 
         return mapToDto(saved, isBorrower);
     }
@@ -974,11 +1008,17 @@ public class BorrowRequestService {
             if (!isOwner) {
                 throw new AccessDeniedException("Only the lender can remove the pickup snapshot");
             }
+            if (request.getHandoverAt() != null) {
+                throw new IllegalArgumentException("Pickup snapshot is locked after Pickup PIN verification");
+            }
             removedPhotoUrl = request.getPickupPhotoUrl();
             request.setPickupPhotoUrl(null);
         } else if ("return".equalsIgnoreCase(stage)) {
             if (!isBorrower) {
                 throw new AccessDeniedException("Only the borrower can remove the return snapshot");
+            }
+            if (request.getReturnedAt() != null || request.getStatus() == RequestStatus.RETURNED) {
+                throw new IllegalArgumentException("Return snapshot is locked after Return PIN verification");
             }
             removedPhotoUrl = request.getReturnPhotoUrl();
             request.setReturnPhotoUrl(null);

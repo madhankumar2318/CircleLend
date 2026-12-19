@@ -1014,8 +1014,8 @@ const Dashboard = () => {
 
                     {/* Lender Action Buttons */}
                     <div className="flex flex-wrap md:grid md:grid-cols-2 items-center gap-2 w-full md:w-auto shrink-0">
-                      {/* Condition Snapshots Button: active bookings, or returned bookings that have uploaded photos */}
-                      {(((req.status !== 'RETURNED' && !req.returnedAt) && (req.status === 'ACCEPTED' || req.status === 'BORROWED' || req.handoverAt)) || req.pickupPhotoUrl || req.returnPhotoUrl) && (
+                      {/* Condition Snapshots Button: before Pickup PIN (optional) or whenever snapshots exist */}
+                      {((req.status === 'ACCEPTED' && !req.handoverAt) || Boolean(req.pickupPhotoUrl) || Boolean(req.returnPhotoUrl)) && (
                         <button
                           onClick={() => setSelectedProofRequest(req)}
                           className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold transition border ${
@@ -1537,8 +1537,8 @@ const Dashboard = () => {
 
                   {/* Borrower Action Button */}
                   <div className="flex flex-wrap items-center gap-2 w-full md:w-auto justify-start md:justify-end">
-                    {/* Condition Snapshots Button: active bookings, or returned bookings that have uploaded photos */}
-                    {(((req.status !== 'RETURNED' && !req.returnedAt) && (req.status === 'ACCEPTED' || req.status === 'BORROWED' || req.handoverAt)) || req.pickupPhotoUrl || req.returnPhotoUrl) && (
+                    {/* Condition Snapshots Button: before Pickup PIN (optional) or whenever snapshots exist */}
+                    {((req.status === 'ACCEPTED' && !req.handoverAt) || Boolean(req.pickupPhotoUrl) || Boolean(req.returnPhotoUrl)) && (
                       <button
                         onClick={() => setSelectedProofRequest(req)}
                         className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold transition border ${
