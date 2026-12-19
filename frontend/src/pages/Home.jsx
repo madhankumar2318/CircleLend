@@ -557,7 +557,7 @@ const Home = () => {
         </div>
 
         {/* Category Pills & "Available Today" Filter Chip */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-0.5 scrollbar-none">
+        <div className="flex items-center gap-2 overflow-x-auto py-1 px-0.5 scrollbar-none touch-pan-x">
           {/* 🟢 "Available Today" Quick Filter Chip */}
           <button
             type="button"
