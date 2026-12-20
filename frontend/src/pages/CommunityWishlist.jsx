@@ -11,6 +11,7 @@ import {
   Sparkles,
   Search,
   MapPin,
+  PlusCircle,
   CheckCircle2,
   Trash2,
   HandHeart,
@@ -226,13 +227,23 @@ const CommunityWishlist = () => {
               className="w-full pl-11 pr-4 py-3 rounded-2xl border border-gray-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs focus:ring-2 focus:ring-emerald-500 outline-none text-sm text-gray-800 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500"
             />
           </div>
-          <button
-            type="submit"
-            className="px-6 py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-2xl shadow-xs transition text-sm flex items-center justify-center gap-2"
-          >
-            <Search className="w-4 h-4 sm:hidden" />
-            <span>Search</span>
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="submit"
+              className="flex-1 sm:flex-initial px-6 py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-2xl shadow-xs transition text-sm flex items-center justify-center gap-2 whitespace-nowrap"
+            >
+              <Search className="w-4 h-4 sm:hidden" />
+              <span>Search</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleCreateClick}
+              className="flex-1 sm:flex-initial px-5 py-3 bg-slate-900 dark:bg-emerald-950/70 hover:bg-slate-800 dark:hover:bg-emerald-900/70 text-white dark:text-emerald-300 border border-slate-700 dark:border-emerald-700/70 font-semibold rounded-2xl shadow-xs transition text-sm flex items-center justify-center gap-2 whitespace-nowrap"
+            >
+              <PlusCircle className="w-4 h-4 text-emerald-400 shrink-0" />
+              <span>Post a Request</span>
+            </button>
+          </div>
         </form>
 
         {/* Category Pills */}
