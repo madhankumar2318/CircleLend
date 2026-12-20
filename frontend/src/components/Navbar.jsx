@@ -230,7 +230,7 @@ const Navbar = () => {
                         : 'text-gray-600 dark:text-gray-300 hover:text-emerald-600 dark:hover:text-emerald-400'
                     }`}
                   >
-                    <PlusCircle className={`w-4 h-4 ${isAddItem ? 'text-emerald-600' : 'text-gray-500 dark:text-gray-400'}`} />
+                    <PlusCircle className={`w-4 h-4 ${isAddItem ? 'text-emerald-600 dark:text-emerald-400' : 'text-gray-500 dark:text-gray-400'}`} />
                     {t('listAnItem')}
                   </Link>
 
@@ -242,7 +242,7 @@ const Navbar = () => {
                         : 'text-gray-600 dark:text-gray-300 hover:text-emerald-600 dark:hover:text-emerald-400'
                     }`}
                   >
-                    <LayoutDashboard className={`w-4 h-4 ${isDashboard ? 'text-emerald-600' : 'text-gray-500 dark:text-gray-400'}`} />
+                    <LayoutDashboard className={`w-4 h-4 ${isDashboard ? 'text-emerald-600 dark:text-emerald-400' : 'text-gray-500 dark:text-gray-400'}`} />
                     {t('dashboard')}
                   </Link>
 
@@ -402,87 +402,40 @@ const Navbar = () => {
           aria-label="Mobile Navigation Bar"
           className="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/95 dark:bg-slate-950/95 backdrop-blur-md border-t border-gray-200 dark:border-slate-800 px-2 py-1 shadow-[0_-4px_20px_rgba(0,0,0,0.06)] dark:shadow-[0_-4px_20px_rgba(0,0,0,0.3)]"
         >
-          <div className={`grid ${isAuthenticated ? 'grid-cols-4' : 'grid-cols-3'} items-center h-14 max-w-md mx-auto`}>
-            {/* 1. Browse */}
-            <Link
-              to="/"
-              className={`flex flex-col items-center justify-center h-full transition ${
-                isBrowse
-                  ? 'text-emerald-600 dark:text-emerald-400 font-bold'
-                  : 'text-gray-500 dark:text-gray-400 hover:text-emerald-600 dark:hover:text-emerald-400'
-              }`}
-            >
-              <div className="h-6 flex items-center justify-center">
-                <Compass className={`w-5 h-5 ${isBrowse ? 'stroke-[2.5]' : 'stroke-[1.8]'}`} />
+          {(() => {
+            const mobileNavItems = [
+              { to: '/', label: t('browse'), active: isBrowse, Icon: Compass },
+              { to: '/wishlist', label: t('wishlist'), active: isWishlist, Icon: Sparkles },
+              ...(isAuthenticated
+                ? [
+                    { to: '/add-item', label: t('listAnItem'), active: isAddItem, Icon: PlusCircle },
+                    { to: '/dashboard', label: t('dashboard'), active: isDashboard, Icon: LayoutDashboard },
+                  ]
+                : [{ to: '/login', label: t('logIn'), active: false, Icon: LogIn }]),
+            ];
+
+            return (
+              <div className={`grid ${isAuthenticated ? 'grid-cols-4' : 'grid-cols-3'} items-center h-14 max-w-md mx-auto`}>
+                {mobileNavItems.map(({ to, label, active, Icon }) => (
+                  <Link
+                    key={to}
+                    to={to}
+                    aria-current={active ? 'page' : undefined}
+                    className={`flex flex-col items-center justify-center h-full transition active:scale-95 ${
+                      active
+                        ? 'text-emerald-600 dark:text-emerald-400 font-semibold'
+                        : 'text-gray-500 dark:text-gray-400'
+                    }`}
+                  >
+                    <div className="h-6 flex items-center justify-center">
+                      <Icon className={`w-5 h-5 ${active ? 'stroke-[2.5]' : 'stroke-[1.8]'}`} />
+                    </div>
+                    <span className={`text-[10px] mt-1 tracking-tight leading-none ${active ? 'font-semibold' : 'font-medium'}`}>{label}</span>
+                  </Link>
+                ))}
               </div>
-              <span className="text-[10px] mt-1 tracking-tight font-medium leading-none">{t('browse')}</span>
-            </Link>
-
-            {/* 2. Wishlist */}
-            <Link
-              to="/wishlist"
-              className={`flex flex-col items-center justify-center h-full transition ${
-                isWishlist
-                  ? 'text-emerald-600 dark:text-emerald-400 font-bold'
-                  : 'text-gray-500 dark:text-gray-400 hover:text-emerald-600 dark:hover:text-emerald-400'
-              }`}
-            >
-              <div className="h-6 flex items-center justify-center">
-                <Sparkles className={`w-5 h-5 ${isWishlist ? 'stroke-[2.5]' : 'stroke-[1.8]'}`} />
-              </div>
-              <span className="text-[10px] mt-1 tracking-tight font-medium leading-none">{t('wishlist')}</span>
-            </Link>
-
-            {/* 3. List an Item - Symmetrical, vertically and horizontally centered with identical text baseline */}
-            {isAuthenticated && (
-              <Link
-                to="/add-item"
-                className={`flex flex-col items-center justify-center h-full transition group ${
-                  isAddItem
-                    ? 'text-emerald-600 dark:text-emerald-400 font-bold'
-                    : 'text-gray-500 dark:text-gray-400 hover:text-emerald-600 dark:hover:text-emerald-400'
-                }`}
-              >
-                <div className="h-6 flex items-center justify-center">
-                  <div className={`w-6 h-6 rounded-full flex items-center justify-center transition ${
-                    isAddItem
-                      ? 'bg-emerald-600 text-white shadow-xs'
-                      : 'bg-emerald-100 dark:bg-emerald-950/70 text-emerald-600 dark:text-emerald-400 group-hover:bg-emerald-600 group-hover:text-white'
-                  }`}>
-                    <PlusCircle className="w-4 h-4 stroke-[2.4]" />
-                  </div>
-                </div>
-                <span className="text-[10px] mt-1 tracking-tight font-semibold leading-none">{t('listAnItem')}</span>
-              </Link>
-            )}
-
-            {/* 4. Dashboard (when authenticated) OR Log In (when not) */}
-            {isAuthenticated ? (
-              <Link
-                to="/dashboard"
-                className={`flex flex-col items-center justify-center h-full transition ${
-                  isDashboard
-                    ? 'text-emerald-600 dark:text-emerald-400 font-bold'
-                    : 'text-gray-500 dark:text-gray-400 hover:text-emerald-600 dark:hover:text-emerald-400'
-                }`}
-              >
-                <div className="h-6 flex items-center justify-center">
-                  <LayoutDashboard className={`w-5 h-5 ${isDashboard ? 'stroke-[2.5]' : 'stroke-[1.8]'}`} />
-                </div>
-                <span className="text-[10px] mt-1 tracking-tight font-medium leading-none">{t('dashboard')}</span>
-              </Link>
-            ) : (
-              <Link
-                to="/login"
-                className="flex flex-col items-center justify-center h-full text-gray-500 dark:text-gray-400 hover:text-emerald-600 dark:hover:text-emerald-400 transition"
-              >
-                <div className="h-6 flex items-center justify-center">
-                  <LogIn className="w-5 h-5 stroke-[1.8]" />
-                </div>
-                <span className="text-[10px] mt-1 tracking-tight font-medium leading-none">{t('logIn')}</span>
-              </Link>
-            )}
-          </div>
+            );
+          })()}
         </nav>
       )}
 
