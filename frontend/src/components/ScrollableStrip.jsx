@@ -1,8 +1,10 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { ArrowLeft, ArrowRight } from 'lucide-react';
 
 /**
  * Horizontal scrollable strip with a clean visible compact scroll indicator pill underneath
  * that users can both tap and directly drag side-to-side (mobile touch & desktop mouse).
+ * Optionally highlights where the active option sits and offers a one-tap jump pill when scrolled off-screen.
  */
 const ScrollableStrip = ({
   children,
@@ -11,6 +13,10 @@ const ScrollableStrip = ({
   fadeFromClass = 'from-[#f8fafc] dark:from-[#090d16]',
   ariaLabel = 'Scrollable options',
   onScrollingChange,
+  activeLabel = '',
+  activeIcon = null,
+  activeDotClassName = 'bg-emerald-500 dark:bg-emerald-400',
+  activeBadgeClassName = 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-700/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/60',
 }) => {
   const scrollRef = useRef(null);
   const trackInnerRef = useRef(null);
@@ -31,6 +37,8 @@ const ScrollableStrip = ({
     canRight: false,
     thumbLeftPct: 0,
     thumbWidthPct: 100,
+    activeOffDir: null,
+    activeTrackPct: null,
   });
 
   const measureScroll = useCallback(() => {
@@ -47,17 +55,48 @@ const ScrollableStrip = ({
     const canLeft = hasOverflow && scrollLeft > 4;
     const canRight = hasOverflow && scrollLeft < maxScroll - 4;
 
+    let activeOffDir = null;
+    let activeTrackPct = null;
+    if (hasOverflow) {
+      const activeEl = el.querySelector('[data-strip-active="true"]');
+      if (activeEl) {
+        const elRect = el.getBoundingClientRect();
+        const activeRect = activeEl.getBoundingClientRect();
+        if (activeRect.right <= elRect.left + 24) {
+          activeOffDir = 'left';
+        } else if (activeRect.left >= elRect.right - 24) {
+          activeOffDir = 'right';
+        }
+        const activeCenterInScroll = (activeRect.left - elRect.left) + scrollLeft + activeRect.width / 2;
+        activeTrackPct = Math.max(4, Math.min(96, (activeCenterInScroll / scrollWidth) * 100));
+      }
+    }
+
     setMetrics((prev) => {
       if (
         prev.hasOverflow === hasOverflow &&
         prev.canLeft === canLeft &&
         prev.canRight === canRight &&
         Math.abs(prev.thumbLeftPct - thumbLeftPct) < 0.4 &&
-        prev.thumbWidthPct === thumbWidthPct
+        prev.thumbWidthPct === thumbWidthPct &&
+        prev.activeOffDir === activeOffDir &&
+        (prev.activeTrackPct == null && activeTrackPct == null
+          ? true
+          : prev.activeTrackPct != null &&
+            activeTrackPct != null &&
+            Math.abs(prev.activeTrackPct - activeTrackPct) < 0.5)
       ) {
         return prev;
       }
-      return { hasOverflow, canLeft, canRight, thumbLeftPct, thumbWidthPct };
+      return {
+        hasOverflow,
+        canLeft,
+        canRight,
+        thumbLeftPct,
+        thumbWidthPct,
+        activeOffDir,
+        activeTrackPct,
+      };
     });
   }, []);
 
@@ -114,10 +153,16 @@ const ScrollableStrip = ({
     const el = scrollRef.current;
     const d = dragRef.current;
     if (!el || !d.active) return;
-    const x = clientX - d.trackLeft - d.grabOffsetPx;
+    const trackLeft = trackInnerRef.current?.getBoundingClientRect().left ?? d.trackLeft;
+    const x = clientX - trackLeft - d.grabOffsetPx;
     const ratio = Math.min(1, Math.max(0, x / d.travelSpan));
     el.scrollLeft = ratio * d.maxScroll;
     measureScroll();
+  };
+
+  const scrollToActive = () => {
+    const activeEl = scrollRef.current?.querySelector('[data-strip-active="true"]');
+    activeEl?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
   };
 
   const handlePointerDown = (e) => {
@@ -208,9 +253,9 @@ const ScrollableStrip = ({
         )}
       </div>
 
-      {/* Compact draggable & clickable scroll indicator bar */}
+      {/* Compact draggable & clickable scroll indicator bar + off-screen active cue */}
       {metrics.hasOverflow && (
-        <div className="flex items-center justify-center mt-1 select-none">
+        <div className="flex flex-col items-center mt-1 gap-0.5 select-none">
           <div
             role="scrollbar"
             aria-label="Horizontal scroll slider"
@@ -224,7 +269,7 @@ const ScrollableStrip = ({
             onPointerCancel={endDrag}
             style={{ touchAction: 'none', WebkitUserSelect: 'none', userSelect: 'none' }}
             title="Drag slider or swipe options side-to-side"
-            className="w-36 sm:w-44 py-2.5 cursor-grab active:cursor-grabbing flex items-center"
+            className="w-36 sm:w-44 py-2 cursor-grab active:cursor-grabbing flex items-center"
           >
             <div
               ref={trackInnerRef}
@@ -245,8 +290,29 @@ const ScrollableStrip = ({
                     : 'bg-slate-400/80 dark:bg-slate-500/80'
                 }`}
               />
+              {metrics.activeTrackPct != null && (
+                <div
+                  aria-hidden="true"
+                  style={{ left: `${metrics.activeTrackPct}%` }}
+                  className={`absolute top-0 bottom-0 w-2 -translate-x-1/2 rounded-full ring-1 ring-white/60 dark:ring-slate-950/80 ${activeDotClassName}`}
+                />
+              )}
             </div>
           </div>
+
+          {metrics.activeOffDir && activeLabel && (
+            <button
+              type="button"
+              onClick={scrollToActive}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors shadow-2xs active:scale-95 ${activeBadgeClassName}`}
+              title={`Jump back to ${activeLabel}`}
+            >
+              {metrics.activeOffDir === 'left' && <ArrowLeft className="w-3 h-3 shrink-0" />}
+              {activeIcon}
+              <span>Viewing: {activeLabel}</span>
+              {metrics.activeOffDir === 'right' && <ArrowRight className="w-3 h-3 shrink-0" />}
+            </button>
+          )}
         </div>
       )}
     </div>
