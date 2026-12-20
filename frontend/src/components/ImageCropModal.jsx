@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
-import { X, Check, RotateCw, RotateCcw, ZoomIn, ZoomOut, Maximize2, Crop } from 'lucide-react';
+import { X, Check, RotateCw, RotateCcw, Maximize2, Crop } from 'lucide-react';
 import { useScrollLock } from '../hooks/useScrollLock';
 
 const ASPECT_OPTIONS = [
@@ -163,11 +163,18 @@ const ImageCropModal = ({
     }
   };
 
-  const handleWheel = (e) => {
-    e.preventDefault();
-    const delta = e.deltaY < 0 ? 0.1 : -0.1;
-    setZoom((z) => Math.max(0.4, Math.min(3, Number((z + delta).toFixed(2)))));
-  };
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!isOpen || !el) return undefined;
+    const onWheel = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const step = e.ctrlKey ? -e.deltaY * 0.01 : e.deltaY < 0 ? 0.1 : -0.1;
+      setZoom((z) => Math.max(0.4, Math.min(3, Number((z + step).toFixed(2)))));
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, [isOpen, imageSrc]);
 
   const handleApplyCrop = async () => {
     if (!imgRef.current || !naturalSize.w || !stageSize.w || applying) return;
@@ -243,7 +250,7 @@ const ImageCropModal = ({
             </div>
             <div className="min-w-0">
               <h3 className="text-sm sm:text-base font-bold truncate">Adjust &amp; Crop Photo</h3>
-              <p className="text-[11px] text-slate-400 truncate">Drag to move &bull; Pinch/slide to zoom</p>
+              <p className="text-[11px] text-slate-400 truncate">Drag to move &bull; Two-finger pinch to zoom</p>
             </div>
           </div>
           <button
@@ -298,7 +305,6 @@ const ImageCropModal = ({
             onPointerMove={handlePointerMove}
             onPointerUp={handlePointerUp}
             onPointerCancel={handlePointerUp}
-            onWheel={handleWheel}
             style={{ aspectRatio: String(currentAspect.ratio), touchAction: 'none' }}
             className="relative w-full max-w-[380px] max-h-[45vh] bg-slate-950 rounded-xl overflow-hidden border-2 border-emerald-500/80 shadow-inner touch-none select-none cursor-grab active:cursor-grabbing flex items-center justify-center"
           >
@@ -326,56 +332,36 @@ const ImageCropModal = ({
           </div>
         </div>
 
-        {/* Zoom Slider (Desktop/Laptop; Mobile uses two-finger pinch) & Action Controls */}
-        <div className="px-4 pb-3 space-y-3">
-          <div className="hidden sm:flex items-center gap-3">
-            <ZoomOut className="w-4 h-4 text-slate-400 shrink-0" />
-            <input
-              type="range"
-              min="0.4"
-              max="3"
-              step="0.05"
-              value={zoom}
-              onChange={(e) => setZoom(parseFloat(e.target.value))}
-              aria-label="Zoom level"
-              className="flex-1 accent-emerald-500 cursor-pointer"
-            />
-            <ZoomIn className="w-4 h-4 text-slate-400 shrink-0" />
-            <span className="text-[11px] font-mono text-slate-300 w-10 text-right">
-              {Math.round(zoom * 100)}%
-            </span>
-          </div>
-
-          <div className="flex items-center justify-between gap-2 pt-1">
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setRotation((r) => (r + 90) % 360)}
-                className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold flex items-center gap-1.5 transition"
-              >
-                <RotateCw className="w-3.5 h-3.5" />
-                <span>Rotate</span>
-              </button>
-              <button
-                type="button"
-                onClick={resetTransforms}
-                className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold flex items-center gap-1.5 transition"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span>Reset</span>
-              </button>
-            </div>
-
+        {/* Action Controls */}
+        <div className="px-4 pb-4 pt-1 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
             <button
               type="button"
-              disabled={applying || !naturalSize.w}
-              onClick={handleApplyCrop}
-              className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-bold flex items-center gap-1.5 shadow-md transition"
+              onClick={() => setRotation((r) => (r + 90) % 360)}
+              className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold flex items-center gap-1.5 transition"
             >
-              <Check className="w-4 h-4" />
-              <span>{applying ? 'Saving...' : 'Done'}</span>
+              <RotateCw className="w-3.5 h-3.5" />
+              <span>Rotate</span>
+            </button>
+            <button
+              type="button"
+              onClick={resetTransforms}
+              className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold flex items-center gap-1.5 transition"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>Reset</span>
             </button>
           </div>
+
+          <button
+            type="button"
+            disabled={applying || !naturalSize.w}
+            onClick={handleApplyCrop}
+            className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-bold flex items-center gap-1.5 shadow-md transition"
+          >
+            <Check className="w-4 h-4" />
+            <span>{applying ? 'Saving...' : 'Done'}</span>
+          </button>
         </div>
       </div>
     </div>
