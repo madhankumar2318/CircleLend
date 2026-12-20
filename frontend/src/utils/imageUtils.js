@@ -44,7 +44,7 @@ export const KEYWORD_FALLBACK_IMAGES = [
   },
   {
     keywords: ['ladder', 'step ladder', 'extension ladder'],
-    url: 'https://images.unsplash.com/photo-1508873696983-2df5293cb325?w=800&auto=format&fit=crop&q=80',
+    url: 'https://images.unsplash.com/photo-1581244277943-fe4a9c777189?w=800&auto=format&fit=crop&q=80',
   },
 ];
 

@@ -74,7 +74,6 @@ public class FileController {
                     .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + safeDownloadName + "\"")
                     .header(HttpHeaders.CACHE_CONTROL, "public, max-age=86400")
                     .header(HttpHeaders.ACCEPT_RANGES, "bytes")
-                    .header(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, "*")
                     .header("X-Content-Type-Options", "nosniff")
                     .body(resource);
         }
@@ -86,7 +85,6 @@ public class FileController {
                 .contentType(MediaType.parseMediaType(safeContentType))
                 .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + safeFallbackName + "\"")
                 .header(HttpHeaders.CACHE_CONTROL, "public, max-age=86400")
-                .header(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, "*")
                 .header("X-Content-Type-Options", "nosniff")
                 .body(resource);
     }

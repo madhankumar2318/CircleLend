@@ -21,9 +21,7 @@ import { useScrollLock } from '../hooks/useScrollLock';
 import { formatLocalTime12h } from '../utils/dateUtils';
 import {
   resolveItemImageUrl,
-  getDefaultItemImage,
   handleImageError,
-  FALLBACK_SVG,
 } from '../utils/imageUtils';
 
 const formatPaymentStatusLabel = (status, securityDeposit) => {
@@ -60,9 +58,6 @@ const DigitalHandoverSlipModal = ({ isOpen, onClose, request }) => {
   const resolvedItemImg = request
     ? resolveItemImageUrl(request.itemImageUrl, request.itemCategory, request.itemTitle)
     : null;
-  const fallbackItemImg = request
-    ? getDefaultItemImage(request.itemCategory, request.itemTitle)
-    : FALLBACK_SVG;
   const resolvedPickupPhoto = request?.pickupPhotoUrl
     ? resolveItemImageUrl(request.pickupPhotoUrl)
     : null;
@@ -112,19 +107,17 @@ const DigitalHandoverSlipModal = ({ isOpen, onClose, request }) => {
         img.src = url;
       });
 
-    const convertToDataUrl = async (primaryUrl, fallbackUrl = null) => {
-      for (const candidate of [primaryUrl, fallbackUrl].filter(Boolean)) {
-        if (candidate.startsWith('data:')) return candidate;
-        const fromFetch = await tryFetchDataUrl(candidate);
-        if (fromFetch) return fromFetch;
-        const fromCanvas = await tryCanvasDataUrl(candidate);
-        if (fromCanvas) return fromCanvas;
-      }
-      return fallbackUrl ? FALLBACK_SVG : null;
+    // Only convert the exact resolved item/snapshot URL itself; never overwrite a valid URL with a placeholder/category image on CORS error
+    const convertToDataUrl = async (url) => {
+      if (!url) return null;
+      if (url.startsWith('data:')) return url;
+      const fromFetch = await tryFetchDataUrl(url);
+      if (fromFetch) return fromFetch;
+      return tryCanvasDataUrl(url);
     };
 
     if (resolvedItemImg) {
-      convertToDataUrl(resolvedItemImg, fallbackItemImg).then((dataUrl) => {
+      convertToDataUrl(resolvedItemImg).then((dataUrl) => {
         if (isMounted && dataUrl) {
           setItemImageBase64({ key: resolvedItemImg, dataUrl });
         }
@@ -148,7 +141,7 @@ const DigitalHandoverSlipModal = ({ isOpen, onClose, request }) => {
     return () => {
       isMounted = false;
     };
-  }, [isOpen, request, resolvedItemImg, fallbackItemImg, resolvedPickupPhoto, resolvedReturnPhoto]);
+  }, [isOpen, request, resolvedItemImg, resolvedPickupPhoto, resolvedReturnPhoto]);
 
   if (!isOpen || !request) return null;
 
