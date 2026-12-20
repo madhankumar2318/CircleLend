@@ -6,6 +6,8 @@ import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 
 @Entity
 @Table(name = "wishlist_offers")
@@ -39,6 +41,10 @@ public class WishlistOffer {
 
     @Column(name = "linked_item_id")
     private Long linkedItemId;
+
+    @OneToMany(mappedBy = "offer", cascade = CascadeType.ALL, orphanRemoval = true)
+    @Builder.Default
+    private List<WishlistOfferMessage> messages = new ArrayList<>();
 
     @CreationTimestamp
     @Column(updatable = false)

@@ -6,6 +6,7 @@ import { useLocationFilter } from '../context/LocationContext';
 import { useToast } from '../context/ToastContext';
 import CreateWishlistModal from '../components/CreateWishlistModal';
 import WishlistChatModal from '../components/WishlistChatModal';
+import ConfirmModal from '../components/ConfirmModal';
 import ScrollableStrip from '../components/ScrollableStrip';
 import TrustBadge from '../components/TrustBadge';
 import { resolveItemImageUrl, handleImageError } from '../utils/imageUtils';
@@ -63,6 +64,8 @@ const CommunityWishlist = () => {
   const [selectedLinkItemId, setSelectedLinkItemId] = useState('');
   const [submittingOffer, setSubmittingOffer] = useState(false);
   const [decliningOfferId, setDecliningOfferId] = useState(null);
+  const [confirmDialog, setConfirmDialog] = useState(null);
+  const [confirmLoading, setConfirmLoading] = useState(false);
 
   // In-app Wishlist conversation states
   const [activeChat, setActiveChat] = useState(null);
@@ -208,16 +211,16 @@ const CommunityWishlist = () => {
     }
   };
 
-  const handleDelete = async (id) => {
-    if (window.confirm('Are you sure you want to delete this community request?')) {
-      try {
-        await api.delete(`/wishlists/${id}`);
-        toast.success('Request deleted.');
-        fetchWishlists();
-      } catch (err) {
-        toast.error(err.response?.data?.message || 'Failed to delete request');
-      }
-    }
+  const handleDelete = (req) => {
+    setConfirmDialog({
+      type: 'delete-wishlist',
+      id: req.id,
+      title: 'Delete Wishlist Request?',
+      description: `Permanently remove "${req.title}" and its offer conversations? This action cannot be undone.`,
+      confirmText: 'Delete Request',
+      variant: 'danger',
+      icon: 'trash',
+    });
   };
 
   const handleSendInAppOffer = async (wishlistId) => {
@@ -257,18 +260,40 @@ const CommunityWishlist = () => {
     }
   };
 
-  const handleDeclineOffer = async (offerId) => {
-    if (!window.confirm('Decline this offer? The sender will not be able to re-offer on this request.')) {
-      return;
-    }
-    setDecliningOfferId(offerId);
+  const handleDeclineOffer = (offer) => {
+    setConfirmDialog({
+      type: 'decline-offer',
+      id: offer.id,
+      title: 'Decline This Offer?',
+      description: `Decline ${offer.lenderName || 'this neighbor'}'s offer? They will not be able to re-offer or message you on this request.`,
+      confirmText: 'Decline Offer',
+      variant: 'danger',
+      icon: 'warning',
+    });
+  };
+
+  const handleConfirmAction = async () => {
+    if (!confirmDialog || confirmLoading) return;
+    setConfirmLoading(true);
     try {
-      await api.patch(`/wishlists/offers/${offerId}/decline`);
-      toast.success('Offer declined.');
+      if (confirmDialog.type === 'delete-wishlist') {
+        await api.delete(`/wishlists/${confirmDialog.id}`);
+        toast.success('Request deleted.');
+      } else if (confirmDialog.type === 'decline-offer') {
+        setDecliningOfferId(confirmDialog.id);
+        await api.patch(`/wishlists/offers/${confirmDialog.id}/decline`);
+        toast.success('Offer declined.');
+      }
+      setConfirmDialog(null);
       fetchWishlists();
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Failed to decline offer');
+      const fallback =
+        confirmDialog.type === 'delete-wishlist'
+          ? 'Failed to delete request'
+          : 'Failed to decline offer';
+      toast.error(err.response?.data?.message || fallback);
     } finally {
+      setConfirmLoading(false);
       setDecliningOfferId(null);
     }
   };
@@ -712,7 +737,7 @@ const CommunityWishlist = () => {
                         )}
                         <button
                           type="button"
-                          onClick={() => handleDelete(req.id)}
+                          onClick={() => handleDelete(req)}
                           className="p-2 text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-xl transition"
                           title="Delete Request"
                         >
@@ -831,7 +856,7 @@ const CommunityWishlist = () => {
                                       </button>
                                       <button
                                         type="button"
-                                        onClick={() => handleDeclineOffer(offer.id)}
+                                        onClick={() => handleDeclineOffer(offer)}
                                         disabled={decliningOfferId === offer.id}
                                         className="py-1.5 px-3 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/50 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/70 rounded-lg text-xs font-semibold transition flex items-center justify-center gap-1 disabled:opacity-50 whitespace-nowrap shrink-0"
                                         title="Decline Offer"
@@ -885,6 +910,19 @@ const CommunityWishlist = () => {
           setActiveChat((prev) => (prev ? { ...prev, offer: updatedOffer } : null));
           fetchWishlists();
         }}
+      />
+
+      {/* Branded Share-It Confirmation Modal */}
+      <ConfirmModal
+        isOpen={Boolean(confirmDialog)}
+        onClose={() => !confirmLoading && setConfirmDialog(null)}
+        onConfirm={handleConfirmAction}
+        title={confirmDialog?.title}
+        description={confirmDialog?.description}
+        confirmText={confirmDialog?.confirmText}
+        variant={confirmDialog?.variant}
+        icon={confirmDialog?.icon}
+        loading={confirmLoading}
       />
     </div>
   );

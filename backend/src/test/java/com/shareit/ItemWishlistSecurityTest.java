@@ -63,6 +63,11 @@ class ItemWishlistSecurityTest {
                                     .filter(w -> w.getUser().getId().equals(uid))
                                     .toList();
                         }
+                        case "delete": {
+                            ItemWishlist w = (ItemWishlist) a[0];
+                            wishlists.remove(w.getId());
+                            return null;
+                        }
                         default:
                             return null;
                     }
@@ -105,11 +110,23 @@ class ItemWishlistSecurityTest {
                 }
         );
 
+        List<Long> offerMessageWishlistIds = new ArrayList<>();
         WishlistOfferMessageRepository msgRepo = (WishlistOfferMessageRepository) Proxy.newProxyInstance(
                 WishlistOfferMessageRepository.class.getClassLoader(),
                 new Class<?>[]{WishlistOfferMessageRepository.class},
                 (p, m, a) -> {
-                    if ("save".equals(m.getName())) return a[0];
+                    if ("save".equals(m.getName())) {
+                        WishlistOfferMessage msg = (WishlistOfferMessage) a[0];
+                        if (msg.getOffer() != null && msg.getOffer().getWishlist() != null) {
+                            offerMessageWishlistIds.add(msg.getOffer().getWishlist().getId());
+                        }
+                        return msg;
+                    }
+                    if ("deleteAllByWishlistId".equals(m.getName())) {
+                        Long wid = (Long) a[0];
+                        offerMessageWishlistIds.removeIf(id -> Objects.equals(id, wid));
+                        return null;
+                    }
                     return List.of();
                 }
         );
@@ -286,5 +303,28 @@ class ItemWishlistSecurityTest {
         assertEquals(1, svc.getMyWishlists("req@example.com").size());
         // Closed/fulfilled wish rejects new offers
         assertThrows(IllegalArgumentException.class, () -> svc.addOffer(52L, "Late offer", null, "helper@example.com"));
+    }
+
+    @Test
+    void deletesWishlistWithExistingOfferMessagesCleanly() {
+        User requester = makeUser(1L, "Requester", "req@example.com");
+        User helper = makeUser(2L, "Helper", "helper@example.com");
+        ItemWishlist wish = ItemWishlist.builder()
+                .id(53L).title("Airpods").category("Electronics").urgency("Urgently Today")
+                .town("Musiri").district("Tiruchirappalli").state("Tamil Nadu")
+                .status(WishlistStatus.OPEN).user(requester).offers(new ArrayList<>()).build();
+
+        Map<Long, ItemWishlist> wishlists = new HashMap<>(Map.of(53L, wish));
+        Map<Long, WishlistOffer> offers = new HashMap<>();
+        Map<Long, Item> items = new HashMap<>();
+        Map<String, User> users = Map.of("req@example.com", requester, "helper@example.com", helper);
+
+        ItemWishlistService svc = buildService(wishlists, offers, items, users);
+        WishlistOfferDto offer = svc.addOffer(53L, "I can lend my Airpods", null, "helper@example.com");
+        svc.addOfferMessage(offer.getId(), "When do you need it?", "helper@example.com");
+
+        assertThrows(AccessDeniedException.class, () -> svc.deleteWishlist(53L, "helper@example.com"));
+        svc.deleteWishlist(53L, "req@example.com");
+        assertTrue(wishlists.isEmpty());
     }
 }

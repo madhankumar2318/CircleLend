@@ -211,6 +211,8 @@ public class ItemWishlistService {
             throw new AccessDeniedException("Only the author can delete this wishlist request");
         }
 
+        // Remove offer chat messages first so PostgreSQL FK constraints on wishlist_offers never block deletion
+        offerMessageRepository.deleteAllByWishlistId(id);
         wishlistRepository.delete(wishlist);
     }
 
