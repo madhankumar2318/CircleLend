@@ -8,7 +8,6 @@ import {
   Mail,
   Clock,
   Coins,
-  FileText,
   FileCheck2,
   Loader2,
   X,
@@ -20,6 +19,12 @@ import { QRCodeCanvas } from 'qrcode.react';
 import { useToast } from '../context/ToastContext';
 import { useScrollLock } from '../hooks/useScrollLock';
 import { formatLocalTime12h } from '../utils/dateUtils';
+import {
+  resolveItemImageUrl,
+  getDefaultItemImage,
+  handleImageError,
+  FALLBACK_SVG,
+} from '../utils/imageUtils';
 
 const formatPaymentStatusLabel = (status, securityDeposit) => {
   switch ((status || '').toUpperCase()) {
@@ -46,23 +51,49 @@ const DigitalHandoverSlipModal = ({ isOpen, onClose, request }) => {
   const toast = useToast();
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
   const [issuedIso] = useState(() => new Date().toISOString());
-  const [failedImgSrc, setFailedImgSrc] = useState(null);
 
-  // Pre-load images as Base64 Data URLs so html2canvas renders them reliably without CORS failure
-  const [itemImageBase64, setItemImageBase64] = useState(null);
-  const [pickupPhotoBase64, setPickupPhotoBase64] = useState(null);
-  const [returnPhotoBase64, setReturnPhotoBase64] = useState(null);
+  // Pre-load images as Base64 Data URLs so html2canvas renders them cleanly in PDFs without CORS errors
+  const [itemImageBase64, setItemImageBase64] = useState({ key: null, dataUrl: null });
+  const [pickupPhotoBase64, setPickupPhotoBase64] = useState({ key: null, dataUrl: null });
+  const [returnPhotoBase64, setReturnPhotoBase64] = useState({ key: null, dataUrl: null });
+
+  const resolvedItemImg = request
+    ? resolveItemImageUrl(request.itemImageUrl, request.itemCategory, request.itemTitle)
+    : null;
+  const fallbackItemImg = request
+    ? getDefaultItemImage(request.itemCategory, request.itemTitle)
+    : FALLBACK_SVG;
+  const resolvedPickupPhoto = request?.pickupPhotoUrl
+    ? resolveItemImageUrl(request.pickupPhotoUrl)
+    : null;
+  const resolvedReturnPhoto = request?.returnPhotoUrl
+    ? resolveItemImageUrl(request.returnPhotoUrl)
+    : null;
 
   useEffect(() => {
-    if (!isOpen || !request) return;
+    if (!isOpen || !request) return undefined;
 
     let isMounted = true;
 
-    const convertToDataUrl = (url) => {
-      return new Promise((resolve) => {
-        if (!url) return resolve(null);
-        if (url.startsWith('data:')) return resolve(url);
+    const tryFetchDataUrl = async (url) => {
+      try {
+        const res = await fetch(url, { mode: 'cors' });
+        if (!res.ok) return null;
+        const blob = await res.blob();
+        if (!blob.type.startsWith('image/')) return null;
+        return await new Promise((resolve) => {
+          const reader = new FileReader();
+          reader.onloadend = () => resolve(typeof reader.result === 'string' ? reader.result : null);
+          reader.onerror = () => resolve(null);
+          reader.readAsDataURL(blob);
+        });
+      } catch {
+        return null;
+      }
+    };
 
+    const tryCanvasDataUrl = (url) =>
+      new Promise((resolve) => {
         const img = new Image();
         img.crossOrigin = 'anonymous';
         img.onload = () => {
@@ -74,52 +105,50 @@ const DigitalHandoverSlipModal = ({ isOpen, onClose, request }) => {
             ctx.drawImage(img, 0, 0);
             resolve(canvas.toDataURL('image/jpeg', 0.92));
           } catch {
-            fetch(url)
-              .then((r) => r.blob())
-              .then((blob) => {
-                const reader = new FileReader();
-                reader.onloadend = () => resolve(reader.result);
-                reader.onerror = () => resolve(url);
-                reader.readAsDataURL(blob);
-              })
-              .catch(() => resolve(url));
+            resolve(null);
           }
         };
-        img.onerror = () => {
-          fetch(url)
-            .then((r) => r.blob())
-            .then((blob) => {
-              const reader = new FileReader();
-              reader.onloadend = () => resolve(reader.result);
-              reader.onerror = () => resolve(url);
-              reader.readAsDataURL(blob);
-            })
-            .catch(() => resolve(url));
-        };
+        img.onerror = () => resolve(null);
         img.src = url;
       });
+
+    const convertToDataUrl = async (primaryUrl, fallbackUrl = null) => {
+      for (const candidate of [primaryUrl, fallbackUrl].filter(Boolean)) {
+        if (candidate.startsWith('data:')) return candidate;
+        const fromFetch = await tryFetchDataUrl(candidate);
+        if (fromFetch) return fromFetch;
+        const fromCanvas = await tryCanvasDataUrl(candidate);
+        if (fromCanvas) return fromCanvas;
+      }
+      return fallbackUrl ? FALLBACK_SVG : null;
     };
 
-    if (request.itemImageUrl) {
-      convertToDataUrl(request.itemImageUrl).then((data) => {
-        if (isMounted && data) setItemImageBase64(data);
+    if (resolvedItemImg) {
+      convertToDataUrl(resolvedItemImg, fallbackItemImg).then((dataUrl) => {
+        if (isMounted && dataUrl) {
+          setItemImageBase64({ key: resolvedItemImg, dataUrl });
+        }
       });
     }
-    if (request.pickupPhotoUrl) {
-      convertToDataUrl(request.pickupPhotoUrl).then((data) => {
-        if (isMounted && data) setPickupPhotoBase64(data);
+    if (resolvedPickupPhoto) {
+      convertToDataUrl(resolvedPickupPhoto).then((dataUrl) => {
+        if (isMounted && dataUrl) {
+          setPickupPhotoBase64({ key: resolvedPickupPhoto, dataUrl });
+        }
       });
     }
-    if (request.returnPhotoUrl) {
-      convertToDataUrl(request.returnPhotoUrl).then((data) => {
-        if (isMounted && data) setReturnPhotoBase64(data);
+    if (resolvedReturnPhoto) {
+      convertToDataUrl(resolvedReturnPhoto).then((dataUrl) => {
+        if (isMounted && dataUrl) {
+          setReturnPhotoBase64({ key: resolvedReturnPhoto, dataUrl });
+        }
       });
     }
 
     return () => {
       isMounted = false;
     };
-  }, [isOpen, request]);
+  }, [isOpen, request, resolvedItemImg, fallbackItemImg, resolvedPickupPhoto, resolvedReturnPhoto]);
 
   if (!isOpen || !request) return null;
 
@@ -469,22 +498,16 @@ const DigitalHandoverSlipModal = ({ isOpen, onClose, request }) => {
             {/* Item & Schedule Details with Location Landmark */}
             <div data-pdf-section="true" className="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-2.5">
               <div className="flex flex-col sm:flex-row items-center sm:items-start gap-3.5">
-                {(() => {
-                  const activeItemImgSrc = itemImageBase64 || request.itemImageUrl;
-                  return activeItemImgSrc && failedImgSrc !== activeItemImgSrc ? (
-                    <img
-                      src={activeItemImgSrc}
-                      alt={request.itemTitle}
-                      crossOrigin="anonymous"
-                      className="w-20 h-20 rounded-xl object-cover border border-slate-300 flex-shrink-0"
-                      onError={() => setFailedImgSrc(activeItemImgSrc)}
-                    />
-                  ) : (
-                    <div className="w-20 h-20 rounded-xl bg-slate-200 flex items-center justify-center text-slate-500 text-xs font-bold flex-shrink-0">
-                      <FileText className="w-6 h-6 text-slate-400" />
-                    </div>
-                  );
-                })()}
+                <img
+                  src={
+                    itemImageBase64.key === resolvedItemImg && itemImageBase64.dataUrl
+                      ? itemImageBase64.dataUrl
+                      : resolvedItemImg
+                  }
+                  alt={request.itemTitle}
+                  className="w-20 h-20 rounded-xl object-cover border border-slate-300 bg-slate-100 flex-shrink-0"
+                  onError={(e) => handleImageError(e, request.itemCategory, request.itemTitle)}
+                />
 
                 <div className="flex-1 w-full text-center sm:text-left space-y-1.5 min-w-0">
                   <span className="text-[10px] uppercase font-black text-emerald-700 tracking-wider inline-block">
@@ -702,9 +725,12 @@ const DigitalHandoverSlipModal = ({ isOpen, onClose, request }) => {
                         Pickup Snapshot (Condition Baseline)
                       </span>
                       <img
-                        src={pickupPhotoBase64 || request.pickupPhotoUrl}
+                        src={
+                          pickupPhotoBase64.key === resolvedPickupPhoto && pickupPhotoBase64.dataUrl
+                            ? pickupPhotoBase64.dataUrl
+                            : resolvedPickupPhoto
+                        }
                         alt="Pickup Condition"
-                        crossOrigin="anonymous"
                         className="w-full h-24 object-cover rounded-lg border border-emerald-300"
                       />
                     </div>
@@ -716,9 +742,12 @@ const DigitalHandoverSlipModal = ({ isOpen, onClose, request }) => {
                         Return Snapshot (Discharge Baseline)
                       </span>
                       <img
-                        src={returnPhotoBase64 || request.returnPhotoUrl}
+                        src={
+                          returnPhotoBase64.key === resolvedReturnPhoto && returnPhotoBase64.dataUrl
+                            ? returnPhotoBase64.dataUrl
+                            : resolvedReturnPhoto
+                        }
                         alt="Return Condition"
-                        crossOrigin="anonymous"
                         className="w-full h-24 object-cover rounded-lg border border-blue-300"
                       />
                     </div>
