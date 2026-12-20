@@ -213,7 +213,7 @@ const CreateWishlistModal = ({ isOpen, onClose, onSuccess }) => {
           <div className="flex items-start gap-2.5 p-3 rounded-xl bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-900/50 text-emerald-900 dark:text-emerald-200 text-[11px] leading-relaxed">
             <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
             <span>
-              <strong>Privacy Protected:</strong> Only your general neighborhood (Town, District, State) is shown publicly. Street details, phone numbers &amp; emails stay hidden, and replies remain private between you and each helper.
+              <strong>Privacy Protected:</strong> Only your general neighbourhood (Town, District, State) is shown publicly. Street details, phone numbers &amp; emails stay hidden, and replies remain private between you and each helper.
             </span>
           </div>
 
