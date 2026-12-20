@@ -2,8 +2,10 @@ package com.shareit.controller;
 
 import com.shareit.dto.BorrowRequestDto;
 import com.shareit.dto.BorrowResponseDto;
+import com.shareit.dto.ReceiptVerificationDto;
 import com.shareit.model.RequestStatus;
 import com.shareit.service.BorrowRequestService;
+import com.shareit.service.ReceiptVerificationService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -21,6 +23,14 @@ import java.util.Map;
 public class BorrowRequestController {
 
     private final BorrowRequestService borrowRequestService;
+    private final ReceiptVerificationService receiptVerificationService;
+
+    @GetMapping("/verify-receipt/{txnRef}")
+    public ResponseEntity<ReceiptVerificationDto> verifyReceipt(
+            @PathVariable String txnRef,
+            @RequestParam(name = "v", required = false) String verifyCode) {
+        return ResponseEntity.ok(receiptVerificationService.verifyReceipt(txnRef, verifyCode));
+    }
 
     @PostMapping
     public ResponseEntity<BorrowResponseDto> createRequest(

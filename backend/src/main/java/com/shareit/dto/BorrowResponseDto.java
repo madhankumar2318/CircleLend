@@ -57,6 +57,7 @@ public class BorrowResponseDto {
     private LocalDateTime returnedAt;
     private LocalDateTime pickupLockoutUntil;
     private LocalDateTime returnLockoutUntil;
+    private String receiptVerifyCode;
 
     private String pickupPhotoUrl;
     private String pickupConditionNote;

@@ -17,6 +17,7 @@ const AddItem = lazy(() => import('./pages/AddItem'));
 const Dashboard = lazy(() => import('./pages/Dashboard'));
 const CommunityWishlist = lazy(() => import('./pages/CommunityWishlist'));
 const Settings = lazy(() => import('./pages/Settings'));
+const VerifyReceipt = lazy(() => import('./pages/VerifyReceipt'));
 
 const PageFallback = () => (
   <div className="min-h-[60vh] flex flex-col items-center justify-center gap-3">
@@ -83,6 +84,7 @@ function App() {
                       <Route path="/login" element={<Login />} />
                       <Route path="/register" element={<Register />} />
                       <Route path="/items/:id" element={<ItemDetail />} />
+                      <Route path="/verify/:txnId" element={<VerifyReceipt />} />
 
                       {/* Protected Routes */}
                       <Route

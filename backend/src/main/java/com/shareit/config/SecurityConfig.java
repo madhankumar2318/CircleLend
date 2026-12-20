@@ -76,6 +76,7 @@ public class SecurityConfig {
                             .requestMatchers(HttpMethod.GET, "/api/items", "/api/items/{id:[0-9]+}", "/api/items/search", "/items/**", "/items").permitAll()
                             .requestMatchers(HttpMethod.GET, "/api/files/**", "/files/**").permitAll()
                             .requestMatchers("/api/requests/item/*/booked-ranges", "/requests/item/*/booked-ranges").permitAll()
+                            .requestMatchers(HttpMethod.GET, "/api/requests/verify-receipt/**", "/requests/verify-receipt/**").permitAll()
                             .requestMatchers("/api/reviews/item/**", "/reviews/item/**").permitAll()
                             .requestMatchers("/api/users/*/trust-score", "/users/*/trust-score", "/api/users/*/public-profile", "/users/*/public-profile").permitAll();
 

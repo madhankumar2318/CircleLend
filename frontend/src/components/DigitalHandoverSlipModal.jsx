@@ -13,6 +13,7 @@ import {
   Loader2,
   X,
   MapPin,
+  ExternalLink,
 } from 'lucide-react';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
@@ -216,18 +217,14 @@ const DigitalHandoverSlipModal = ({ isOpen, onClose, request }) => {
       ? request.refundAmount
       : Math.max(0, securityDeposit - totalRentalFee);
 
-  // Structured QR audit payload for instant mobile scanner verification
-  const qrVerificationValue = JSON.stringify({
-    app: 'Share-It P2P Custody Protocol',
-    ref: txnId,
-    item: request.itemTitle,
-    lender: request.ownerName,
-    borrower: request.borrowerName,
-    duration: `${request.startDate} to ${request.endDate} (${totalDays}d)`,
-    deposit: `₹${securityDeposit}`,
-    status: request.status,
-    verifiedAt: request.handoverAt || new Date().toISOString(),
-  });
+  // Signed public verification URL for instant Google Lens / mobile camera verification
+  const baseOrigin =
+    typeof window !== 'undefined' && window.location?.origin
+      ? window.location.origin
+      : 'https://share-it-ashen.vercel.app';
+  const qrVerificationUrl = request.receiptVerifyCode
+    ? `${baseOrigin}/verify/${txnId}?v=${encodeURIComponent(request.receiptVerifyCode)}`
+    : `${baseOrigin}/verify/${txnId}`;
 
   const effectiveLocation =
     request.dropoffLocation ||
@@ -334,16 +331,27 @@ const DigitalHandoverSlipModal = ({ isOpen, onClose, request }) => {
 
               {/* Scannable Verification QR Code & Status */}
               <div className="flex items-center gap-3 self-start sm:self-auto">
-                <div className="p-1.5 bg-white rounded-xl border border-slate-200 shadow-2xs flex flex-col items-center">
+                <div className="p-2 bg-white rounded-xl border border-slate-300 shadow-2xs flex flex-col items-center shrink-0">
                   <QRCodeCanvas
-                    value={qrVerificationValue}
-                    size={68}
+                    value={qrVerificationUrl}
+                    size={104}
                     level="M"
-                    includeMargin={false}
+                    includeMargin
+                    bgColor="#ffffff"
+                    fgColor="#0f172a"
                   />
-                  <span className="text-[8px] font-mono text-emerald-800 font-extrabold mt-1 tracking-wider uppercase">
+                  <span className="text-[9px] font-mono text-emerald-800 font-extrabold mt-0.5 tracking-wider uppercase">
                     Scan to Verify
                   </span>
+                  <a
+                    href={qrVerificationUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-0.5 text-[9px] font-bold text-emerald-700 hover:text-emerald-900 underline underline-offset-2 mt-0.5 print:hidden"
+                  >
+                    <span>Verify Online</span>
+                    <ExternalLink className="w-2.5 h-2.5" />
+                  </a>
                 </div>
 
                 <div className="text-left space-y-1">

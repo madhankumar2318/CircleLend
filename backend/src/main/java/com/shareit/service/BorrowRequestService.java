@@ -14,7 +14,7 @@ import com.shareit.repository.NotificationRepository;
 import com.shareit.repository.UserRepository;
 import com.shareit.security.HtmlSanitizer;
 import com.shareit.security.PiiMasker;
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,7 +27,6 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 @Service
-@RequiredArgsConstructor
 public class BorrowRequestService {
 
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
@@ -40,6 +39,42 @@ public class BorrowRequestService {
     private final UserTrustService userTrustService;
     private final AuditLogService auditLogService;
     private final FileStorageService fileStorageService;
+    private final ReceiptVerificationService receiptVerificationService;
+
+    public BorrowRequestService(
+            BorrowRequestRepository borrowRequestRepository,
+            ItemRepository itemRepository,
+            UserRepository userRepository,
+            NotificationRepository notificationRepository,
+            NotificationService notificationService,
+            UserTrustService userTrustService,
+            AuditLogService auditLogService,
+            FileStorageService fileStorageService) {
+        this(borrowRequestRepository, itemRepository, userRepository, notificationRepository,
+                notificationService, userTrustService, auditLogService, fileStorageService, null);
+    }
+
+    @Autowired
+    public BorrowRequestService(
+            BorrowRequestRepository borrowRequestRepository,
+            ItemRepository itemRepository,
+            UserRepository userRepository,
+            NotificationRepository notificationRepository,
+            NotificationService notificationService,
+            UserTrustService userTrustService,
+            AuditLogService auditLogService,
+            FileStorageService fileStorageService,
+            ReceiptVerificationService receiptVerificationService) {
+        this.borrowRequestRepository = borrowRequestRepository;
+        this.itemRepository = itemRepository;
+        this.userRepository = userRepository;
+        this.notificationRepository = notificationRepository;
+        this.notificationService = notificationService;
+        this.userTrustService = userTrustService;
+        this.auditLogService = auditLogService;
+        this.fileStorageService = fileStorageService;
+        this.receiptVerificationService = receiptVerificationService;
+    }
 
     @Transactional
     public BorrowResponseDto createRequest(BorrowRequestDto dto, String borrowerEmail) {
@@ -699,6 +734,7 @@ public class BorrowRequestService {
                 .returnedAt(req.getReturnedAt())
                 .pickupLockoutUntil(req.getPickupLockoutUntil())
                 .returnLockoutUntil(req.getReturnLockoutUntil())
+                .receiptVerifyCode(receiptVerificationService != null ? receiptVerificationService.generateVerifyCode(req) : null)
                 .pickupPhotoUrl(req.getPickupPhotoUrl())
                 .pickupConditionNote(req.getPickupConditionNote())
                 .returnPhotoUrl(req.getReturnPhotoUrl())
