@@ -308,17 +308,9 @@ const WishlistChatModal = ({
           </div>
 
           {/* Security & Privacy Banner */}
-          <div className="px-4 py-2 bg-emerald-50 dark:bg-emerald-950/40 border-b border-emerald-100 dark:border-emerald-900/40 flex items-center justify-between gap-2 text-[11px] font-semibold text-emerald-800 dark:text-emerald-300 shrink-0">
-            <div className="flex items-center gap-2 min-w-0">
-              <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 flex-shrink-0" />
-              <span className="truncate">Private In-App Conversation • Numbers hidden</span>
-            </div>
-            <span className="text-[10px] font-normal opacity-80 shrink-0 hidden sm:inline">
-              Right-click msg (15m edit)
-            </span>
-            <span className="text-[10px] font-normal opacity-80 shrink-0 sm:hidden">
-              Hold msg
-            </span>
+          <div className="px-4 py-2 bg-emerald-50 dark:bg-emerald-950/40 border-b border-emerald-100 dark:border-emerald-900/40 flex items-center gap-2 text-[11px] font-semibold text-emerald-800 dark:text-emerald-300 shrink-0">
+            <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 flex-shrink-0" />
+            <span className="truncate">Private In-App Conversation • Numbers hidden</span>
           </div>
 
           {/* Offer Verification / Linked Item Banner */}
