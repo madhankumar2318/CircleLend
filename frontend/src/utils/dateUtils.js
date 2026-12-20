@@ -27,6 +27,18 @@ export const getLocalTodayIso = () => {
 };
 
 /**
+ * Formats an epoch ms timestamp into 12-hour "h:mm AM/PM" local time.
+ */
+export function formatTimeFromMs12h(ms) {
+  if (ms == null) return '';
+  const d = new Date(ms);
+  if (Number.isNaN(d.getTime())) return '';
+  const h = d.getHours();
+  const m = String(d.getMinutes()).padStart(2, '0');
+  return `${h % 12 || 12}:${m} ${h >= 12 ? 'PM' : 'AM'}`;
+}
+
+/**
  * Parses a backend LocalDateTime (stored in UTC without trailing Z) or epoch into ms.
  */
 export function parseChatTimestampMs(raw) {
@@ -44,10 +56,34 @@ export function parseChatTimestampMs(raw) {
  * Formats chat timestamp cleanly in local 12-hour h:mm AM/PM format.
  */
 export function formatChatTime(raw) {
-  const ms = parseChatTimestampMs(raw);
-  if (ms == null) return '';
-  const d = new Date(ms);
-  const h = d.getHours();
-  const m = String(d.getMinutes()).padStart(2, '0');
-  return `${h % 12 || 12}:${m} ${h >= 12 ? 'PM' : 'AM'}`;
+  return formatTimeFromMs12h(parseChatTimestampMs(raw));
+}
+
+/**
+ * Parses an app-local LocalDateTime string (e.g. IST lastReminderSentAt / lockout timestamps) into epoch ms.
+ */
+export function parseLocalDateTimeMs(raw) {
+  if (!raw) return null;
+  if (typeof raw === 'number') return raw;
+  const clean = typeof raw === 'string' ? raw.trim().replace(/(\.\d{3})\d+$/, '$1') : raw;
+  const ms = new Date(clean).getTime();
+  return Number.isNaN(ms) ? null : ms;
+}
+
+/**
+ * Formats an app-local timestamp cleanly in 12-hour "h:mm AM/PM" format (never 24h railway time).
+ */
+export function formatLocalTime12h(raw) {
+  return formatTimeFromMs12h(parseLocalDateTimeMs(raw));
+}
+
+/**
+ * Formats remaining duration in ms as zero-padded "HH:MM:SS" countdown.
+ */
+export function formatCountdownHMS(remainingMs) {
+  const totalSec = Math.max(0, Math.ceil(remainingMs / 1000));
+  const hrs = Math.floor(totalSec / 3600);
+  const mins = Math.floor((totalSec % 3600) / 60);
+  const secs = totalSec % 60;
+  return `${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 }

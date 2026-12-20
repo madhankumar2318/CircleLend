@@ -1115,7 +1115,7 @@ public class BorrowRequestService {
 
         // Polite, warm in-app notification to borrower with real-time IST timestamp
         String sentTime = java.time.ZonedDateTime.now(java.time.ZoneId.of("Asia/Kolkata"))
-                .format(java.time.format.DateTimeFormatter.ofPattern("h:mm a"));
+                .format(java.time.format.DateTimeFormatter.ofPattern("h:mm a", java.util.Locale.ENGLISH));
         String friendlyMessage = String.format(
                 "Reminder: Please return \"%s\" to %s today (sent at %s). Have your 6-digit Return PIN or QR ready for easy handover.",
                 item.getTitle(),
