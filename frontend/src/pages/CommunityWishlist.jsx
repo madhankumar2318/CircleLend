@@ -335,21 +335,14 @@ const CommunityWishlist = () => {
           <p className="text-sm text-gray-500 dark:text-gray-400 max-w-md mx-auto">
             Need a tool, camera, game, or gear for an event? Post your request and neighbors who have it will respond!
           </p>
-          <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
+          <div className="pt-2 flex items-center justify-center">
             <button
+              type="button"
               onClick={handleCreateClick}
               className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-semibold transition shadow-sm w-full sm:w-auto"
             >
               Post a Request Now
             </button>
-            {selectedLocation?.type !== 'ALL' && (
-              <button
-                onClick={clearLocation}
-                className="px-4 py-2.5 bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-gray-200 rounded-xl text-sm font-medium hover:bg-gray-200 dark:hover:bg-slate-700 transition w-full sm:w-auto"
-              >
-                View Nationwide Requests
-              </button>
-            )}
           </div>
         </div>
       ) : (
