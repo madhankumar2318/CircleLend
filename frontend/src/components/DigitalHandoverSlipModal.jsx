@@ -19,12 +19,34 @@ import html2canvas from 'html2canvas';
 import { QRCodeCanvas } from 'qrcode.react';
 import { useToast } from '../context/ToastContext';
 import { useScrollLock } from '../hooks/useScrollLock';
+import { formatLocalTime12h } from '../utils/dateUtils';
+
+const formatPaymentStatusLabel = (status, securityDeposit) => {
+  switch ((status || '').toUpperCase()) {
+    case 'REFUND_SETTLED':
+      return 'Refund Settled';
+    case 'ADVANCE_PAID':
+      return 'Advance Held';
+    case 'PENDING_HANDOVER':
+      return 'Pending Handover';
+    case 'FREE':
+      return 'Community Free';
+    default:
+      return status
+        ? status.replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase())
+        : securityDeposit > 0
+          ? 'Escrow Held'
+          : 'Community Free';
+  }
+};
 
 const DigitalHandoverSlipModal = ({ isOpen, onClose, request }) => {
   useScrollLock(Boolean(isOpen && request));
   const printRef = useRef(null);
   const toast = useToast();
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
+  const [issuedIso] = useState(() => new Date().toISOString());
+  const [failedImgSrc, setFailedImgSrc] = useState(null);
 
   // Pre-load images as Base64 Data URLs so html2canvas renders them reliably without CORS failure
   const [itemImageBase64, setItemImageBase64] = useState(null);
@@ -105,31 +127,29 @@ const DigitalHandoverSlipModal = ({ isOpen, onClose, request }) => {
   const isBorrowed = request.status === 'BORROWED' || !!request.handoverAt;
   const txnId = `SI-TXN-${String(request.id).padStart(6, '0')}`;
 
-  const formatDateTime = (dateStr) => {
-    if (!dateStr) return 'N/A';
-    try {
-      const d = new Date(dateStr);
-      return d.toLocaleString('en-IN', {
-        dateStyle: 'medium',
-        timeStyle: 'short',
-      });
-    } catch {
-      return dateStr;
-    }
-  };
-
   const formatDate = (dateStr) => {
     if (!dateStr) return 'N/A';
     try {
       const d = new Date(dateStr);
+      if (Number.isNaN(d.getTime())) return String(dateStr);
       return d.toLocaleDateString('en-IN', {
         day: 'numeric',
         month: 'short',
         year: 'numeric',
       });
     } catch {
-      return dateStr;
+      return String(dateStr);
     }
+  };
+
+  const formatDateTime = (dateStr) => {
+    if (!dateStr) return 'N/A';
+    const datePart = formatDate(dateStr);
+    const timePart = formatLocalTime12h(dateStr);
+    if (datePart !== 'N/A' && timePart) {
+      return `${datePart}, ${timePart}`;
+    }
+    return datePart;
   };
 
   const handleDownloadPdf = async () => {
@@ -137,27 +157,55 @@ const DigitalHandoverSlipModal = ({ isOpen, onClose, request }) => {
     setIsGeneratingPdf(true);
 
     try {
+      if (typeof document !== 'undefined' && document.fonts?.ready) {
+        await document.fonts.ready;
+      }
       const element = printRef.current;
 
-      // Render high-DPI canvas capture with CORS support
+      // Capture section boundaries in the cloned 780px desktop print layout so multi-page PDFs never slice inside cards
+      let sectionBreakRatios = [];
       const canvas = await html2canvas(element, {
-        scale: 2, // 2x Retina resolution for razor-sharp typography
+        scale: 2,
         useCORS: true,
         allowTaint: false,
         backgroundColor: '#ffffff',
         logging: false,
         imageTimeout: 10000,
+        windowWidth: 1024,
         onclone: (clonedDoc) => {
-          // Ensure dark mode classes don't affect paper document rendering in cloned DOM
           const slip = clonedDoc.getElementById('shareit-printable-slip');
-          if (slip) {
-            slip.style.backgroundColor = '#ffffff';
-            slip.style.color = '#0f172a';
+          if (!slip) return;
+          const styleFix = clonedDoc.createElement('style');
+          styleFix.textContent = `
+            #shareit-printable-slip {
+              -webkit-font-smoothing: antialiased;
+            }
+          `;
+          clonedDoc.head.appendChild(styleFix);
+          slip.style.backgroundColor = '#ffffff';
+          slip.style.color = '#0f172a';
+          slip.style.width = '780px';
+          slip.style.maxWidth = '780px';
+          slip.style.padding = '24px';
+          slip.style.margin = '0';
+          slip.style.border = 'none';
+          slip.style.borderRadius = '0';
+          slip.style.boxShadow = 'none';
+
+          const slipRect = slip.getBoundingClientRect();
+          if (slipRect.height > 0) {
+            const sections = [...slip.querySelectorAll('[data-pdf-section="true"]')];
+            sectionBreakRatios = sections.map((sec) => {
+              const r = sec.getBoundingClientRect();
+              return {
+                topRatio: Math.max(0, (r.top - slipRect.top) / slipRect.height),
+                bottomRatio: Math.min(1, (r.bottom - slipRect.top) / slipRect.height),
+              };
+            });
           }
         },
       });
 
-      const imgData = canvas.toDataURL('image/jpeg', 0.98);
       const pdf = new jsPDF({
         orientation: 'portrait',
         unit: 'mm',
@@ -166,32 +214,67 @@ const DigitalHandoverSlipModal = ({ isOpen, onClose, request }) => {
 
       const pdfPageWidth = pdf.internal.pageSize.getWidth();
       const pdfPageHeight = pdf.internal.pageSize.getHeight();
-      const margin = 8; // 8mm margin
+      const margin = 8; // 8mm clean paper margin
       const contentWidth = pdfPageWidth - margin * 2;
       const contentHeight = (canvas.height * contentWidth) / canvas.width;
       const maxSinglePageHeight = pdfPageHeight - margin * 2;
 
-      if (contentHeight <= maxSinglePageHeight * 1.25) {
-        // Comfortably fits on a single professional A4 sheet with clean proportional scaling
+      if (contentHeight <= maxSinglePageHeight * 1.15) {
+        const imgData = canvas.toDataURL('image/jpeg', 0.96);
         const scaleFactor = Math.min(1, maxSinglePageHeight / contentHeight);
         const finalWidth = contentWidth * scaleFactor;
         const finalHeight = contentHeight * scaleFactor;
         const offsetX = margin + (contentWidth - finalWidth) / 2;
         pdf.addImage(imgData, 'JPEG', offsetX, margin, finalWidth, finalHeight);
       } else {
-        // Multi-page slicing for comprehensive rental agreements with multiple photo galleries
-        let position = margin;
-        let remainingHeight = contentHeight;
-        const pageDrawableHeight = maxSinglePageHeight;
+        // Section-aware multi-page slicing so cards and text lines are never chopped in half
+        const maxSlicePx = Math.floor((maxSinglePageHeight / contentHeight) * canvas.height);
+        const sectionBoundsPx = sectionBreakRatios.map((s) => ({
+          topPx: Math.round(s.topRatio * canvas.height),
+          bottomPx: Math.round(s.bottomRatio * canvas.height),
+        }));
 
-        pdf.addImage(imgData, 'JPEG', margin, position, contentWidth, contentHeight);
-        remainingHeight -= pageDrawableHeight;
+        let startPx = 0;
+        let pageIndex = 0;
+        while (startPx < canvas.height - 2) {
+          const targetEndPx = Math.min(canvas.height, startPx + maxSlicePx);
+          let endPx = targetEndPx;
 
-        while (remainingHeight > 0) {
-          position = position - pageDrawableHeight;
-          pdf.addPage();
-          pdf.addImage(imgData, 'JPEG', margin, position, contentWidth, contentHeight);
-          remainingHeight -= pageDrawableHeight;
+          if (targetEndPx < canvas.height && sectionBoundsPx.length > 0) {
+            // Cut right before any section that straddles targetEndPx (with slight breathing room)
+            const splitCandidate = sectionBoundsPx.find(
+              (b) => b.topPx > startPx + 40 && b.bottomPx > targetEndPx
+            );
+            if (splitCandidate && splitCandidate.topPx <= targetEndPx) {
+              endPx = Math.max(startPx + 60, splitCandidate.topPx - 8);
+            }
+          }
+
+          const sliceHeightPx = Math.max(1, endPx - startPx);
+          const sliceCanvas = document.createElement('canvas');
+          sliceCanvas.width = canvas.width;
+          sliceCanvas.height = sliceHeightPx;
+          const ctx = sliceCanvas.getContext('2d');
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, sliceCanvas.width, sliceCanvas.height);
+          ctx.drawImage(
+            canvas,
+            0,
+            startPx,
+            canvas.width,
+            sliceHeightPx,
+            0,
+            0,
+            sliceCanvas.width,
+            sliceHeightPx
+          );
+
+          if (pageIndex > 0) pdf.addPage();
+          const sliceHeightMm = (sliceHeightPx * contentWidth) / canvas.width;
+          pdf.addImage(sliceCanvas.toDataURL('image/jpeg', 0.96), 'JPEG', margin, margin, contentWidth, sliceHeightMm);
+
+          startPx = endPx;
+          pageIndex += 1;
         }
       }
 
@@ -264,7 +347,7 @@ const DigitalHandoverSlipModal = ({ isOpen, onClose, request }) => {
       `}</style>
 
       <div
-        className="bg-white dark:bg-slate-900 w-full max-w-2xl rounded-3xl shadow-2xl border border-gray-200 dark:border-slate-800 overflow-hidden transform transition-all flex flex-col max-h-[90vh] print:max-h-none print:my-0 print:border-none print:shadow-none"
+        className="bg-white dark:bg-slate-900 w-full max-w-3xl rounded-3xl shadow-2xl border border-gray-200 dark:border-slate-800 overflow-hidden transform transition-all flex flex-col max-h-[90vh] print:max-h-none print:my-0 print:border-none print:shadow-none"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Modal Top Bar */}
@@ -297,56 +380,56 @@ const DigitalHandoverSlipModal = ({ isOpen, onClose, request }) => {
           <div
             id="shareit-printable-slip"
             ref={printRef}
-            className="p-6 sm:p-8 bg-white text-slate-900 rounded-2xl border border-slate-200 shadow-xs space-y-6 print:border-none print:p-2"
+            className="p-5 sm:p-6 bg-white text-slate-900 rounded-2xl border border-slate-200 shadow-xs space-y-4 print:border-none print:p-2"
             style={{ fontFamily: 'ui-sans-serif, system-ui, -apple-system, sans-serif' }}
           >
             {/* Header: Brand, Title, Status & Scannable QR Code */}
-            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 pb-5 border-b-2 border-emerald-600">
-              <div className="space-y-1">
+            <div data-pdf-section="true" className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b-2 border-emerald-600">
+              <div className="space-y-1.5 min-w-0">
                 <div className="flex items-center gap-2.5">
-                  <div className="w-9 h-9 rounded-xl bg-emerald-700 text-white flex items-center justify-center font-black text-lg shadow-sm">
+                  <div className="w-9 h-9 rounded-xl bg-emerald-700 text-white text-center leading-9 font-black text-lg shadow-sm shrink-0">
                     S
                   </div>
-                  <div>
-                    <div className="flex items-center gap-1.5">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
                       <span className="font-black text-xl tracking-tight text-emerald-800">
                         Share-It
                       </span>
-                      <span className="px-1.5 py-0.5 rounded-sm bg-emerald-100 text-emerald-800 font-extrabold text-[9px] uppercase tracking-wider">
+                      <span className="inline-block px-1.5 py-0.5 rounded-sm bg-emerald-100 text-emerald-800 font-extrabold text-[9px] uppercase tracking-wider align-middle">
                         Official
                       </span>
                     </div>
-                    <p className="text-[10px] tracking-wider uppercase text-slate-500 font-bold">
-                      Peer-to-Peer Neighborhood Sharing Network
+                    <p className="text-[10px] tracking-wider uppercase text-slate-500 font-bold mt-0.5">
+                      Neighborhood P2P Sharing Network
                     </p>
                   </div>
                 </div>
 
-                <div className="pt-2 text-xs font-mono font-bold text-slate-700">
+                <div className="pt-1 text-xs font-mono font-bold text-slate-700 whitespace-nowrap">
                   Transaction Audit ID:{' '}
                   <span className="text-emerald-700 font-black">{txnId}</span>
                 </div>
               </div>
 
               {/* Scannable Verification QR Code & Status */}
-              <div className="flex items-center gap-3 self-start sm:self-auto">
-                <div className="p-2 bg-white rounded-xl border border-slate-300 shadow-2xs flex flex-col items-center shrink-0">
+              <div className="flex items-center gap-3 self-start sm:self-auto shrink-0">
+                <div className="p-1.5 bg-white rounded-xl border border-slate-300 shadow-2xs flex flex-col items-center shrink-0">
                   <QRCodeCanvas
                     value={qrVerificationUrl}
-                    size={104}
+                    size={96}
                     level="M"
                     includeMargin
                     bgColor="#ffffff"
                     fgColor="#0f172a"
                   />
-                  <span className="text-[9px] font-mono text-emerald-800 font-extrabold mt-0.5 tracking-wider uppercase">
+                  <span className="text-[8.5px] font-mono text-emerald-800 font-extrabold mt-0.5 tracking-wider uppercase">
                     Scan to Verify
                   </span>
                 </div>
 
-                <div className="text-left space-y-1">
-                  <span
-                    className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider ${
+                <div className="text-left space-y-1.5">
+                  <div
+                    className={`flex w-fit items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider ${
                       isReturned
                         ? 'bg-emerald-100 text-emerald-900 border border-emerald-300'
                         : isBorrowed
@@ -354,15 +437,17 @@ const DigitalHandoverSlipModal = ({ isOpen, onClose, request }) => {
                         : 'bg-amber-100 text-amber-900 border border-amber-300'
                     }`}
                   >
-                    <CheckCircle2 className="w-3.5 h-3.5" />
-                    {isReturned
-                      ? 'Return Verified & Closed'
-                      : isBorrowed
-                      ? 'Active Custody Transfer'
-                      : 'Rental Agreement Confirmed'}
-                  </span>
+                    <CheckCircle2 className="w-3.5 h-3.5 flex-shrink-0" />
+                    <span>
+                      {isReturned
+                        ? 'Return Verified & Closed'
+                        : isBorrowed
+                        ? 'Active Custody Transfer'
+                        : 'Rental Agreement Confirmed'}
+                    </span>
+                  </div>
                   <p className="text-[10px] text-slate-500 font-medium">
-                    Issued: {formatDateTime(new Date().toISOString())}
+                    Issued: {formatDateTime(issuedIso)}
                   </p>
                   <p className="text-[9px] font-mono text-slate-400">
                     Ref #{txnId}
@@ -372,35 +457,36 @@ const DigitalHandoverSlipModal = ({ isOpen, onClose, request }) => {
             </div>
 
             {/* Document Title Banner */}
-            <div className="text-center py-2 bg-slate-50 border border-slate-200 rounded-xl">
+            <div data-pdf-section="true" className="text-center py-2 px-3 bg-slate-50 border border-slate-200 rounded-xl">
               <h2 className="text-xs sm:text-sm font-black uppercase tracking-wider text-slate-800">
                 Peer-to-Peer Equipment Custody Agreement & Deposit Ledger
               </h2>
-              <p className="text-[10px] text-slate-500">
+              <p className="text-[10px] text-slate-500 mt-0.5">
                 Executed under Share-It Community Lending & Borrowing Standards
               </p>
             </div>
 
             {/* Item & Schedule Details with Location Landmark */}
-            <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
-              <div className="flex flex-col sm:flex-row items-center sm:items-start gap-4">
-                {itemImageBase64 || request.itemImageUrl ? (
-                  <img
-                    src={itemImageBase64 || request.itemImageUrl}
-                    alt={request.itemTitle}
-                    crossOrigin="anonymous"
-                    className="w-20 h-20 rounded-xl object-cover border border-slate-300 flex-shrink-0"
-                    onError={(e) => {
-                      e.currentTarget.style.display = 'none';
-                    }}
-                  />
-                ) : (
-                  <div className="w-20 h-20 rounded-xl bg-slate-200 flex items-center justify-center text-slate-500 text-xs font-bold flex-shrink-0">
-                    <FileText className="w-6 h-6 text-slate-400" />
-                  </div>
-                )}
+            <div data-pdf-section="true" className="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-2.5">
+              <div className="flex flex-col sm:flex-row items-center sm:items-start gap-3.5">
+                {(() => {
+                  const activeItemImgSrc = itemImageBase64 || request.itemImageUrl;
+                  return activeItemImgSrc && failedImgSrc !== activeItemImgSrc ? (
+                    <img
+                      src={activeItemImgSrc}
+                      alt={request.itemTitle}
+                      crossOrigin="anonymous"
+                      className="w-20 h-20 rounded-xl object-cover border border-slate-300 flex-shrink-0"
+                      onError={() => setFailedImgSrc(activeItemImgSrc)}
+                    />
+                  ) : (
+                    <div className="w-20 h-20 rounded-xl bg-slate-200 flex items-center justify-center text-slate-500 text-xs font-bold flex-shrink-0">
+                      <FileText className="w-6 h-6 text-slate-400" />
+                    </div>
+                  );
+                })()}
 
-                <div className="flex-1 w-full text-center sm:text-left space-y-1.5">
+                <div className="flex-1 w-full text-center sm:text-left space-y-1.5 min-w-0">
                   <span className="text-[10px] uppercase font-black text-emerald-700 tracking-wider inline-block">
                     {request.itemCategory || 'Household & Community Equipment'}
                   </span>
@@ -408,7 +494,7 @@ const DigitalHandoverSlipModal = ({ isOpen, onClose, request }) => {
                     {request.itemTitle}
                   </h3>
 
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-1 text-xs">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-0.5 text-xs">
                     <div className="p-2 bg-white rounded-lg border border-slate-200">
                       <span className="text-[9px] uppercase font-bold text-slate-400 block">
                         Pickup Date
@@ -450,12 +536,12 @@ const DigitalHandoverSlipModal = ({ isOpen, onClose, request }) => {
                       Handover Location & Custody Landmark
                     </span>
                     {request.isContactless && (
-                      <span className="px-1.5 py-0.5 rounded-sm bg-blue-100 text-blue-800 text-[8px] font-extrabold uppercase">
+                      <span className="px-1.5 py-0.5 rounded-sm bg-blue-100 text-blue-800 text-[8px] font-extrabold uppercase whitespace-nowrap">
                         Contactless Drop-off
                       </span>
                     )}
                   </div>
-                  <p className="font-bold text-slate-900 text-xs mt-0.5">
+                  <p className="font-bold text-slate-900 text-xs mt-0.5 leading-snug">
                     {effectiveLocation}
                   </p>
                   {request.dropoffNote && (
@@ -473,105 +559,100 @@ const DigitalHandoverSlipModal = ({ isOpen, onClose, request }) => {
             </div>
 
             {/* Identified Parties (Lender & Borrower) */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              {/* Lender Card */}
-              <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
-                <div className="flex items-center justify-between pb-1 border-b border-slate-200">
-                  <span className="text-[10px] uppercase font-black text-slate-500 tracking-wider">
-                    Equipment Owner (Lender)
-                  </span>
-                  <span className="text-[9px] font-bold text-emerald-700 flex items-center gap-1">
-                    <ShieldCheck className="w-3 h-3" /> Verified Owner
-                  </span>
-                </div>
-                <div className="font-bold text-sm text-slate-900 flex items-center gap-1.5">
-                  <User className="w-4 h-4 text-emerald-700 flex-shrink-0" />
-                  {request.ownerName || 'Verified Community Member'}
-                </div>
-                <div className="text-xs text-slate-600 flex items-center gap-1.5 truncate">
-                  <Mail className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" />
-                  {request.ownerEmail || 'Email on file'}
-                </div>
-                {request.ownerPhone && (
-                  <div className="text-xs text-slate-600 flex items-center gap-1.5">
-                    <Phone className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" />
-                    {request.ownerPhone}
+            <div data-pdf-section="true" className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {[
+                {
+                  role: 'Equipment Owner (Lender)',
+                  badge: 'Verified Owner',
+                  name: request.ownerName || 'Verified Community Member',
+                  email: request.ownerEmail || 'Email on file',
+                  phone: request.ownerPhone,
+                },
+                {
+                  role: 'Authorized Custodian (Borrower)',
+                  badge: 'Identity Verified',
+                  name: request.borrowerName || 'Verified Community Member',
+                  email: request.borrowerEmail || 'Email on file',
+                  phone: request.borrowerPhone,
+                },
+              ].map((party) => (
+                <div key={party.role} className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-1.5 min-w-0">
+                  <div className="flex items-center justify-between gap-2 pb-1 border-b border-slate-200">
+                    <span className="text-[10px] uppercase font-black text-slate-500 tracking-wider">
+                      {party.role}
+                    </span>
+                    <span className="text-[9px] font-bold text-emerald-700 inline-flex items-center gap-1 whitespace-nowrap shrink-0">
+                      <ShieldCheck className="w-3 h-3 shrink-0" />
+                      {party.badge}
+                    </span>
                   </div>
-                )}
-              </div>
-
-              {/* Borrower Card */}
-              <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
-                <div className="flex items-center justify-between pb-1 border-b border-slate-200">
-                  <span className="text-[10px] uppercase font-black text-slate-500 tracking-wider">
-                    Authorized Custodian (Borrower)
-                  </span>
-                  <span className="text-[9px] font-bold text-emerald-700 flex items-center gap-1">
-                    <ShieldCheck className="w-3 h-3" /> Identity Verified
-                  </span>
-                </div>
-                <div className="font-bold text-sm text-slate-900 flex items-center gap-1.5">
-                  <User className="w-4 h-4 text-emerald-700 flex-shrink-0" />
-                  {request.borrowerName || 'Verified Community Member'}
-                </div>
-                <div className="text-xs text-slate-600 flex items-center gap-1.5 truncate">
-                  <Mail className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" />
-                  {request.borrowerEmail || 'Email on file'}
-                </div>
-                {request.borrowerPhone && (
-                  <div className="text-xs text-slate-600 flex items-center gap-1.5">
-                    <Phone className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" />
-                    {request.borrowerPhone}
+                  <div className="font-bold text-sm text-slate-900 flex items-center gap-1.5">
+                    <User className="w-4 h-4 text-emerald-700 flex-shrink-0" />
+                    <span className="break-words leading-snug">{party.name}</span>
                   </div>
-                )}
-              </div>
+                  <div className="text-xs text-slate-600 flex items-start gap-1.5">
+                    <Mail className="w-3.5 h-3.5 text-slate-400 flex-shrink-0 mt-0.5" />
+                    <span className="break-all leading-snug">{party.email}</span>
+                  </div>
+                  {party.phone && (
+                    <div className="text-xs text-slate-600 flex items-center gap-1.5">
+                      <Phone className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" />
+                      <span className="leading-snug">{party.phone}</span>
+                    </div>
+                  )}
+                </div>
+              ))}
             </div>
 
             {/* Financial Ledger & Security Deposit Guarantee */}
-            <div className="p-4 bg-emerald-50/60 rounded-xl border border-emerald-200 space-y-2.5">
-              <div className="flex items-center justify-between text-emerald-950 font-bold border-b border-emerald-200 pb-1.5">
-                <span className="flex items-center gap-1.5 text-xs">
-                  <Coins className="w-4 h-4 text-emerald-700" />
+            <div data-pdf-section="true" className="p-3.5 bg-emerald-50/60 rounded-xl border border-emerald-200 space-y-2">
+              <div className="flex items-center justify-between gap-2 text-emerald-950 font-bold border-b border-emerald-200 pb-1.5">
+                <span className="inline-flex items-center gap-1.5 text-xs">
+                  <Coins className="w-4 h-4 text-emerald-700 shrink-0" />
                   Security Caution Deposit & Financial Ledger
                 </span>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wide bg-emerald-200 text-emerald-900">
-                  {request.paymentStatus || (securityDeposit > 0 ? 'ESCROW HELD' : 'COMMUNITY FREE')}
+                <span className="inline-block px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wide bg-emerald-200 text-emerald-900 whitespace-nowrap">
+                  {formatPaymentStatusLabel(request.paymentStatus, securityDeposit)}
                 </span>
               </div>
 
-              <div className="grid grid-cols-4 gap-2 text-center font-mono">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center font-mono">
                 <div className="p-2 bg-white rounded-lg border border-emerald-200">
                   <div className="text-[9px] uppercase font-bold text-slate-500">Daily Rate</div>
-                  <div className="text-xs font-black text-slate-800">₹{dailyRate}</div>
+                  <div className="text-xs font-black text-slate-800 mt-0.5">₹{dailyRate}</div>
                 </div>
 
                 <div className="p-2 bg-white rounded-lg border border-emerald-200">
                   <div className="text-[9px] uppercase font-bold text-slate-500">Rental Fee ({totalDays}d)</div>
-                  <div className="text-xs font-black text-rose-600">₹{totalRentalFee}</div>
+                  <div className="text-xs font-black text-rose-600 mt-0.5">₹{totalRentalFee}</div>
                 </div>
 
                 <div className="p-2 bg-white rounded-lg border border-emerald-200">
                   <div className="text-[9px] uppercase font-bold text-slate-500">Advance Deposit</div>
-                  <div className="text-xs font-black text-amber-700">₹{securityDeposit}</div>
+                  <div className="text-xs font-black text-amber-700 mt-0.5">₹{securityDeposit}</div>
                 </div>
 
                 <div className="p-2 bg-emerald-100/90 rounded-lg border border-emerald-300">
-                  <div className="text-[9px] uppercase font-bold text-emerald-900">Net Refund Due</div>
-                  <div className="text-xs font-black text-emerald-800">₹{netRefund}</div>
+                  <div className="text-[9px] uppercase font-bold text-emerald-900">
+                    {isReturned || request.paymentStatus === 'REFUND_SETTLED' ? 'Net Refund Settled' : 'Net Refund Due'}
+                  </div>
+                  <div className="text-xs font-black text-emerald-800 mt-0.5">₹{netRefund}</div>
                 </div>
               </div>
 
               <p className="text-[10px] text-slate-600 italic text-center leading-normal">
-                🛡️ Advance caution deposit of ₹{securityDeposit} is held as custodian protection. Net refund of ₹{netRefund} is released upon return inspection.
+                {isReturned || request.paymentStatus === 'REFUND_SETTLED'
+                  ? `Advance caution deposit of ₹${securityDeposit} was held during custody. Net refund of ₹${netRefund} settled upon verified return inspection.`
+                  : `Advance caution deposit of ₹${securityDeposit} is held as custodian protection. Net refund of ₹${netRefund} is released upon return inspection.`}
               </p>
             </div>
 
             {/* Handover & Return Verification Audit Trail */}
-            <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 space-y-2 text-xs">
-              <div className="flex items-center justify-between text-slate-700">
-                <span className="flex items-center gap-1.5 font-semibold">
-                  <Clock className="w-3.5 h-3.5 text-emerald-700" />
-                  Pickup Handover Confirmed:
+            <div data-pdf-section="true" className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-2 text-xs">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-slate-700">
+                <span className="inline-flex items-center gap-1.5 font-semibold">
+                  <Clock className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+                  <span>Pickup Handover Confirmed:</span>
                 </span>
                 <span className="font-bold text-emerald-800 font-mono">
                   {request.handoverAt
@@ -581,10 +662,10 @@ const DigitalHandoverSlipModal = ({ isOpen, onClose, request }) => {
               </div>
 
               {request.returnedAt && (
-                <div className="flex items-center justify-between text-slate-700 pt-1.5 border-t border-slate-200">
-                  <span className="flex items-center gap-1.5 font-semibold">
-                    <ShieldCheck className="w-3.5 h-3.5 text-blue-700" />
-                    Item Return Confirmed:
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-slate-700 pt-1.5 border-t border-slate-200">
+                  <span className="inline-flex items-center gap-1.5 font-semibold">
+                    <ShieldCheck className="w-3.5 h-3.5 text-blue-700 shrink-0" />
+                    <span>Item Return Confirmed:</span>
                   </span>
                   <span className="font-bold text-blue-800 font-mono">
                     {formatDateTime(request.returnedAt)} (Inspection Verified)
@@ -610,7 +691,7 @@ const DigitalHandoverSlipModal = ({ isOpen, onClose, request }) => {
 
             {/* Condition Proof Photos (if uploaded) or Visual Inspection Verification Note */}
             {request.pickupPhotoUrl || request.returnPhotoUrl ? (
-              <div className="space-y-2 pt-2 border-t border-slate-200">
+              <div data-pdf-section="true" className="space-y-2 pt-1.5 border-t border-slate-200">
                 <span className="text-[10px] uppercase font-black text-slate-500 tracking-wider block">
                   Condition Verification Snapshots
                 </span>
@@ -645,7 +726,7 @@ const DigitalHandoverSlipModal = ({ isOpen, onClose, request }) => {
                 </div>
               </div>
             ) : (
-              <div className="p-2.5 rounded-xl border border-slate-200 bg-slate-50 text-[11px] text-slate-600 flex items-center gap-2">
+              <div data-pdf-section="true" className="p-2.5 rounded-xl border border-slate-200 bg-slate-50 text-[11px] text-slate-600 flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0" />
                 <span>
                   <strong>Standard Physical Inspection:</strong> In-person handover and return verified with zero reported damage disputes.
@@ -654,7 +735,7 @@ const DigitalHandoverSlipModal = ({ isOpen, onClose, request }) => {
             )}
 
             {/* Standard Community Rental Agreement Clauses */}
-            <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 space-y-1.5 text-[10px] text-slate-600 leading-relaxed">
+            <div data-pdf-section="true" className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-1 text-[10px] text-slate-600 leading-relaxed">
               <span className="font-black uppercase tracking-wider text-slate-700 block text-[10px]">
                 Standard Community Terms & Obligations:
               </span>
@@ -670,36 +751,37 @@ const DigitalHandoverSlipModal = ({ isOpen, onClose, request }) => {
             </div>
 
             {/* Dual Digital Signatures & Security Seal */}
-            <div className="pt-3 border-t-2 border-slate-200 grid grid-cols-2 gap-4">
-              <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 text-center space-y-1">
-                <span className="text-[9px] uppercase font-bold text-slate-400 block">
-                  Lender Digital Signature
-                </span>
-                <div className="font-serif italic font-bold text-slate-800 text-sm border-b border-dashed border-slate-300 pb-1">
-                  {request.ownerName || 'Equipment Owner'}
+            <div data-pdf-section="true" className="space-y-2.5 pt-1 border-t-2 border-slate-200">
+              <div className="grid grid-cols-2 gap-3.5 pt-2">
+                <div className="p-2.5 bg-slate-50 rounded-xl border border-slate-200 text-center space-y-1">
+                  <span className="text-[9px] uppercase font-bold text-slate-400 block">
+                    Lender Digital Signature
+                  </span>
+                  <div className="font-serif italic font-bold text-slate-800 text-sm border-b border-dashed border-slate-300 pb-1.5">
+                    {request.ownerName || 'Equipment Owner'}
+                  </div>
+                  <div className="text-[8px] font-mono text-emerald-700 font-semibold">
+                    E-Signed via Share-It Protocol
+                  </div>
                 </div>
-                <div className="text-[8px] font-mono text-emerald-700 font-semibold">
-                  E-Signed via Share-It Protocol
+
+                <div className="p-2.5 bg-slate-50 rounded-xl border border-slate-200 text-center space-y-1">
+                  <span className="text-[9px] uppercase font-bold text-slate-400 block">
+                    Borrower Digital Signature
+                  </span>
+                  <div className="font-serif italic font-bold text-slate-800 text-sm border-b border-dashed border-slate-300 pb-1.5">
+                    {request.borrowerName || 'Custodian Borrower'}
+                  </div>
+                  <div className="text-[8px] font-mono text-emerald-700 font-semibold">
+                    E-Signed via Share-It Protocol
+                  </div>
                 </div>
               </div>
 
-              <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 text-center space-y-1">
-                <span className="text-[9px] uppercase font-bold text-slate-400 block">
-                  Borrower Digital Signature
-                </span>
-                <div className="font-serif italic font-bold text-slate-800 text-sm border-b border-dashed border-slate-300 pb-1">
-                  {request.borrowerName || 'Custodian Borrower'}
-                </div>
-                <div className="text-[8px] font-mono text-emerald-700 font-semibold">
-                  E-Signed via Share-It Protocol
-                </div>
+              <div className="text-center pt-1 text-[9px] text-slate-400 font-mono flex items-center justify-center gap-1.5">
+                <ShieldCheck className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+                <span>Tamper-evident record • Cryptographically referenced Ref #{txnId} • Share-It Verified</span>
               </div>
-            </div>
-
-            {/* Security Audit Seal */}
-            <div className="text-center pt-2 text-[9px] text-slate-400 font-mono flex items-center justify-center gap-1.5">
-              <ShieldCheck className="w-3.5 h-3.5 text-emerald-700" />
-              <span>Tamper-evident record • Cryptographically referenced Ref #{txnId} • Share-It Verified</span>
             </div>
           </div>
         </div>
