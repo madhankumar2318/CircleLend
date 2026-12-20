@@ -201,14 +201,20 @@ const CommunityWishlist = () => {
     setIsCreateOpen(true);
   };
 
-  const handleStatusUpdate = async (id, newStatus) => {
-    try {
-      await api.patch(`/wishlists/${id}/status`, { status: newStatus });
-      toast.success('Request status updated!');
-      fetchWishlists();
-    } catch (err) {
-      toast.error(err.response?.data?.message || 'Failed to update request status');
-    }
+  const handleStatusUpdate = (req, newStatus) => {
+    const isFulfill = newStatus === 'FULFILLED';
+    setConfirmDialog({
+      type: 'status-wishlist',
+      id: req.id,
+      status: newStatus,
+      title: isFulfill ? 'Mark Request as Fulfilled?' : 'Close This Request?',
+      description: isFulfill
+        ? `Confirm that a neighbor helped fulfill "${req.title}". It will move to My Requests.`
+        : `No neighbor has offered yet. Closing "${req.title}" removes it from Open Requests as no longer needed.`,
+      confirmText: isFulfill ? 'Mark Fulfilled' : 'Close Request',
+      variant: isFulfill ? 'success' : 'warning',
+      icon: isFulfill ? 'check' : 'warning',
+    });
   };
 
   const handleDelete = (req) => {
@@ -279,6 +285,13 @@ const CommunityWishlist = () => {
       if (confirmDialog.type === 'delete-wishlist') {
         await api.delete(`/wishlists/${confirmDialog.id}`);
         toast.success('Request deleted.');
+      } else if (confirmDialog.type === 'status-wishlist') {
+        await api.patch(`/wishlists/${confirmDialog.id}/status`, { status: confirmDialog.status });
+        toast.success(
+          confirmDialog.status === 'FULFILLED'
+            ? 'Request marked as fulfilled!'
+            : 'Request closed.'
+        );
       } else if (confirmDialog.type === 'decline-offer') {
         setDecliningOfferId(confirmDialog.id);
         await api.patch(`/wishlists/offers/${confirmDialog.id}/decline`);
@@ -290,7 +303,9 @@ const CommunityWishlist = () => {
       const fallback =
         confirmDialog.type === 'delete-wishlist'
           ? 'Failed to delete request'
-          : 'Failed to decline offer';
+          : confirmDialog.type === 'status-wishlist'
+            ? 'Failed to update request status'
+            : 'Failed to decline offer';
       toast.error(err.response?.data?.message || fallback);
     } finally {
       setConfirmLoading(false);
@@ -722,17 +737,32 @@ const CommunityWishlist = () => {
                     <div className="space-y-2">
                       <div className="flex items-center justify-between gap-2">
                         {isOpen ? (
-                          <button
-                            type="button"
-                            onClick={() => handleStatusUpdate(req.id, 'FULFILLED')}
-                            className="flex-1 py-2 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 border border-emerald-200 dark:border-emerald-800 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1"
-                          >
-                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                            <span>Mark as Fulfilled</span>
-                          </button>
-                        ) : (
-                          <span className="text-xs font-bold text-emerald-600 flex items-center gap-1">
+                          (req.offers?.length || 0) > 0 || (req.offersCount || 0) > 0 ? (
+                            <button
+                              type="button"
+                              onClick={() => handleStatusUpdate(req, 'FULFILLED')}
+                              className="flex-1 py-2 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 border border-emerald-200 dark:border-emerald-800 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1"
+                            >
+                              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                              <span>Mark as Fulfilled</span>
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => handleStatusUpdate(req, 'CLOSED')}
+                              className="flex-1 py-2 bg-slate-100 dark:bg-slate-800 text-gray-700 dark:text-gray-200 hover:bg-slate-200 dark:hover:bg-slate-700 border border-gray-200 dark:border-slate-700 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5"
+                            >
+                              <XCircle className="w-3.5 h-3.5 text-gray-500 dark:text-gray-400" />
+                              <span>Close Request</span>
+                            </button>
+                          )
+                        ) : req.status === 'FULFILLED' ? (
+                          <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5">
                             <CheckCircle2 className="w-4 h-4" /> Fulfilled
+                          </span>
+                        ) : (
+                          <span className="text-xs font-bold text-gray-500 dark:text-gray-400 flex items-center gap-1.5">
+                            <XCircle className="w-4 h-4" /> Closed
                           </span>
                         )}
                         <button

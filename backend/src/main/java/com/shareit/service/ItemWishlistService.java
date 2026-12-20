@@ -197,6 +197,15 @@ public class ItemWishlistService {
             throw new AccessDeniedException("Only the author can update this wishlist status");
         }
 
+        if (newStatus == WishlistStatus.FULFILLED) {
+            long activeOffers = (wishlist.getOffers() == null ? 0 : wishlist.getOffers().stream()
+                    .filter(o -> !"DECLINED".equalsIgnoreCase(o.getStatus()))
+                    .count());
+            if (activeOffers == 0) {
+                throw new IllegalArgumentException("Cannot mark a request as fulfilled before a neighbor has offered to help. Close or delete it instead.");
+            }
+        }
+
         wishlist.setStatus(newStatus);
         ItemWishlist updated = wishlistRepository.save(wishlist);
         return mapToDto(updated, wishlist.getUser());

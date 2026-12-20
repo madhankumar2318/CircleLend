@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { AlertTriangle, Trash2, X, Loader2 } from 'lucide-react';
+import { AlertTriangle, Trash2, CheckCircle2, X, Loader2 } from 'lucide-react';
 import { useScrollLock } from '../hooks/useScrollLock';
 
 const ConfirmModal = ({
@@ -28,6 +28,7 @@ const ConfirmModal = ({
   if (!isOpen) return null;
 
   const isDanger = variant === 'danger';
+  const isSuccess = variant === 'success';
 
   return (
     <div
@@ -47,11 +48,15 @@ const ConfirmModal = ({
             className={`w-11 h-11 rounded-2xl flex items-center justify-center border shrink-0 ${
               isDanger
                 ? 'bg-rose-50 dark:bg-rose-950/60 border-rose-200 dark:border-rose-800/70 text-rose-600 dark:text-rose-400'
-                : 'bg-amber-50 dark:bg-amber-950/60 border-amber-200 dark:border-amber-800/70 text-amber-600 dark:text-amber-400'
+                : isSuccess
+                  ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-200 dark:border-emerald-800/70 text-emerald-600 dark:text-emerald-400'
+                  : 'bg-amber-50 dark:bg-amber-950/60 border-amber-200 dark:border-amber-800/70 text-amber-600 dark:text-amber-400'
             }`}
           >
             {icon === 'trash' ? (
               <Trash2 className="w-5 h-5" />
+            ) : icon === 'check' ? (
+              <CheckCircle2 className="w-5 h-5" />
             ) : (
               <AlertTriangle className="w-5 h-5" />
             )}
@@ -94,7 +99,9 @@ const ConfirmModal = ({
             className={`flex-1 py-2.5 px-4 rounded-xl text-white text-xs sm:text-sm font-bold shadow-sm transition flex items-center justify-center gap-1.5 disabled:opacity-50 ${
               isDanger
                 ? 'bg-rose-600 hover:bg-rose-700'
-                : 'bg-amber-600 hover:bg-amber-700'
+                : isSuccess
+                  ? 'bg-emerald-600 hover:bg-emerald-700'
+                  : 'bg-amber-600 hover:bg-amber-700'
             }`}
           >
             {loading && <Loader2 className="w-4 h-4 animate-spin" />}

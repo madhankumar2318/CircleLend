@@ -327,4 +327,32 @@ class ItemWishlistSecurityTest {
         svc.deleteWishlist(53L, "req@example.com");
         assertTrue(wishlists.isEmpty());
     }
+
+    @Test
+    void blocksFulfilledWithZeroOffersButAllowsClosed() {
+        User requester = makeUser(1L, "Requester", "req@example.com");
+        User helper = makeUser(2L, "Helper", "helper@example.com");
+        ItemWishlist wish = ItemWishlist.builder()
+                .id(54L).title("Stand Fan").category("Home & Kitchen").urgency("Flexible")
+                .town("Musiri").district("Tiruchirappalli").state("Tamil Nadu")
+                .status(WishlistStatus.OPEN).user(requester).offers(new ArrayList<>()).build();
+
+        Map<Long, ItemWishlist> wishlists = new HashMap<>(Map.of(54L, wish));
+        Map<Long, WishlistOffer> offers = new HashMap<>();
+        Map<Long, Item> items = new HashMap<>();
+        Map<String, User> users = Map.of("req@example.com", requester, "helper@example.com", helper);
+
+        ItemWishlistService svc = buildService(wishlists, offers, items, users);
+
+        // 0 offers -> FULFILLED is rejected, CLOSED is allowed
+        assertThrows(IllegalArgumentException.class, () -> svc.updateWishlistStatus(54L, WishlistStatus.FULFILLED, "req@example.com"));
+        WishlistResponseDto closed = svc.updateWishlistStatus(54L, WishlistStatus.CLOSED, "req@example.com");
+        assertEquals(WishlistStatus.CLOSED, closed.getStatus());
+
+        // Re-open, add 1 active offer -> FULFILLED now succeeds
+        wish.setStatus(WishlistStatus.OPEN);
+        svc.addOffer(54L, "I have a fan you can borrow", null, "helper@example.com");
+        WishlistResponseDto fulfilled = svc.updateWishlistStatus(54L, WishlistStatus.FULFILLED, "req@example.com");
+        assertEquals(WishlistStatus.FULFILLED, fulfilled.getStatus());
+    }
 }
