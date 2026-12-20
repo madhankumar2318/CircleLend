@@ -326,9 +326,9 @@ const ImageCropModal = ({
           </div>
         </div>
 
-        {/* Zoom & Rotate Controls */}
+        {/* Zoom Slider (Desktop/Laptop; Mobile uses two-finger pinch) & Action Controls */}
         <div className="px-4 pb-3 space-y-3">
-          <div className="flex items-center gap-3">
+          <div className="hidden sm:flex items-center gap-3">
             <ZoomOut className="w-4 h-4 text-slate-400 shrink-0" />
             <input
               type="range"
@@ -366,25 +366,15 @@ const ImageCropModal = ({
               </button>
             </div>
 
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                disabled={applying}
-                onClick={onClose}
-                className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold transition"
-              >
-                Skip
-              </button>
-              <button
-                type="button"
-                disabled={applying || !naturalSize.w}
-                onClick={handleApplyCrop}
-                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-bold flex items-center gap-1.5 shadow-md transition"
-              >
-                <Check className="w-4 h-4" />
-                <span>{applying ? 'Saving...' : 'Done'}</span>
-              </button>
-            </div>
+            <button
+              type="button"
+              disabled={applying || !naturalSize.w}
+              onClick={handleApplyCrop}
+              className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-bold flex items-center gap-1.5 shadow-md transition"
+            >
+              <Check className="w-4 h-4" />
+              <span>{applying ? 'Saving...' : 'Done'}</span>
+            </button>
           </div>
         </div>
       </div>
