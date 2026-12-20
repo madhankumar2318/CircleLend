@@ -51,10 +51,12 @@ public class ItemWishlistService {
 
         String cleanTitle = HtmlSanitizer.sanitize(dto.getTitle());
         String cleanDesc = HtmlSanitizer.sanitize(dto.getDescription());
-        ChatModerationHelper.validateSafeMessage(cleanTitle, contentModerationService);
-        if (cleanDesc != null && !cleanDesc.isBlank()) {
-            ChatModerationHelper.validateSafeMessage(cleanDesc, contentModerationService);
+        if (cleanDesc == null || cleanDesc.trim().length() < 10) {
+            throw new IllegalArgumentException("Details & duration are required (at least 10 characters) so neighbors know why and how long you need the item.");
         }
+        cleanDesc = cleanDesc.trim();
+        ChatModerationHelper.validateSafeMessage(cleanTitle, contentModerationService);
+        ChatModerationHelper.validateSafeMessage(cleanDesc, contentModerationService);
 
         String rawLocation = dto.getLocation() != null && !dto.getLocation().trim().isEmpty()
                 ? HtmlSanitizer.sanitize(dto.getLocation())

@@ -58,6 +58,11 @@ const CreateWishlistModal = ({ isOpen, onClose, onSuccess }) => {
       return;
     }
 
+    if (formData.description.trim().length < 10) {
+      setError('Please add details (at least 10 characters) explaining why you need the item and for how many days.');
+      return;
+    }
+
     if (!/^[1-9][0-9]{5}$/.test((locationData.pincode || '').trim())) {
       setError('Please enter a valid 6-digit Indian PIN code so neighbors know where you are asking from.');
       return;
@@ -83,6 +88,8 @@ const CreateWishlistModal = ({ isOpen, onClose, onSuccess }) => {
     try {
       await api.post('/wishlists', {
         ...formData,
+        title: formData.title.trim(),
+        description: formData.description.trim(),
         location: formattedLocation,
         pincode: locationData.pincode || null,
         state: locationData.state || null,
@@ -213,14 +220,16 @@ const CreateWishlistModal = ({ isOpen, onClose, onSuccess }) => {
           {/* Details / Notes */}
           <div>
             <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1.5">
-              Details & Duration (Optional)
+              Details &amp; Duration * <span className="font-normal text-gray-500 dark:text-gray-400">(Why you need it &amp; for how many days)</span>
             </label>
             <textarea
               name="description"
               rows={2}
+              required
+              minLength={10}
               value={formData.description}
               onChange={handleChange}
-              placeholder="E.g. Needed for a family movie night from 6 PM to 10 PM. Will return it safely and clean!"
+              placeholder="E.g. Needed for a 2-day family wedding shoot from Friday 9 AM to Sunday 6 PM. Will handle safely and return on time!"
               className="w-full px-4 py-2.5 rounded-xl border border-gray-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-sm text-gray-800 dark:text-gray-100 focus:ring-2 focus:ring-emerald-500 outline-none resize-none"
             />
           </div>

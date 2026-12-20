@@ -18,7 +18,8 @@ public class WishlistRequestDto {
     @Size(min = 2, max = 150, message = "Title must be between 2 and 150 characters")
     private String title;
 
-    @Size(max = 2000, message = "Description cannot exceed 2000 characters")
+    @NotBlank(message = "Details & duration are required so neighbors know why and for how many days you need the item")
+    @Size(min = 10, max = 2000, message = "Details & duration must be between 10 and 2000 characters")
     private String description;
 
     @NotBlank(message = "Category is required")
