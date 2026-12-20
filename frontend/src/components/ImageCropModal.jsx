@@ -20,6 +20,8 @@ const ImageCropModal = ({
   const stageRef = useRef(null);
   const imgRef = useRef(null);
   const dragRef = useRef({ active: false, startX: 0, startY: 0, origX: 0, origY: 0 });
+  const pointersRef = useRef(new Map());
+  const pinchRef = useRef({ active: false, startDist: 0, startZoom: 1 });
 
   const [aspectId, setAspectId] = useState('4:3');
   const [zoom, setZoom] = useState(1);
@@ -85,17 +87,47 @@ const ImageCropModal = ({
 
   const handlePointerDown = (e) => {
     if (applying) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
-    dragRef.current = {
-      active: true,
-      startX: e.clientX,
-      startY: e.clientY,
-      origX: offset.x,
-      origY: offset.y,
-    };
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // ignore if synthetic or unsupported
+    }
+    pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    if (pointersRef.current.size === 1) {
+      pinchRef.current.active = false;
+      dragRef.current = {
+        active: true,
+        startX: e.clientX,
+        startY: e.clientY,
+        origX: offset.x,
+        origY: offset.y,
+      };
+    } else if (pointersRef.current.size >= 2) {
+      dragRef.current.active = false;
+      const [p1, p2] = Array.from(pointersRef.current.values());
+      const dist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+      pinchRef.current = {
+        active: true,
+        startDist: Math.max(10, dist),
+        startZoom: zoom,
+      };
+    }
   };
 
   const handlePointerMove = (e) => {
+    if (!pointersRef.current.has(e.pointerId)) return;
+    pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    if (pointersRef.current.size >= 2 && pinchRef.current.active) {
+      const [p1, p2] = Array.from(pointersRef.current.values());
+      const dist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+      const ratio = dist / pinchRef.current.startDist;
+      const nextZoom = Math.max(0.4, Math.min(3, Number((pinchRef.current.startZoom * ratio).toFixed(2))));
+      setZoom(nextZoom);
+      return;
+    }
+
     if (!dragRef.current.active) return;
     const dx = e.clientX - dragRef.current.startX;
     const dy = e.clientY - dragRef.current.startY;
@@ -107,14 +139,34 @@ const ImageCropModal = ({
   };
 
   const handlePointerUp = (e) => {
-    if (dragRef.current.active) {
-      dragRef.current.active = false;
-      try {
-        e.currentTarget.releasePointerCapture(e.pointerId);
-      } catch {
-        // ignore if pointer already released
-      }
+    pointersRef.current.delete(e.pointerId);
+    try {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    } catch {
+      // ignore if pointer already released
     }
+
+    if (pointersRef.current.size < 2) {
+      pinchRef.current.active = false;
+    }
+    if (pointersRef.current.size === 1) {
+      const [remaining] = Array.from(pointersRef.current.values());
+      dragRef.current = {
+        active: true,
+        startX: remaining.x,
+        startY: remaining.y,
+        origX: offset.x,
+        origY: offset.y,
+      };
+    } else if (pointersRef.current.size === 0) {
+      dragRef.current.active = false;
+    }
+  };
+
+  const handleWheel = (e) => {
+    e.preventDefault();
+    const delta = e.deltaY < 0 ? 0.1 : -0.1;
+    setZoom((z) => Math.max(0.4, Math.min(3, Number((z + delta).toFixed(2)))));
   };
 
   const handleApplyCrop = async () => {
@@ -246,7 +298,8 @@ const ImageCropModal = ({
             onPointerMove={handlePointerMove}
             onPointerUp={handlePointerUp}
             onPointerCancel={handlePointerUp}
-            style={{ aspectRatio: String(currentAspect.ratio) }}
+            onWheel={handleWheel}
+            style={{ aspectRatio: String(currentAspect.ratio), touchAction: 'none' }}
             className="relative w-full max-w-[380px] max-h-[45vh] bg-slate-950 rounded-xl overflow-hidden border-2 border-emerald-500/80 shadow-inner touch-none select-none cursor-grab active:cursor-grabbing flex items-center justify-center"
           >
             <img
