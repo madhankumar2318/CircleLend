@@ -13,7 +13,6 @@ import {
   Loader2,
   X,
   MapPin,
-  ExternalLink,
 } from 'lucide-react';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
@@ -343,15 +342,6 @@ const DigitalHandoverSlipModal = ({ isOpen, onClose, request }) => {
                   <span className="text-[9px] font-mono text-emerald-800 font-extrabold mt-0.5 tracking-wider uppercase">
                     Scan to Verify
                   </span>
-                  <a
-                    href={qrVerificationUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-0.5 text-[9px] font-bold text-emerald-700 hover:text-emerald-900 underline underline-offset-2 mt-0.5 print:hidden"
-                  >
-                    <span>Verify Online</span>
-                    <ExternalLink className="w-2.5 h-2.5" />
-                  </a>
                 </div>
 
                 <div className="text-left space-y-1">
