@@ -223,6 +223,16 @@ public class DatabaseMigrationRunner implements CommandLineRunner {
                 log.warn("Notice during wishlist_offer_messages migration: {}", e.getMessage());
             }
 
+            // 6b. Wishlist Offers metadata (offer status & linked Share-It listing)
+            try {
+                jdbcTemplate.execute("ALTER TABLE wishlist_offers ADD COLUMN IF NOT EXISTS status VARCHAR(20) DEFAULT 'ACTIVE';");
+                jdbcTemplate.execute("ALTER TABLE wishlist_offers ADD COLUMN IF NOT EXISTS linked_item_id BIGINT;");
+                jdbcTemplate.execute("UPDATE wishlist_offers SET status = 'ACTIVE' WHERE status IS NULL;");
+                log.info("Wishlist offers table schema verified successfully.");
+            } catch (Exception e) {
+                log.warn("Notice during wishlist_offers migration: {}", e.getMessage());
+            }
+
             // 7. Borrow Request Messages (edit/delete metadata columns)
             try {
                 jdbcTemplate.execute("ALTER TABLE messages ADD COLUMN IF NOT EXISTS edited BOOLEAN DEFAULT FALSE;");

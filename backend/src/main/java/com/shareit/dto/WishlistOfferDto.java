@@ -18,5 +18,13 @@ public class WishlistOfferDto {
     private String lenderName;
     private String lenderPhone;
     private String message;
+    private String status;
+    private Long linkedItemId;
+    private String linkedItemTitle;
+    private String linkedItemImageUrl;
+    private String linkedItemCategory;
+    private Double linkedItemDailyRate;
+    private Double linkedItemDeposit;
+    private UserTrustDto lenderTrust;
     private LocalDateTime createdAt;
 }

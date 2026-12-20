@@ -1,14 +1,18 @@
 package com.shareit.service;
 
+import com.shareit.dto.UserTrustDto;
 import com.shareit.dto.WishlistOfferDto;
 import com.shareit.dto.WishlistOfferMessageDto;
 import com.shareit.dto.WishlistRequestDto;
 import com.shareit.dto.WishlistResponseDto;
+import com.shareit.model.Item;
+import com.shareit.model.ItemStatus;
 import com.shareit.model.ItemWishlist;
 import com.shareit.model.User;
 import com.shareit.model.WishlistOffer;
 import com.shareit.model.WishlistOfferMessage;
 import com.shareit.model.WishlistStatus;
+import com.shareit.repository.ItemRepository;
 import com.shareit.repository.ItemWishlistRepository;
 import com.shareit.repository.UserRepository;
 import com.shareit.repository.WishlistOfferMessageRepository;
@@ -23,7 +27,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 @Service
 @RequiredArgsConstructor
@@ -32,16 +38,23 @@ public class ItemWishlistService {
     private final ItemWishlistRepository wishlistRepository;
     private final WishlistOfferRepository offerRepository;
     private final WishlistOfferMessageRepository offerMessageRepository;
+    private final ItemRepository itemRepository;
     private final UserRepository userRepository;
     private final NotificationService notificationService;
     private final ContentModerationService contentModerationService;
+    private final UserTrustService userTrustService;
 
     @Transactional
     public WishlistResponseDto createWishlist(WishlistRequestDto dto, String userEmail) {
         User user = userRepository.findByEmail(userEmail)
                 .orElseThrow(() -> new IllegalArgumentException("User not found: " + userEmail));
 
-        contentModerationService.moderateText(dto.getTitle(), dto.getDescription());
+        String cleanTitle = HtmlSanitizer.sanitize(dto.getTitle());
+        String cleanDesc = HtmlSanitizer.sanitize(dto.getDescription());
+        ChatModerationHelper.validateSafeMessage(cleanTitle, contentModerationService);
+        if (cleanDesc != null && !cleanDesc.isBlank()) {
+            ChatModerationHelper.validateSafeMessage(cleanDesc, contentModerationService);
+        }
 
         String rawLocation = dto.getLocation() != null && !dto.getLocation().trim().isEmpty()
                 ? HtmlSanitizer.sanitize(dto.getLocation())
@@ -63,8 +76,8 @@ public class ItemWishlistService {
                 parsed.town());
 
         ItemWishlist wishlist = ItemWishlist.builder()
-                .title(HtmlSanitizer.sanitize(dto.getTitle()))
-                .description(HtmlSanitizer.sanitize(dto.getDescription()))
+                .title(cleanTitle)
+                .description(cleanDesc)
                 .category(HtmlSanitizer.sanitize(dto.getCategory()))
                 .urgency(dto.getUrgency() != null && !dto.getUrgency().trim().isEmpty() ? HtmlSanitizer.sanitize(dto.getUrgency()) : "Flexible")
                 .location(rawLocation)
@@ -77,14 +90,22 @@ public class ItemWishlistService {
                 .build();
 
         ItemWishlist saved = wishlistRepository.save(wishlist);
-        return mapToDto(saved);
+        return mapToDto(saved, user);
     }
 
     @Transactional(readOnly = true)
     public List<WishlistResponseDto> getAllWishlists(String category, String search, String location, WishlistStatus status) {
+        return getAllWishlists(category, search, location, status, null);
+    }
+
+    @Transactional(readOnly = true)
+    public List<WishlistResponseDto> getAllWishlists(
+            String category, String search, String location, WishlistStatus status, String viewerEmail) {
         String cleanCategory = (category != null && !category.trim().isEmpty() && !category.equalsIgnoreCase("All")) ? category.trim() : null;
         String cleanSearch = (search != null && !search.trim().isEmpty()) ? search.trim() : null;
         String cleanLocation = (location != null && !location.trim().isEmpty() && !location.equalsIgnoreCase("All") && !location.equalsIgnoreCase("All India")) ? location.trim() : null;
+        WishlistStatus effectiveStatus = status != null ? status : WishlistStatus.OPEN;
+        User viewer = resolveViewer(viewerEmail);
 
         Specification<ItemWishlist> spec = (root, query, cb) -> {
             List<jakarta.persistence.criteria.Predicate> predicates = new ArrayList<>();
@@ -130,9 +151,7 @@ public class ItemWishlistService {
                 }
             }
 
-            if (status != null) {
-                predicates.add(cb.equal(root.get("status"), status));
-            }
+            predicates.add(cb.equal(root.get("status"), effectiveStatus));
 
             // Order by created date descending
             query.orderBy(cb.desc(root.get("createdAt")));
@@ -142,15 +161,20 @@ public class ItemWishlistService {
 
         return wishlistRepository.findAll(spec)
                 .stream()
-                .map(this::mapToDto)
+                .map(w -> mapToDto(w, viewer))
                 .collect(Collectors.toList());
     }
 
     @Transactional(readOnly = true)
     public WishlistResponseDto getWishlistById(Long id) {
+        return getWishlistById(id, null);
+    }
+
+    @Transactional(readOnly = true)
+    public WishlistResponseDto getWishlistById(Long id, String viewerEmail) {
         ItemWishlist wishlist = wishlistRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Wishlist request not found with id: " + id));
-        return mapToDto(wishlist);
+        return mapToDto(wishlist, resolveViewer(viewerEmail));
     }
 
     @Transactional(readOnly = true)
@@ -160,7 +184,7 @@ public class ItemWishlistService {
 
         return wishlistRepository.findByUserIdOrderByCreatedAtDesc(user.getId())
                 .stream()
-                .map(this::mapToDto)
+                .map(w -> mapToDto(w, user))
                 .collect(Collectors.toList());
     }
 
@@ -175,7 +199,7 @@ public class ItemWishlistService {
 
         wishlist.setStatus(newStatus);
         ItemWishlist updated = wishlistRepository.save(wishlist);
-        return mapToDto(updated);
+        return mapToDto(updated, wishlist.getUser());
     }
 
     @Transactional
@@ -192,29 +216,58 @@ public class ItemWishlistService {
 
     @Transactional
     public WishlistOfferDto addOffer(Long wishlistId, String message, String lenderEmail) {
+        return addOffer(wishlistId, message, null, lenderEmail);
+    }
+
+    @Transactional
+    public WishlistOfferDto addOffer(Long wishlistId, String message, Long linkedItemId, String lenderEmail) {
         ItemWishlist wishlist = wishlistRepository.findById(wishlistId)
                 .orElseThrow(() -> new IllegalArgumentException("Wishlist request not found with id: " + wishlistId));
 
         User lender = userRepository.findByEmail(lenderEmail)
                 .orElseThrow(() -> new IllegalArgumentException("User not found: " + lenderEmail));
 
+        if (wishlist.getStatus() != WishlistStatus.OPEN) {
+            throw new IllegalArgumentException("This wishlist request has already been fulfilled or closed.");
+        }
+
         if (wishlist.getUser().getId().equals(lender.getId())) {
             throw new IllegalArgumentException("You cannot offer to lend your own requested item!");
         }
+
+        Optional<WishlistOffer> existingOpt = offerRepository.findByWishlistIdAndLenderId(wishlistId, lender.getId());
+        if (existingOpt.isPresent()) {
+            WishlistOffer existing = existingOpt.get();
+            if ("DECLINED".equalsIgnoreCase(existing.getStatus())) {
+                throw new IllegalArgumentException("The requester declined your previous offer for this wishlist item.");
+            }
+            if (linkedItemId != null && !linkedItemId.equals(existing.getLinkedItemId())) {
+                Item ownedItem = validateOwnedItem(linkedItemId, lender);
+                existing.setLinkedItemId(ownedItem.getId());
+                offerRepository.save(existing);
+            }
+            return mapOfferToDto(existing, true);
+        }
+
+        Item linkedItem = linkedItemId != null ? validateOwnedItem(linkedItemId, lender) : null;
 
         if (message != null && message.trim().length() > 1000) {
             throw new IllegalArgumentException("Offer message cannot exceed 1000 characters");
         }
 
-        String sanitizedOfferMessage = message != null
+        String sanitizedOfferMessage = (message != null && !message.isBlank())
                 ? HtmlSanitizer.sanitize(message)
-                : "I have this item available and can lend it to you!";
+                : (linkedItem != null
+                        ? "I have \"" + linkedItem.getTitle() + "\" listed and ready to lend safely via Share-It!"
+                        : "I have this item available and can lend it to you!");
         ChatModerationHelper.validateSafeMessage(sanitizedOfferMessage, contentModerationService);
 
         WishlistOffer offer = WishlistOffer.builder()
                 .wishlist(wishlist)
                 .lender(lender)
                 .message(sanitizedOfferMessage)
+                .status("ACTIVE")
+                .linkedItemId(linkedItem != null ? linkedItem.getId() : null)
                 .build();
 
         WishlistOffer saved = offerRepository.save(offer);
@@ -236,12 +289,90 @@ public class ItemWishlistService {
         notificationService.sendNotification(
                 wishlist.getUser(),
                 "🙋 New Offer for Your Wishlist!",
-                lender.getFullName() + " offered to lend their item for your request \"" + wishlist.getTitle() + "\"!",
+                lender.getFullName() + " offered to lend"
+                        + (linkedItem != null ? " \"" + linkedItem.getTitle() + "\"" : " an item")
+                        + " for your request \"" + wishlist.getTitle() + "\"!",
                 "WISHLIST_OFFER",
                 "/wishlist?chatOfferId=" + saved.getId()
         );
 
-        return mapOfferToDto(saved);
+        return mapOfferToDto(saved, true);
+    }
+
+    @Transactional
+    public WishlistOfferDto linkItemToOffer(Long offerId, Long itemId, String userEmail) {
+        WishlistOffer offer = offerRepository.findById(offerId)
+                .orElseThrow(() -> new IllegalArgumentException("Offer not found: " + offerId));
+        User currentUser = userRepository.findByEmail(userEmail)
+                .orElseThrow(() -> new IllegalArgumentException("User not found: " + userEmail));
+
+        if (!offer.getLender().getId().equals(currentUser.getId())) {
+            throw new AccessDeniedException("Only the neighbor who offered can link their listed item.");
+        }
+        if (offer.getWishlist().getStatus() != WishlistStatus.OPEN) {
+            throw new IllegalArgumentException("This wishlist request is already closed.");
+        }
+        if ("DECLINED".equalsIgnoreCase(offer.getStatus())) {
+            throw new IllegalArgumentException("Cannot link an item to a declined offer.");
+        }
+
+        Item ownedItem = validateOwnedItem(itemId, currentUser);
+        offer.setLinkedItemId(ownedItem.getId());
+        WishlistOffer saved = offerRepository.save(offer);
+
+        WishlistOfferMessage linkMsg = WishlistOfferMessage.builder()
+                .offer(saved)
+                .sender(currentUser)
+                .content("Linked Share-It listing \"" + ownedItem.getTitle() + "\" for protected booking (PIN, QR & Deposit).")
+                .edited(false)
+                .deletedForEveryone(false)
+                .deletedBySender(false)
+                .deletedByRecipient(false)
+                .sentEpochMs(System.currentTimeMillis())
+                .build();
+        offerMessageRepository.save(linkMsg);
+
+        notificationService.sendNotification(
+                offer.getWishlist().getUser(),
+                "🔗 Protected Listing Linked!",
+                currentUser.getFullName() + " linked \"" + ownedItem.getTitle() + "\" to your wishlist chat so you can book safely.",
+                "WISHLIST_CHAT",
+                "/wishlist?chatOfferId=" + offerId
+        );
+
+        return mapOfferToDto(saved, true);
+    }
+
+    @Transactional
+    public WishlistOfferDto declineOffer(Long offerId, String userEmail) {
+        WishlistOffer offer = offerRepository.findById(offerId)
+                .orElseThrow(() -> new IllegalArgumentException("Offer not found: " + offerId));
+        User currentUser = userRepository.findByEmail(userEmail)
+                .orElseThrow(() -> new IllegalArgumentException("User not found: " + userEmail));
+
+        if (!offer.getWishlist().getUser().getId().equals(currentUser.getId())) {
+            throw new AccessDeniedException("Only the wishlist requester can decline offers.");
+        }
+
+        offer.setStatus("DECLINED");
+        WishlistOffer saved = offerRepository.save(offer);
+        return mapOfferToDto(saved, true);
+    }
+
+    @Transactional
+    public void markFulfilledForLinkedItemBooking(Long itemId, Long borrowerId) {
+        if (itemId == null || borrowerId == null) {
+            return;
+        }
+        List<WishlistOffer> matchingOffers = offerRepository.findByLinkedItemIdAndWishlistStatus(itemId, WishlistStatus.OPEN);
+        for (WishlistOffer offer : matchingOffers) {
+            if (!"DECLINED".equalsIgnoreCase(offer.getStatus())
+                    && offer.getWishlist() != null
+                    && offer.getWishlist().getUser().getId().equals(borrowerId)) {
+                offer.getWishlist().setStatus(WishlistStatus.FULFILLED);
+                wishlistRepository.save(offer.getWishlist());
+            }
+        }
     }
 
     @Transactional
@@ -258,6 +389,12 @@ public class ItemWishlistService {
         // Privacy & Access Control: Only the requester and this lender can exchange messages
         if (!currentUserId.equals(requesterId) && !currentUserId.equals(lenderId)) {
             throw new AccessDeniedException("You are not part of this wishlist conversation");
+        }
+        if ("DECLINED".equalsIgnoreCase(offer.getStatus())) {
+            throw new IllegalArgumentException("This offer was declined by the requester and can no longer receive messages.");
+        }
+        if (offer.getWishlist().getStatus() != WishlistStatus.OPEN) {
+            throw new IllegalArgumentException("This wishlist request is already fulfilled/closed.");
         }
 
         String sanitized = content != null ? HtmlSanitizer.sanitize(content.trim()) : null;
@@ -409,9 +546,32 @@ public class ItemWishlistService {
     }
 
     public WishlistResponseDto mapToDto(ItemWishlist w) {
-        List<WishlistOfferDto> offerDtos = w.getOffers() != null
-                ? w.getOffers().stream().map(this::mapOfferToDto).collect(Collectors.toList())
-                : new ArrayList<>();
+        return mapToDto(w, null);
+    }
+
+    public WishlistResponseDto mapToDto(ItemWishlist w, User viewer) {
+        boolean isAuthor = viewer != null && w.getUser() != null && w.getUser().getId().equals(viewer.getId());
+        List<WishlistOffer> allOffers = w.getOffers() != null ? w.getOffers() : List.of();
+
+        int activeCount = (int) allOffers.stream()
+                .filter(o -> !"DECLINED".equalsIgnoreCase(o.getStatus()))
+                .count();
+
+        // Privacy Guard: Only the wish author sees all ACTIVE offers; helpers see only their own offer
+        List<WishlistOfferDto> visibleOffers = isAuthor
+                ? allOffers.stream()
+                        .filter(o -> !"DECLINED".equalsIgnoreCase(o.getStatus()))
+                        .map(o -> mapOfferToDto(o, true))
+                        .collect(Collectors.toList())
+                : List.of();
+
+        WishlistOfferDto myOffer = (viewer != null && !isAuthor)
+                ? allOffers.stream()
+                        .filter(o -> o.getLender() != null && o.getLender().getId().equals(viewer.getId()))
+                        .findFirst()
+                        .map(o -> mapOfferToDto(o, true))
+                        .orElse(null)
+                : null;
 
         return WishlistResponseDto.builder()
                 .id(w.getId())
@@ -419,8 +579,8 @@ public class ItemWishlistService {
                 .description(w.getDescription())
                 .category(w.getCategory())
                 .urgency(w.getUrgency())
-                .location(w.getLocation())
-                .pincode(w.getPincode())
+                .location(formatPublicArea(w))
+                .pincode(null) // Protected: Do not expose raw pincode/street landmark publicly on feed
                 .state(w.getState())
                 .district(w.getDistrict())
                 .town(w.getTown())
@@ -429,11 +589,40 @@ public class ItemWishlistService {
                 .userName(w.getUser().getFullName())
                 .userEmail(null) // Protected: Never expose requester email in public feed
                 .userPhone(null) // Protected: Never expose requester phone number in public feed
-                .offersCount(offerDtos.size())
-                .offers(offerDtos)
+                .offersCount(activeCount)
+                .offers(visibleOffers)
+                .myOffer(myOffer)
                 .createdAt(w.getCreatedAt())
                 .updatedAt(w.getUpdatedAt())
                 .build();
+    }
+
+    private User resolveViewer(String viewerEmail) {
+        if (viewerEmail == null || viewerEmail.isBlank()) {
+            return null;
+        }
+        return userRepository.findByEmail(viewerEmail).orElse(null);
+    }
+
+    private Item validateOwnedItem(Long itemId, User expectedOwner) {
+        Item item = itemRepository.findById(itemId)
+                .orElseThrow(() -> new IllegalArgumentException("Linked item not found with id: " + itemId));
+        if (!item.getOwner().getId().equals(expectedOwner.getId())) {
+            throw new AccessDeniedException("You can only link your own listed Share-It items.");
+        }
+        if (item.getStatus() == ItemStatus.UNAVAILABLE) {
+            throw new IllegalArgumentException("Linked item is currently marked as unavailable.");
+        }
+        return item;
+    }
+
+    private String formatPublicArea(ItemWishlist w) {
+        String area = Stream.of(w.getTown(), w.getDistrict(), w.getState())
+                .filter(s -> s != null && !s.trim().isEmpty())
+                .map(String::trim)
+                .distinct()
+                .collect(Collectors.joining(", "));
+        return !area.isEmpty() ? area : "Local Community";
     }
 
     private String firstNonNull(String primary, String fallback) {
@@ -441,13 +630,32 @@ public class ItemWishlistService {
     }
 
     public WishlistOfferDto mapOfferToDto(WishlistOffer o) {
+        return mapOfferToDto(o, true);
+    }
+
+    public WishlistOfferDto mapOfferToDto(WishlistOffer o, boolean includePrivateDetails) {
+        Item linkedItem = (includePrivateDetails && o.getLinkedItemId() != null)
+                ? itemRepository.findById(o.getLinkedItemId()).orElse(null)
+                : null;
+        UserTrustDto trust = (includePrivateDetails && o.getLender() != null)
+                ? userTrustService.getTrustScore(o.getLender().getId())
+                : null;
+
         return WishlistOfferDto.builder()
                 .id(o.getId())
                 .wishlistId(o.getWishlist().getId())
                 .lenderId(o.getLender().getId())
                 .lenderName(o.getLender().getFullName())
-                .lenderPhone(null) // Protected: Never expose lender phone number in public feed
+                .lenderPhone(null) // Protected: Never expose lender phone number
                 .message(ChatModerationHelper.maskLegacyProfanity(o.getMessage()))
+                .status(o.getStatus() != null ? o.getStatus() : "ACTIVE")
+                .linkedItemId(linkedItem != null ? linkedItem.getId() : o.getLinkedItemId())
+                .linkedItemTitle(linkedItem != null ? linkedItem.getTitle() : null)
+                .linkedItemImageUrl(linkedItem != null ? linkedItem.getImageUrl() : null)
+                .linkedItemCategory(linkedItem != null ? linkedItem.getCategory() : null)
+                .linkedItemDailyRate(linkedItem != null ? linkedItem.getDailyRate() : null)
+                .linkedItemDeposit(linkedItem != null ? linkedItem.getSecurityDeposit() : null)
+                .lenderTrust(trust)
                 .createdAt(o.getCreatedAt())
                 .build();
     }

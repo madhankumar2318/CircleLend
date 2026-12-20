@@ -33,6 +33,13 @@ public class WishlistOffer {
     @Column(length = 1000)
     private String message;
 
+    @Column(length = 20, nullable = false)
+    @Builder.Default
+    private String status = "ACTIVE"; // "ACTIVE" | "DECLINED"
+
+    @Column(name = "linked_item_id")
+    private Long linkedItemId;
+
     @CreationTimestamp
     @Column(updatable = false)
     private LocalDateTime createdAt;

@@ -40,6 +40,12 @@ public class BorrowRequestService {
     private final AuditLogService auditLogService;
     private final FileStorageService fileStorageService;
     private final ReceiptVerificationService receiptVerificationService;
+    private ItemWishlistService itemWishlistService;
+
+    @Autowired(required = false)
+    public void setItemWishlistService(ItemWishlistService itemWishlistService) {
+        this.itemWishlistService = itemWishlistService;
+    }
 
     public BorrowRequestService(
             BorrowRequestRepository borrowRequestRepository,
@@ -261,6 +267,9 @@ public class BorrowRequestService {
                 }
                 if (request.getReturnOtp() == null) {
                     request.setReturnOtp(generateSecureOtp());
+                }
+                if (itemWishlistService != null && request.getBorrower() != null) {
+                    itemWishlistService.markFulfilledForLinkedItemBooking(item.getId(), request.getBorrower().getId());
                 }
 
                 // 🔒 Automatic Calendar Lock: Auto-reject any other PENDING requests for this item that overlap with these approved dates

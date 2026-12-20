@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import React, { useState, useEffect, useCallback } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useLocationFilter } from '../context/LocationContext';
@@ -7,6 +7,8 @@ import { useToast } from '../context/ToastContext';
 import CreateWishlistModal from '../components/CreateWishlistModal';
 import WishlistChatModal from '../components/WishlistChatModal';
 import ScrollableStrip from '../components/ScrollableStrip';
+import TrustBadge from '../components/TrustBadge';
+import { resolveItemImageUrl, handleImageError } from '../utils/imageUtils';
 import {
   Sparkles,
   Search,
@@ -20,6 +22,11 @@ import {
   ShieldCheck,
   ChevronDown,
   ChevronUp,
+  PackageCheck,
+  ExternalLink,
+  AlertTriangle,
+  XCircle,
+  Lock,
 } from 'lucide-react';
 
 const CATEGORIES = [
@@ -42,7 +49,10 @@ const CommunityWishlist = () => {
 
   const [wishlists, setWishlists] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [viewMode, setViewMode] = useState('open');
+  const [myItems, setMyItems] = useState([]);
   const [search, setSearch] = useState('');
+  const [appliedSearch, setAppliedSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [isScrollingCats, setIsScrollingCats] = useState(false);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
@@ -50,62 +60,133 @@ const CommunityWishlist = () => {
   // In-app quick offer states
   const [offeringId, setOfferingId] = useState(null);
   const [offerMessage, setOfferMessage] = useState('');
+  const [selectedLinkItemId, setSelectedLinkItemId] = useState('');
   const [submittingOffer, setSubmittingOffer] = useState(false);
+  const [decliningOfferId, setDecliningOfferId] = useState(null);
 
   // In-app Wishlist conversation states
   const [activeChat, setActiveChat] = useState(null);
   const [expandedOffersWishlistId, setExpandedOffersWishlistId] = useState(null);
 
-  const fetchWishlists = async () => {
+  const fetchWishlists = useCallback(async () => {
     setLoading(true);
     try {
+      if (viewMode === 'my') {
+        if (!isAuthenticated) {
+          setWishlists([]);
+          return;
+        }
+        const response = await api.get('/wishlists/my-requests');
+        let items = response.data || [];
+        if (selectedCategory && selectedCategory !== 'All') {
+          items = items.filter((w) => w.category === selectedCategory);
+        }
+        if (appliedSearch) {
+          const q = appliedSearch.toLowerCase();
+          items = items.filter(
+            (w) =>
+              w.title?.toLowerCase().includes(q) ||
+              w.description?.toLowerCase().includes(q)
+          );
+        }
+        setWishlists(items);
+        return;
+      }
+
       const params = {};
       if (selectedCategory && selectedCategory !== 'All') {
         params.category = selectedCategory;
       }
-      if (search.trim()) {
-        params.search = search.trim();
+      if (appliedSearch) {
+        params.search = appliedSearch;
       }
       if (selectedLocation && selectedLocation.type !== 'ALL' && selectedLocation.value) {
         params.location = selectedLocation.value;
       }
       const response = await api.get('/wishlists', { params });
-      setWishlists(response.data);
+      setWishlists(response.data || []);
     } catch (err) {
       console.error('Failed to load wishlist requests', err);
     } finally {
       setLoading(false);
     }
-  };
+  }, [viewMode, isAuthenticated, selectedCategory, appliedSearch, selectedLocation]);
 
   useEffect(() => {
-    fetchWishlists();
-  }, [selectedCategory, selectedLocation]);
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) {
+        fetchWishlists();
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [fetchWishlists]);
+
+  useEffect(() => {
+    if (!isAuthenticated) return undefined;
+    let active = true;
+    api
+      .get('/items/my-items')
+      .then((res) => {
+        if (active) setMyItems(res.data || []);
+      })
+      .catch(() => {
+        if (active) setMyItems([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [isAuthenticated]);
 
   // Automatically open the private chat if navigated from a notification (/wishlist?chatOfferId=...)
   useEffect(() => {
     const chatOfferId = searchParams.get('chatOfferId');
-    if (chatOfferId && wishlists.length > 0) {
-      for (const req of wishlists) {
-        const foundOffer = req.offers?.find((o) => String(o.id) === String(chatOfferId));
+    if (!chatOfferId || loading) return;
+
+    const findAndOpen = (list) => {
+      for (const req of list) {
+        const foundOffer =
+          (req.myOffer && String(req.myOffer.id) === String(chatOfferId) ? req.myOffer : null) ||
+          req.offers?.find((o) => String(o.id) === String(chatOfferId));
         if (foundOffer) {
-          const isAuthor = user && user.id === req.userId;
+          const isAuthor = Boolean(user && user.id === req.userId);
           const otherParty = isAuthor ? foundOffer.lenderName : req.userName;
           setActiveChat({
             offer: foundOffer,
             wishlistTitle: req.title,
+            wishlistCategory: req.category,
             wishlistLocation: req.location,
             otherPartyName: otherParty,
+            isAuthor,
           });
-          break;
+          return true;
         }
       }
+      return false;
+    };
+
+    if (findAndOpen(wishlists)) return;
+
+    if (isAuthenticated && viewMode !== 'my') {
+      api
+        .get('/wishlists/my-requests')
+        .then((res) => {
+          findAndOpen(res.data || []);
+        })
+        .catch(() => {});
     }
-  }, [searchParams, wishlists, user]);
+  }, [searchParams, wishlists, loading, user, isAuthenticated, viewMode]);
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
-    fetchWishlists();
+    const nextSearch = search.trim();
+    if (nextSearch === appliedSearch) {
+      fetchWishlists();
+    } else {
+      setAppliedSearch(nextSearch);
+    }
   };
 
   const handleCreateClick = () => {
@@ -149,10 +230,12 @@ const CommunityWishlist = () => {
     try {
       const res = await api.post(`/wishlists/${wishlistId}/offers`, {
         message: offerMessage.trim() || 'I have this item available and can lend it to you!',
+        linkedItemId: selectedLinkItemId ? Number(selectedLinkItemId) : null,
       });
       toast.success('Your offer was sent to the neighbor! Opening private chat... 🎉');
       setOfferingId(null);
       setOfferMessage('');
+      setSelectedLinkItemId('');
       fetchWishlists();
 
       // Open in-app chat modal directly with the requester
@@ -161,8 +244,10 @@ const CommunityWishlist = () => {
         setActiveChat({
           offer: res.data,
           wishlistTitle: targetWishlist.title,
+          wishlistCategory: targetWishlist.category,
           wishlistLocation: targetWishlist.location,
           otherPartyName: targetWishlist.userName,
+          isAuthor: false,
         });
       }
     } catch (err) {
@@ -171,6 +256,25 @@ const CommunityWishlist = () => {
       setSubmittingOffer(false);
     }
   };
+
+  const handleDeclineOffer = async (offerId) => {
+    if (!window.confirm('Decline this offer? The sender will not be able to re-offer on this request.')) {
+      return;
+    }
+    setDecliningOfferId(offerId);
+    try {
+      await api.patch(`/wishlists/offers/${offerId}/decline`);
+      toast.success('Offer declined.');
+      fetchWishlists();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to decline offer');
+    } finally {
+      setDecliningOfferId(null);
+    }
+  };
+
+  const visibleMyItems = isAuthenticated ? myItems : [];
+  const availableMyItems = visibleMyItems.filter((item) => item.status === 'AVAILABLE');
 
   const getUrgencyBadge = (urgency) => {
     const text = urgency || 'Flexible';
@@ -214,8 +318,46 @@ const CommunityWishlist = () => {
         </div>
       </div>
 
-      {/* Search, Categories & Location Bar */}
+      {/* View Mode Tabs + Search, Categories & Location Bar */}
       <div className="space-y-3 sm:space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="inline-flex p-1 rounded-2xl bg-slate-100 dark:bg-slate-900 border border-gray-200 dark:border-slate-800 w-full sm:w-auto">
+            <button
+              type="button"
+              onClick={() => setViewMode('open')}
+              className={`flex-1 sm:flex-initial px-4 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap ${
+                viewMode === 'open'
+                  ? 'bg-emerald-600 text-white shadow-xs'
+                  : 'text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white'
+              }`}
+            >
+              Open Requests
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (!isAuthenticated) {
+                  toast.warning('Please log in to view your posted requests.');
+                  navigate('/login');
+                  return;
+                }
+                setViewMode('my');
+              }}
+              className={`flex-1 sm:flex-initial px-4 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap ${
+                viewMode === 'my'
+                  ? 'bg-emerald-600 text-white shadow-xs'
+                  : 'text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white'
+              }`}
+            >
+              My Requests
+            </button>
+          </div>
+          <div className="text-[11px] font-medium text-gray-500 dark:text-gray-400 flex items-center gap-1.5">
+            <ShieldCheck className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+            <span>Areas masked publicly &bull; Offers stay private</span>
+          </div>
+        </div>
+
         <form onSubmit={handleSearchSubmit} className="flex flex-col sm:flex-row gap-2.5 sm:gap-2">
           <div className="relative flex-1">
             <Search className="absolute left-4 top-3.5 text-gray-400 w-5 h-5" />
@@ -331,10 +473,14 @@ const CommunityWishlist = () => {
         <div className="text-center py-16 bg-white dark:bg-slate-900 rounded-3xl border border-dashed border-gray-300 dark:border-slate-800 p-8 space-y-3">
           <HandHeart className="w-12 h-12 text-emerald-500 dark:text-emerald-400 mx-auto mb-2" />
           <h3 className="text-lg font-bold text-gray-800 dark:text-gray-100">
-            No open requests right now {selectedLocation?.type !== 'ALL' ? `in ${selectedLocation.label}` : ''}
+            {viewMode === 'my'
+              ? "You haven't posted any requests yet"
+              : `No open requests right now ${selectedLocation?.type !== 'ALL' ? `in ${selectedLocation.label}` : ''}`}
           </h3>
           <p className="text-sm text-gray-500 dark:text-gray-400 max-w-md mx-auto">
-            Need a tool, camera, game, or gear for an event? Post your request and neighbors who have it will respond!
+            {viewMode === 'my'
+              ? 'Post what you need, track neighbor offers privately, and fulfill items safely via Share-It checkout.'
+              : 'Need a tool, camera, game, or gear for an event? Post your request and neighbors who have it will respond!'}
           </p>
           <div className="pt-2 flex items-center justify-center">
             <button
@@ -347,7 +493,7 @@ const CommunityWishlist = () => {
           </div>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 items-start">
           {wishlists.map((req) => {
             const isAuthor = user && user.id === req.userId;
             const isOpen = req.status === 'OPEN';
@@ -417,33 +563,71 @@ const CommunityWishlist = () => {
                       <div className="space-y-2">
                         {/* Check if current user already offered to lend */}
                         {(() => {
-                          const myOffer = req.offers?.find((o) => user && o.lenderId === user.id);
+                          const myOffer = req.myOffer || req.offers?.find((o) => user && o.lenderId === user.id);
+                          if (myOffer?.status === 'DECLINED') {
+                            return (
+                              <div className="w-full py-2.5 px-3 bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/50 text-rose-700 dark:text-rose-300 rounded-xl text-xs font-semibold flex items-center justify-center gap-2">
+                                <Lock className="w-3.5 h-3.5 shrink-0" />
+                                <span>Offer declined by requester</span>
+                              </div>
+                            );
+                          }
+
                           if (myOffer) {
                             return (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setActiveChat({
-                                    offer: myOffer,
-                                    wishlistTitle: req.title,
-                                    wishlistLocation: req.location,
-                                    otherPartyName: req.userName,
-                                  })
-                                }
-                                className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition shadow-sm hover:shadow flex items-center justify-center gap-2"
-                              >
-                                <MessageSquare className="w-4 h-4" />
-                                <span>You Offered to Lend • Chat with Requester</span>
-                              </button>
+                              <div className="space-y-2">
+                                {myOffer.linkedItemTitle && (
+                                  <div className="px-3 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-800/60 text-[11px] font-semibold text-emerald-800 dark:text-emerald-300 flex items-center gap-1.5">
+                                    <PackageCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                                    <span className="truncate">Linked: {myOffer.linkedItemTitle}</span>
+                                  </div>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setActiveChat({
+                                      offer: myOffer,
+                                      wishlistTitle: req.title,
+                                      wishlistCategory: req.category,
+                                      wishlistLocation: req.location,
+                                      otherPartyName: req.userName,
+                                      isAuthor: false,
+                                    })
+                                  }
+                                  className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition shadow-sm hover:shadow flex items-center justify-center gap-2"
+                                >
+                                  <MessageSquare className="w-4 h-4 shrink-0" />
+                                  <span>{myOffer.linkedItemId ? 'Open Private Chat' : 'Chat & Link Item'}</span>
+                                </button>
+                              </div>
                             );
                           }
 
                           return offeringId === req.id ? (
                             <div className="space-y-2.5 p-3.5 bg-slate-50 dark:bg-slate-800/80 rounded-xl border border-emerald-200/60 dark:border-emerald-800/60">
                               <div className="flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
-                                <ShieldCheck className="w-3.5 h-3.5" />
-                                <span>Private & Secure In-App Offer</span>
+                                <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                                <span>Private &amp; Verified Offer</span>
                               </div>
+
+                              <div className="space-y-1">
+                                <label className="block text-[11px] font-semibold text-gray-600 dark:text-gray-300">
+                                  Link an existing Share-It listing (recommended)
+                                </label>
+                                <select
+                                  value={selectedLinkItemId}
+                                  onChange={(e) => setSelectedLinkItemId(e.target.value)}
+                                  className="w-full text-xs px-2.5 py-2 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-gray-800 dark:text-white outline-none focus:ring-1 focus:ring-emerald-500"
+                                >
+                                  <option value="">Chat first (attach listing later)</option>
+                                  {availableMyItems.map((item) => (
+                                    <option key={item.id} value={item.id}>
+                                      {item.title} (&#8377;{item.dailyRate ?? 0}/day)
+                                    </option>
+                                  ))}
+                                </select>
+                              </div>
+
                               <textarea
                                 rows={2}
                                 value={offerMessage}
@@ -451,6 +635,15 @@ const CommunityWishlist = () => {
                                 placeholder={`Hi ${req.userName}, I have this available near ${req.location || 'your area'} and can lend it!`}
                                 className="w-full text-xs p-2.5 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-gray-800 dark:text-white outline-none resize-none focus:ring-1 focus:ring-emerald-500"
                               />
+
+                              <Link
+                                to={`/add-item?fromWishlistId=${req.id}&title=${encodeURIComponent(req.title)}&category=${encodeURIComponent(req.category)}&offerMessage=${encodeURIComponent(offerMessage)}`}
+                                className="w-full py-2 px-3 bg-emerald-50 dark:bg-emerald-950/50 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/70 rounded-lg text-[11px] font-bold transition flex items-center justify-center gap-1.5"
+                              >
+                                <PlusCircle className="w-3.5 h-3.5 shrink-0" />
+                                <span>Not listed yet? List Item &amp; Offer Safely</span>
+                              </Link>
+
                               <div className="flex items-center gap-2">
                                 <button
                                   type="button"
@@ -458,12 +651,15 @@ const CommunityWishlist = () => {
                                   disabled={submittingOffer}
                                   className="flex-1 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-sm"
                                 >
-                                  <MessageSquare className="w-3.5 h-3.5" />
-                                  {submittingOffer ? 'Sending...' : 'Send Offer to Neighbor'}
+                                  <MessageSquare className="w-3.5 h-3.5 shrink-0" />
+                                  <span>{submittingOffer ? 'Sending...' : 'Send Offer'}</span>
                                 </button>
                                 <button
                                   type="button"
-                                  onClick={() => setOfferingId(null)}
+                                  onClick={() => {
+                                    setOfferingId(null);
+                                    setSelectedLinkItemId('');
+                                  }}
                                   className="py-2 px-3 bg-gray-200 dark:bg-slate-700 hover:bg-gray-300 dark:hover:bg-slate-600 text-gray-700 dark:text-gray-300 rounded-lg text-xs font-semibold transition"
                                 >
                                   Cancel
@@ -479,6 +675,8 @@ const CommunityWishlist = () => {
                                   navigate('/login');
                                   return;
                                 }
+                                setSelectedLinkItemId('');
+                                setOfferMessage('');
                                 setOfferingId(req.id);
                               }}
                               className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition shadow-sm hover:shadow flex items-center justify-center gap-2"
@@ -544,45 +742,105 @@ const CommunityWishlist = () => {
                           </button>
 
                           {expandedOffersWishlistId === req.id && (
-                            <div className="mt-2 space-y-2">
+                            <div className="mt-2 space-y-2.5">
                               {req.offers.map((offer) => (
                                 <div
                                   key={offer.id}
-                                  className="p-3 bg-slate-50 dark:bg-slate-800/80 rounded-xl border border-gray-200 dark:border-slate-700 space-y-2 text-left"
+                                  className="p-3 bg-slate-50 dark:bg-slate-800/80 rounded-xl border border-gray-200 dark:border-slate-700 space-y-2.5 text-left"
                                 >
-                                  <div className="flex items-center justify-between text-xs">
-                                    <div className="flex items-center gap-2 font-bold text-gray-800 dark:text-gray-200">
-                                      <div className="w-6 h-6 rounded-full bg-emerald-600 text-white flex items-center justify-center text-[10px] font-bold">
+                                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                                    <div className="flex flex-wrap items-center gap-1.5 font-bold text-gray-800 dark:text-gray-200 min-w-0">
+                                      <div className="w-6 h-6 rounded-full bg-emerald-600 text-white flex items-center justify-center text-[10px] font-bold shrink-0">
                                         {offer.lenderName ? offer.lenderName.charAt(0).toUpperCase() : 'N'}
                                       </div>
-                                      <span>{offer.lenderName || 'Neighbor'}</span>
+                                      <span className="truncate">{offer.lenderName || 'Neighbor'}</span>
+                                      {offer.lenderTrust && <TrustBadge trust={offer.lenderTrust} />}
                                     </div>
-                                    <span className="text-[10px] text-gray-400">
+                                    <span className="text-[10px] text-gray-400 shrink-0">
                                       {offer.createdAt
                                         ? new Date(offer.createdAt).toLocaleDateString()
                                         : 'Recently'}
                                     </span>
                                   </div>
+
                                   {offer.message && (
                                     <p className="text-xs text-gray-600 dark:text-gray-300 italic bg-white dark:bg-slate-900 p-2 rounded-lg border border-gray-100 dark:border-slate-800">
                                       "{offer.message}"
                                     </p>
                                   )}
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      setActiveChat({
-                                        offer,
-                                        wishlistTitle: req.title,
-                                        wishlistLocation: req.location,
-                                        otherPartyName: offer.lenderName,
-                                      })
-                                    }
-                                    className="w-full py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-sm"
-                                  >
-                                    <MessageSquare className="w-3.5 h-3.5" />
-                                    <span>Reply to {offer.lenderName} in Private Chat</span>
-                                  </button>
+
+                                  {offer.linkedItemId ? (
+                                    <div className="p-2 rounded-lg bg-emerald-50/80 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 flex items-center gap-2.5">
+                                      <img
+                                        src={resolveItemImageUrl(offer.linkedItemImageUrl, offer.linkedItemCategory)}
+                                        onError={handleImageError}
+                                        alt={offer.linkedItemTitle || 'Linked item'}
+                                        className="w-10 h-10 rounded-lg object-cover shrink-0 border border-emerald-200 dark:border-emerald-800 bg-white dark:bg-slate-900"
+                                      />
+                                      <div className="min-w-0 flex-1">
+                                        <div className="flex items-center gap-1 text-[10px] font-bold text-emerald-700 dark:text-emerald-400 uppercase tracking-wide">
+                                          <PackageCheck className="w-3 h-3 shrink-0" />
+                                          <span>Verified Listing</span>
+                                        </div>
+                                        <p className="text-xs font-bold text-gray-900 dark:text-white truncate">
+                                          {offer.linkedItemTitle}
+                                        </p>
+                                        <p className="text-[10px] text-gray-500 dark:text-gray-400 truncate">
+                                          &#8377;{offer.linkedItemDailyRate ?? 0}/day &bull; &#8377;{offer.linkedItemDeposit ?? 0} deposit
+                                        </p>
+                                      </div>
+                                    </div>
+                                  ) : (
+                                    <div className="p-2 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-900/50 text-[11px] text-amber-800 dark:text-amber-300 flex items-center gap-1.5">
+                                      <AlertTriangle className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                                      <span>No Share-It item linked yet &bull; verify in chat</span>
+                                    </div>
+                                  )}
+
+                                  <div className="space-y-2 pt-0.5">
+                                    {offer.linkedItemId && (
+                                      <Link
+                                        to={`/items/${offer.linkedItemId}`}
+                                        className="w-full py-2 px-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-xs whitespace-nowrap"
+                                      >
+                                        <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                                        <span>Book Safely with PIN &amp; Deposit</span>
+                                      </Link>
+                                    )}
+                                    <div className="flex items-center gap-2">
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setActiveChat({
+                                            offer,
+                                            wishlistTitle: req.title,
+                                            wishlistCategory: req.category,
+                                            wishlistLocation: req.location,
+                                            otherPartyName: offer.lenderName,
+                                            isAuthor: true,
+                                          })
+                                        }
+                                        className={`flex-1 py-1.5 px-2.5 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 whitespace-nowrap ${
+                                          offer.linkedItemId
+                                            ? 'bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 text-gray-800 dark:text-gray-100'
+                                            : 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs'
+                                        }`}
+                                      >
+                                        <MessageSquare className="w-3.5 h-3.5 shrink-0" />
+                                        <span>Private Chat</span>
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => handleDeclineOffer(offer.id)}
+                                        disabled={decliningOfferId === offer.id}
+                                        className="py-1.5 px-3 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/50 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/70 rounded-lg text-xs font-semibold transition flex items-center justify-center gap-1 disabled:opacity-50 whitespace-nowrap shrink-0"
+                                        title="Decline Offer"
+                                      >
+                                        <XCircle className="w-3.5 h-3.5 shrink-0" />
+                                        <span>{decliningOfferId === offer.id ? '...' : 'Decline'}</span>
+                                      </button>
+                                    </div>
+                                  </div>
                                 </div>
                               ))}
                             </div>
@@ -618,8 +876,15 @@ const CommunityWishlist = () => {
         }}
         offer={activeChat?.offer}
         wishlistTitle={activeChat?.wishlistTitle}
+        wishlistCategory={activeChat?.wishlistCategory}
         wishlistLocation={activeChat?.wishlistLocation}
         otherPartyName={activeChat?.otherPartyName}
+        isAuthor={Boolean(activeChat?.isAuthor)}
+        myItems={visibleMyItems}
+        onOfferUpdated={(updatedOffer) => {
+          setActiveChat((prev) => (prev ? { ...prev, offer: updatedOffer } : null));
+          fetchWishlists();
+        }}
       />
     </div>
   );

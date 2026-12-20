@@ -82,7 +82,11 @@ api.interceptors.response.use(
       !originalRequest.url?.includes('/auth/login') &&
       !originalRequest.url?.includes('/auth/register') &&
       !originalRequest.url?.includes('/auth/refresh') &&
-      !originalRequest.url?.includes('/requests/verify-receipt/')
+      !originalRequest.url?.includes('/requests/verify-receipt/') &&
+      !(
+        originalRequest.method?.toLowerCase() === 'get' &&
+        (originalRequest.url === '/wishlists' || originalRequest.url?.startsWith('/wishlists?'))
+      )
     ) {
       const fallbackRefreshToken = localStorage.getItem('refreshToken');
       if (!fallbackRefreshToken) {

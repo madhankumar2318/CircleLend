@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import api from '../services/api';
 import { getItemCoordinates, resolveLocationCoordinates, PIN_PREFIX_COORDINATES } from '../utils/geo';
 import { useLocationFilter } from '../context/LocationContext';
@@ -12,6 +12,7 @@ import {
   CheckCircle2,
   Image as ImageIcon,
   Coins,
+  HeartHandshake,
 } from 'lucide-react';
 import { useToast } from '../context/ToastContext';
 import { compressImage } from '../utils/imageCompressor';
@@ -28,13 +29,20 @@ const CATEGORIES = [
 
 const AddItem = () => {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const toast = useToast();
   const { userCoords, selectedLocation } = useLocationFilter();
 
+  const fromWishlistId = searchParams.get('fromWishlistId');
+  const fromWishlistOfferId = searchParams.get('fromWishlistOfferId');
+  const prefillTitle = searchParams.get('title') || '';
+  const prefillCategory = searchParams.get('category') || '';
+  const initialOfferMessage = searchParams.get('offerMessage') || '';
+
   const [formData, setFormData] = useState({
-    title: '',
+    title: prefillTitle,
     description: '',
-    category: '',
+    category: CATEGORIES.includes(prefillCategory) ? prefillCategory : '',
     dailyRate: '',
     securityDeposit: '',
   });
@@ -204,7 +212,7 @@ const AddItem = () => {
                        getItemCoordinates({ location: formattedLocation, id: Date.now() });
       }
 
-      await api.post('/items', {
+      const itemRes = await api.post('/items', {
         ...formData,
         dailyRate: formData.dailyRate ? Math.max(0, parseFloat(formData.dailyRate)) : 0,
         securityDeposit: formData.securityDeposit ? Math.max(0, parseFloat(formData.securityDeposit)) : 0,
@@ -217,6 +225,46 @@ const AddItem = () => {
         latitude: sampleCoords?.lat || null,
         longitude: sampleCoords?.lng || null,
       });
+
+      const createdItemId = itemRes?.data?.id;
+
+      if (fromWishlistOfferId && createdItemId) {
+        try {
+          await api.patch(`/wishlists/offers/${fromWishlistOfferId}/link-item`, {
+            itemId: createdItemId,
+          });
+          toast.success('🎉 Item listed and linked to your wishlist chat!');
+          navigate(`/wishlist?chatOfferId=${fromWishlistOfferId}`);
+          return;
+        } catch (linkErr) {
+          toast.warning(linkErr.response?.data?.message || 'Item listed! Returning to Wishlist.');
+          navigate('/wishlist');
+          return;
+        }
+      }
+
+      if (fromWishlistId && createdItemId) {
+        try {
+          const messageToSend =
+            initialOfferMessage.trim() ||
+            `Hi! I just listed my ${formData.title.trim()} on Share-It so you can book it safely with PIN & deposit protection.`;
+          const offerRes = await api.post(`/wishlists/${fromWishlistId}/offers`, {
+            message: messageToSend,
+            linkedItemId: createdItemId,
+          });
+          toast.success('🎉 Item listed & safe offer sent!');
+          if (offerRes?.data?.id) {
+            navigate(`/wishlist?chatOfferId=${offerRes.data.id}`);
+          } else {
+            navigate('/wishlist');
+          }
+          return;
+        } catch (offerErr) {
+          toast.warning(offerErr.response?.data?.message || 'Item listed! Open Wishlist to finish connecting.');
+          navigate('/wishlist');
+          return;
+        }
+      }
 
       toast.success('🎉 Your item has been listed to the community catalog!');
       navigate('/dashboard');
@@ -253,6 +301,18 @@ const AddItem = () => {
             Share what you don't regularly use with your community 🇮🇳
           </p>
         </div>
+
+        {(fromWishlistId || fromWishlistOfferId) && (
+          <div className="flex items-start gap-2.5 p-3.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 text-emerald-900 dark:text-emerald-200 text-xs leading-relaxed">
+            <HeartHandshake className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+            <div>
+              <p className="font-bold">Fulfilling a Community Wishlist Request</p>
+              <p className="opacity-90 mt-0.5">
+                Once published, this item links automatically to your wishlist offer so the requester can book safely using Share-It&apos;s PIN, QR &amp; caution deposit protection.
+              </p>
+            </div>
+          </div>
+        )}
 
         {error && (
           <div className="flex items-center gap-2 p-3 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/50 text-red-700 dark:text-red-300 rounded-xl text-sm">

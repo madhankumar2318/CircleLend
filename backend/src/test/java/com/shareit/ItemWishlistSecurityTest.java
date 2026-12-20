@@ -1,0 +1,290 @@
+package com.shareit;
+
+import com.shareit.dto.UserTrustDto;
+import com.shareit.dto.WishlistOfferDto;
+import com.shareit.dto.WishlistResponseDto;
+import com.shareit.model.*;
+import com.shareit.repository.*;
+import com.shareit.service.ContentModerationService;
+import com.shareit.service.ItemWishlistService;
+import com.shareit.service.NotificationService;
+import com.shareit.service.UserTrustService;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.Test;
+import org.springframework.security.access.AccessDeniedException;
+
+import java.lang.reflect.Proxy;
+import java.time.LocalDateTime;
+import java.util.*;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class ItemWishlistSecurityTest {
+
+    private User makeUser(Long id, String name, String email) {
+        return User.builder()
+                .id(id)
+                .fullName(name)
+                .email(email)
+                .phone("98765" + id + "0000")
+                .build();
+    }
+
+    private ItemWishlistService buildService(
+            Map<Long, ItemWishlist> wishlists,
+            Map<Long, WishlistOffer> offers,
+            Map<Long, Item> items,
+            Map<String, User> users) {
+
+        long[] seq = {100L};
+
+        ItemWishlistRepository wishlistRepo = (ItemWishlistRepository) Proxy.newProxyInstance(
+                ItemWishlistRepository.class.getClassLoader(),
+                new Class<?>[]{ItemWishlistRepository.class},
+                (p, m, a) -> {
+                    switch (m.getName()) {
+                        case "findById":
+                            return Optional.ofNullable(wishlists.get(a[0]));
+                        case "save": {
+                            ItemWishlist w = (ItemWishlist) a[0];
+                            if (w.getId() == null) w.setId(++seq[0]);
+                            wishlists.put(w.getId(), w);
+                            return w;
+                        }
+                        case "findAll": {
+                            // Basic simulation filtering by status=OPEN for Spec calls
+                            return wishlists.values().stream()
+                                    .filter(w -> w.getStatus() == WishlistStatus.OPEN)
+                                    .toList();
+                        }
+                        case "findByUserIdOrderByCreatedAtDesc": {
+                            Long uid = (Long) a[0];
+                            return wishlists.values().stream()
+                                    .filter(w -> w.getUser().getId().equals(uid))
+                                    .toList();
+                        }
+                        default:
+                            return null;
+                    }
+                }
+        );
+
+        WishlistOfferRepository offerRepo = (WishlistOfferRepository) Proxy.newProxyInstance(
+                WishlistOfferRepository.class.getClassLoader(),
+                new Class<?>[]{WishlistOfferRepository.class},
+                (p, m, a) -> {
+                    switch (m.getName()) {
+                        case "findById":
+                            return Optional.ofNullable(offers.get(a[0]));
+                        case "save": {
+                            WishlistOffer o = (WishlistOffer) a[0];
+                            if (o.getId() == null) o.setId(++seq[0]);
+                            if (o.getWishlist() != null && !o.getWishlist().getOffers().contains(o)) {
+                                o.getWishlist().getOffers().add(o);
+                            }
+                            offers.put(o.getId(), o);
+                            return o;
+                        }
+                        case "findByWishlistIdAndLenderId": {
+                            Long wid = (Long) a[0];
+                            Long lid = (Long) a[1];
+                            return offers.values().stream()
+                                    .filter(o -> o.getWishlist().getId().equals(wid) && o.getLender().getId().equals(lid))
+                                    .findFirst();
+                        }
+                        case "findByLinkedItemIdAndWishlistStatus": {
+                            Long iid = (Long) a[0];
+                            WishlistStatus st = (WishlistStatus) a[1];
+                            return offers.values().stream()
+                                    .filter(o -> Objects.equals(iid, o.getLinkedItemId()) && o.getWishlist().getStatus() == st)
+                                    .toList();
+                        }
+                        default:
+                            return null;
+                    }
+                }
+        );
+
+        WishlistOfferMessageRepository msgRepo = (WishlistOfferMessageRepository) Proxy.newProxyInstance(
+                WishlistOfferMessageRepository.class.getClassLoader(),
+                new Class<?>[]{WishlistOfferMessageRepository.class},
+                (p, m, a) -> {
+                    if ("save".equals(m.getName())) return a[0];
+                    return List.of();
+                }
+        );
+
+        ItemRepository itemRepo = (ItemRepository) Proxy.newProxyInstance(
+                ItemRepository.class.getClassLoader(),
+                new Class<?>[]{ItemRepository.class},
+                (p, m, a) -> {
+                    if ("findById".equals(m.getName())) return Optional.ofNullable(items.get(a[0]));
+                    return null;
+                }
+        );
+
+        UserRepository userRepo = (UserRepository) Proxy.newProxyInstance(
+                UserRepository.class.getClassLoader(),
+                new Class<?>[]{UserRepository.class},
+                (p, m, a) -> {
+                    if ("findByEmail".equals(m.getName())) return Optional.ofNullable(users.get(a[0]));
+                    return null;
+                }
+        );
+
+        NotificationRepository notifRepo = (NotificationRepository) Proxy.newProxyInstance(
+                NotificationRepository.class.getClassLoader(),
+                new Class<?>[]{NotificationRepository.class},
+                (p, m, a) -> null
+        );
+        NotificationService notifService = new NotificationService(notifRepo, userRepo) {
+            @Override
+            public void sendNotification(User recipient, String title, String message, String type, String actionUrl) {}
+        };
+        ContentModerationService modService = new ContentModerationService(new ObjectMapper(), "") {
+            @Override
+            public void moderateText(String... texts) {}
+        };
+        BorrowRequestRepository brRepo = (BorrowRequestRepository) Proxy.newProxyInstance(
+                BorrowRequestRepository.class.getClassLoader(),
+                new Class<?>[]{BorrowRequestRepository.class},
+                (p, m, a) -> List.of()
+        );
+        ReviewRepository reviewRepo = (ReviewRepository) Proxy.newProxyInstance(
+                ReviewRepository.class.getClassLoader(),
+                new Class<?>[]{ReviewRepository.class},
+                (p, m, a) -> List.of()
+        );
+        UserTrustService trustService = new UserTrustService(userRepo, brRepo, reviewRepo, itemRepo) {
+            @Override
+            public UserTrustDto getTrustScore(Long userId) {
+                return UserTrustDto.builder()
+                        .userId(userId)
+                        .trustTier("GOLD_BORROWER")
+                        .tierLabel("Gold Borrower")
+                        .trustScore(92)
+                        .itemsLentCount(3)
+                        .completedReturns(3)
+                        .onTimeRate(100)
+                        .build();
+            }
+        };
+
+        return new ItemWishlistService(wishlistRepo, offerRepo, msgRepo, itemRepo, userRepo, notifService, modService, trustService);
+    }
+
+    @Test
+    void protectsPrivateOffersAndAreaFromStrangers() {
+        User requester = makeUser(1L, "Requester", "req@example.com");
+        User helper = makeUser(2L, "Helper", "helper@example.com");
+        User stranger = makeUser(3L, "Stranger", "stranger@example.com");
+
+        Item ladder = Item.builder().id(10L).title("Aluminum Ladder").category("Home & Kitchen").dailyRate(25.0).securityDeposit(200.0).status(ItemStatus.AVAILABLE).owner(helper).build();
+        ItemWishlist wish = ItemWishlist.builder()
+                .id(50L).title("Ladder").description("Need tall ladder").category("Home & Kitchen").urgency("Urgently Today")
+                .location("45/2 Secret Street, Musiri, Tiruchirappalli, Tamil Nadu, (621211)")
+                .town("Musiri").district("Tiruchirappalli").state("Tamil Nadu").pincode("621211")
+                .status(WishlistStatus.OPEN).user(requester).offers(new ArrayList<>()).build();
+
+        Map<Long, ItemWishlist> wishlists = new HashMap<>(Map.of(50L, wish));
+        Map<Long, WishlistOffer> offers = new HashMap<>();
+        Map<Long, Item> items = new HashMap<>(Map.of(10L, ladder));
+        Map<String, User> users = Map.of("req@example.com", requester, "helper@example.com", helper, "stranger@example.com", stranger);
+
+        ItemWishlistService svc = buildService(wishlists, offers, items, users);
+
+        WishlistOfferDto createdOffer = svc.addOffer(50L, "I have a ladder near bus stand", 10L, "helper@example.com");
+        assertEquals("ACTIVE", createdOffer.getStatus());
+        assertEquals(10L, createdOffer.getLinkedItemId());
+        assertEquals("Aluminum Ladder", createdOffer.getLinkedItemTitle());
+        assertNotNull(createdOffer.getLenderTrust());
+
+        // Author sees full offer + trust + linked item
+        WishlistResponseDto authorView = svc.getWishlistById(50L, "req@example.com");
+        assertEquals("Musiri, Tiruchirappalli, Tamil Nadu", authorView.getLocation());
+        assertNull(authorView.getPincode());
+        assertFalse(authorView.getLocation().contains("Secret Street"));
+        assertEquals(1, authorView.getOffersCount());
+        assertEquals(1, authorView.getOffers().size());
+
+        // Stranger sees ONLY count & masked public area — zero private offers or messages
+        WishlistResponseDto strangerView = svc.getWishlistById(50L, "stranger@example.com");
+        assertEquals(1, strangerView.getOffersCount());
+        assertTrue(strangerView.getOffers().isEmpty());
+        assertNull(strangerView.getMyOffer());
+        assertFalse(strangerView.getLocation().contains("Secret Street"));
+
+        // Helper sees their own offer via myOffer
+        WishlistResponseDto helperView = svc.getWishlistById(50L, "helper@example.com");
+        assertTrue(helperView.getOffers().isEmpty());
+        assertNotNull(helperView.getMyOffer());
+        assertEquals(createdOffer.getId(), helperView.getMyOffer().getId());
+    }
+
+    @Test
+    void blocksFakeHelpersDuplicateOffersDeclinedUsersAndLinkingOthersItems() {
+        User requester = makeUser(1L, "Requester", "req@example.com");
+        User troll = makeUser(2L, "Fake Troll", "troll@example.com");
+        User realOwner = makeUser(3L, "Real Owner", "owner@example.com");
+
+        Item someoneElsesItem = Item.builder().id(99L).title("Real Camera").category("Electronics").status(ItemStatus.AVAILABLE).owner(realOwner).build();
+        ItemWishlist wish = ItemWishlist.builder()
+                .id(51L).title("DSLR Camera").category("Electronics").urgency("Today")
+                .town("Musiri").district("Tiruchirappalli").state("Tamil Nadu")
+                .status(WishlistStatus.OPEN).user(requester).offers(new ArrayList<>()).build();
+
+        Map<Long, ItemWishlist> wishlists = new HashMap<>(Map.of(51L, wish));
+        Map<Long, WishlistOffer> offers = new HashMap<>();
+        Map<Long, Item> items = new HashMap<>(Map.of(99L, someoneElsesItem));
+        Map<String, User> users = Map.of("req@example.com", requester, "troll@example.com", troll, "owner@example.com", realOwner);
+
+        ItemWishlistService svc = buildService(wishlists, offers, items, users);
+
+        // Cannot link someone else's listing
+        assertThrows(AccessDeniedException.class, () -> svc.addOffer(51L, "Pretending it is mine", 99L, "troll@example.com"));
+
+        // Valid unlinked offer works once; duplicate offer reuses instead of creating spam
+        WishlistOfferDto first = svc.addOffer(51L, "Maybe I have it", null, "troll@example.com");
+        WishlistOfferDto second = svc.addOffer(51L, "Spam repeat!", null, "troll@example.com");
+        assertEquals(first.getId(), second.getId());
+        assertEquals(1, offers.size());
+
+        // Only requester can decline; declining blocks re-offering & messaging
+        assertThrows(AccessDeniedException.class, () -> svc.declineOffer(first.getId(), "troll@example.com"));
+        WishlistOfferDto declined = svc.declineOffer(first.getId(), "req@example.com");
+        assertEquals("DECLINED", declined.getStatus());
+
+        assertThrows(IllegalArgumentException.class, () -> svc.addOffer(51L, "Trying again", null, "troll@example.com"));
+        assertThrows(IllegalArgumentException.class, () -> svc.addOfferMessage(first.getId(), "Spamming after decline", "troll@example.com"));
+    }
+
+    @Test
+    void autoFulfillsWishlistWhenLinkedItemBookingIsAccepted() {
+        User requester = makeUser(1L, "Requester", "req@example.com");
+        User helper = makeUser(2L, "Helper", "helper@example.com");
+        Item projector = Item.builder().id(20L).title("Projector").category("Electronics").status(ItemStatus.AVAILABLE).owner(helper).build();
+        ItemWishlist wish = ItemWishlist.builder()
+                .id(52L).title("Need Projector").category("Electronics").urgency("Weekend")
+                .town("Musiri").district("Tiruchirappalli").state("Tamil Nadu")
+                .status(WishlistStatus.OPEN).user(requester).offers(new ArrayList<>()).build();
+
+        Map<Long, ItemWishlist> wishlists = new HashMap<>(Map.of(52L, wish));
+        Map<Long, WishlistOffer> offers = new HashMap<>();
+        Map<Long, Item> items = new HashMap<>(Map.of(20L, projector));
+        Map<String, User> users = Map.of("req@example.com", requester, "helper@example.com", helper);
+
+        ItemWishlistService svc = buildService(wishlists, offers, items, users);
+        svc.addOffer(52L, "Here is my projector", 20L, "helper@example.com");
+
+        // Simulating BorrowRequestService accepting requester's booking for projector (#20)
+        svc.markFulfilledForLinkedItemBooking(20L, requester.getId());
+
+        assertEquals(WishlistStatus.FULFILLED, wish.getStatus());
+        // Public open feed no longer includes the fulfilled wish
+        assertTrue(svc.getAllWishlists(null, null, null, null, "helper@example.com").isEmpty());
+        // Author's own history still retains it
+        assertEquals(1, svc.getMyWishlists("req@example.com").size());
+        // Closed/fulfilled wish rejects new offers
+        assertThrows(IllegalArgumentException.class, () -> svc.addOffer(52L, "Late offer", null, "helper@example.com"));
+    }
+}

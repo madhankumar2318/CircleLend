@@ -33,6 +33,7 @@ public class WishlistResponseDto {
 
     private int offersCount;
     private List<WishlistOfferDto> offers;
+    private WishlistOfferDto myOffer;
 
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;

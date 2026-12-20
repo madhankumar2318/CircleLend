@@ -29,13 +29,18 @@ public class ItemWishlistController {
             @RequestParam(required = false) String category,
             @RequestParam(required = false) String search,
             @RequestParam(required = false) String location,
-            @RequestParam(required = false) WishlistStatus status) {
-        return ResponseEntity.ok(wishlistService.getAllWishlists(category, search, location, status));
+            @RequestParam(required = false) WishlistStatus status,
+            @AuthenticationPrincipal UserDetails userDetails) {
+        String viewerEmail = userDetails != null ? userDetails.getUsername() : null;
+        return ResponseEntity.ok(wishlistService.getAllWishlists(category, search, location, status, viewerEmail));
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<WishlistResponseDto> getWishlistById(@PathVariable Long id) {
-        return ResponseEntity.ok(wishlistService.getWishlistById(id));
+    public ResponseEntity<WishlistResponseDto> getWishlistById(
+            @PathVariable Long id,
+            @AuthenticationPrincipal UserDetails userDetails) {
+        String viewerEmail = userDetails != null ? userDetails.getUsername() : null;
+        return ResponseEntity.ok(wishlistService.getWishlistById(id, viewerEmail));
     }
 
     @GetMapping("/my-requests")
@@ -75,10 +80,35 @@ public class ItemWishlistController {
     @PostMapping("/{id}/offers")
     public ResponseEntity<WishlistOfferDto> addOffer(
             @PathVariable Long id,
-            @RequestBody(required = false) Map<String, String> payload,
+            @RequestBody(required = false) Map<String, Object> payload,
             @AuthenticationPrincipal UserDetails userDetails) {
-        String message = payload != null ? payload.get("message") : null;
-        return new ResponseEntity<>(wishlistService.addOffer(id, message, userDetails.getUsername()), HttpStatus.CREATED);
+        String message = payload != null && payload.get("message") != null ? String.valueOf(payload.get("message")) : null;
+        Long linkedItemId = null;
+        if (payload != null && payload.get("linkedItemId") != null) {
+            linkedItemId = Long.valueOf(String.valueOf(payload.get("linkedItemId")));
+        }
+        return new ResponseEntity<>(
+                wishlistService.addOffer(id, message, linkedItemId, userDetails.getUsername()),
+                HttpStatus.CREATED);
+    }
+
+    @PatchMapping("/offers/{offerId}/link-item")
+    public ResponseEntity<WishlistOfferDto> linkItemToOffer(
+            @PathVariable Long offerId,
+            @RequestBody Map<String, Object> payload,
+            @AuthenticationPrincipal UserDetails userDetails) {
+        if (payload == null || payload.get("itemId") == null) {
+            throw new IllegalArgumentException("Field 'itemId' is required");
+        }
+        Long itemId = Long.valueOf(String.valueOf(payload.get("itemId")));
+        return ResponseEntity.ok(wishlistService.linkItemToOffer(offerId, itemId, userDetails.getUsername()));
+    }
+
+    @PatchMapping("/offers/{offerId}/decline")
+    public ResponseEntity<WishlistOfferDto> declineOffer(
+            @PathVariable Long offerId,
+            @AuthenticationPrincipal UserDetails userDetails) {
+        return ResponseEntity.ok(wishlistService.declineOffer(offerId, userDetails.getUsername()));
     }
 
     @GetMapping("/offers/{offerId}/messages")
