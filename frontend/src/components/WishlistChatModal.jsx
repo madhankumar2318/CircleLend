@@ -126,7 +126,12 @@ const WishlistChatModal = ({
   const isDeclined = offer?.status === 'DECLINED';
   const isHelper = Boolean(offer && user?.id && offer.lenderId === user.id);
   const hasLinkedItem = Boolean(offer?.linkedItemId);
-  const availableItems = (myItems || []).filter((item) => item.status === 'AVAILABLE');
+  const availableItems = (myItems || []).filter(
+    (item) =>
+      item.status === 'AVAILABLE' &&
+      (!wishlistCategory ||
+        item.category?.trim().toLowerCase() === wishlistCategory.trim().toLowerCase())
+  );
 
   const handleLinkExistingItem = async (itemIdValue) => {
     if (!itemIdValue || !offer?.id || linkingItem) return;

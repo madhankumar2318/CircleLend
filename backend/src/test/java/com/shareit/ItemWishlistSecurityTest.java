@@ -244,6 +244,8 @@ class ItemWishlistSecurityTest {
         User realOwner = makeUser(3L, "Real Owner", "owner@example.com");
 
         Item someoneElsesItem = Item.builder().id(99L).title("Real Camera").category("Electronics").status(ItemStatus.AVAILABLE).owner(realOwner).build();
+        Item wrongCategoryItem = Item.builder().id(98L).title("Ladder").category("Tools & DIY").status(ItemStatus.AVAILABLE).owner(troll).build();
+        Item trollElectronicsItem = Item.builder().id(97L).title("Old DSLR").category("Electronics").status(ItemStatus.AVAILABLE).owner(troll).build();
         ItemWishlist wish = ItemWishlist.builder()
                 .id(51L).title("DSLR Camera").category("Electronics").urgency("Today")
                 .town("Musiri").district("Tiruchirappalli").state("Tamil Nadu")
@@ -251,7 +253,11 @@ class ItemWishlistSecurityTest {
 
         Map<Long, ItemWishlist> wishlists = new HashMap<>(Map.of(51L, wish));
         Map<Long, WishlistOffer> offers = new HashMap<>();
-        Map<Long, Item> items = new HashMap<>(Map.of(99L, someoneElsesItem));
+        Map<Long, Item> items = new HashMap<>(Map.of(
+                99L, someoneElsesItem,
+                98L, wrongCategoryItem,
+                97L, trollElectronicsItem
+        ));
         Map<String, User> users = Map.of("req@example.com", requester, "troll@example.com", troll, "owner@example.com", realOwner);
 
         ItemWishlistService svc = buildService(wishlists, offers, items, users);
@@ -259,9 +265,13 @@ class ItemWishlistSecurityTest {
         // Cannot link someone else's listing
         assertThrows(AccessDeniedException.class, () -> svc.addOffer(51L, "Pretending it is mine", 99L, "troll@example.com"));
 
-        // Valid unlinked offer works once; duplicate offer reuses instead of creating spam
-        WishlistOfferDto first = svc.addOffer(51L, "Maybe I have it", null, "troll@example.com");
-        WishlistOfferDto second = svc.addOffer(51L, "Spam repeat!", null, "troll@example.com");
+        // Cannot send an unlinked blind offer or link an unrelated category (Tools & DIY for Electronics)
+        assertThrows(IllegalArgumentException.class, () -> svc.addOffer(51L, "Chat first without item", null, "troll@example.com"));
+        assertThrows(IllegalArgumentException.class, () -> svc.addOffer(51L, "Wrong category item", 98L, "troll@example.com"));
+
+        // Valid linked matching-category offer works once; duplicate offer reuses instead of creating spam
+        WishlistOfferDto first = svc.addOffer(51L, "Maybe I have it", 97L, "troll@example.com");
+        WishlistOfferDto second = svc.addOffer(51L, "Spam repeat!", 97L, "troll@example.com");
         assertEquals(first.getId(), second.getId());
         assertEquals(1, offers.size());
 
@@ -270,7 +280,7 @@ class ItemWishlistSecurityTest {
         WishlistOfferDto declined = svc.declineOffer(first.getId(), "req@example.com");
         assertEquals("DECLINED", declined.getStatus());
 
-        assertThrows(IllegalArgumentException.class, () -> svc.addOffer(51L, "Trying again", null, "troll@example.com"));
+        assertThrows(IllegalArgumentException.class, () -> svc.addOffer(51L, "Trying again", 97L, "troll@example.com"));
         assertThrows(IllegalArgumentException.class, () -> svc.addOfferMessage(first.getId(), "Spamming after decline", "troll@example.com"));
     }
 
@@ -308,6 +318,7 @@ class ItemWishlistSecurityTest {
     void deletesWishlistWithExistingOfferMessagesCleanly() {
         User requester = makeUser(1L, "Requester", "req@example.com");
         User helper = makeUser(2L, "Helper", "helper@example.com");
+        Item airpods = Item.builder().id(30L).title("Apple Airpods").category("Electronics").status(ItemStatus.AVAILABLE).owner(helper).build();
         ItemWishlist wish = ItemWishlist.builder()
                 .id(53L).title("Airpods").category("Electronics").urgency("Urgently Today")
                 .town("Musiri").district("Tiruchirappalli").state("Tamil Nadu")
@@ -315,11 +326,11 @@ class ItemWishlistSecurityTest {
 
         Map<Long, ItemWishlist> wishlists = new HashMap<>(Map.of(53L, wish));
         Map<Long, WishlistOffer> offers = new HashMap<>();
-        Map<Long, Item> items = new HashMap<>();
+        Map<Long, Item> items = new HashMap<>(Map.of(30L, airpods));
         Map<String, User> users = Map.of("req@example.com", requester, "helper@example.com", helper);
 
         ItemWishlistService svc = buildService(wishlists, offers, items, users);
-        WishlistOfferDto offer = svc.addOffer(53L, "I can lend my Airpods", null, "helper@example.com");
+        WishlistOfferDto offer = svc.addOffer(53L, "I can lend my Airpods", 30L, "helper@example.com");
         svc.addOfferMessage(offer.getId(), "When do you need it?", "helper@example.com");
 
         assertThrows(AccessDeniedException.class, () -> svc.deleteWishlist(53L, "helper@example.com"));
@@ -331,6 +342,7 @@ class ItemWishlistSecurityTest {
     void blocksFulfilledWithZeroOffersButAllowsClosed() {
         User requester = makeUser(1L, "Requester", "req@example.com");
         User helper = makeUser(2L, "Helper", "helper@example.com");
+        Item fan = Item.builder().id(40L).title("Bajaj Stand Fan").category("Home & Kitchen").status(ItemStatus.AVAILABLE).owner(helper).build();
         ItemWishlist wish = ItemWishlist.builder()
                 .id(54L).title("Stand Fan").category("Home & Kitchen").urgency("Flexible")
                 .town("Musiri").district("Tiruchirappalli").state("Tamil Nadu")
@@ -338,7 +350,7 @@ class ItemWishlistSecurityTest {
 
         Map<Long, ItemWishlist> wishlists = new HashMap<>(Map.of(54L, wish));
         Map<Long, WishlistOffer> offers = new HashMap<>();
-        Map<Long, Item> items = new HashMap<>();
+        Map<Long, Item> items = new HashMap<>(Map.of(40L, fan));
         Map<String, User> users = Map.of("req@example.com", requester, "helper@example.com", helper);
 
         ItemWishlistService svc = buildService(wishlists, offers, items, users);
@@ -350,7 +362,7 @@ class ItemWishlistSecurityTest {
 
         // Re-open, add 1 active offer -> FULFILLED now succeeds
         wish.setStatus(WishlistStatus.OPEN);
-        svc.addOffer(54L, "I have a fan you can borrow", null, "helper@example.com");
+        svc.addOffer(54L, "I have a fan you can borrow", 40L, "helper@example.com");
         WishlistResponseDto fulfilled = svc.updateWishlistStatus(54L, WishlistStatus.FULFILLED, "req@example.com");
         assertEquals(WishlistStatus.FULFILLED, fulfilled.getStatus());
     }

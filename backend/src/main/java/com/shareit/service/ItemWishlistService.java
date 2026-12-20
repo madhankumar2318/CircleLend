@@ -255,14 +255,19 @@ public class ItemWishlistService {
                 throw new IllegalArgumentException("The requester declined your previous offer for this wishlist item.");
             }
             if (linkedItemId != null && !linkedItemId.equals(existing.getLinkedItemId())) {
-                Item ownedItem = validateOwnedItem(linkedItemId, lender);
+                Item ownedItem = validateOwnedItem(linkedItemId, lender, wishlist);
                 existing.setLinkedItemId(ownedItem.getId());
                 offerRepository.save(existing);
             }
             return mapOfferToDto(existing, true);
         }
 
-        Item linkedItem = linkedItemId != null ? validateOwnedItem(linkedItemId, lender) : null;
+        if (linkedItemId == null) {
+            throw new IllegalArgumentException(
+                    "Please link a real Share-It listing in \"" + wishlist.getCategory() + "\" before sending an offer.");
+        }
+
+        Item linkedItem = validateOwnedItem(linkedItemId, lender, wishlist);
 
         if (message != null && message.trim().length() > 1000) {
             throw new IllegalArgumentException("Offer message cannot exceed 1000 characters");
@@ -329,7 +334,7 @@ public class ItemWishlistService {
             throw new IllegalArgumentException("Cannot link an item to a declined offer.");
         }
 
-        Item ownedItem = validateOwnedItem(itemId, currentUser);
+        Item ownedItem = validateOwnedItem(itemId, currentUser, offer.getWishlist());
         offer.setLinkedItemId(ownedItem.getId());
         WishlistOffer saved = offerRepository.save(offer);
 
@@ -617,7 +622,7 @@ public class ItemWishlistService {
         return userRepository.findByEmail(viewerEmail).orElse(null);
     }
 
-    private Item validateOwnedItem(Long itemId, User expectedOwner) {
+    private Item validateOwnedItem(Long itemId, User expectedOwner, ItemWishlist wishlist) {
         Item item = itemRepository.findById(itemId)
                 .orElseThrow(() -> new IllegalArgumentException("Linked item not found with id: " + itemId));
         if (!item.getOwner().getId().equals(expectedOwner.getId())) {
@@ -625,6 +630,11 @@ public class ItemWishlistService {
         }
         if (item.getStatus() == ItemStatus.UNAVAILABLE) {
             throw new IllegalArgumentException("Linked item is currently marked as unavailable.");
+        }
+        if (wishlist != null && wishlist.getCategory() != null && item.getCategory() != null
+                && !wishlist.getCategory().trim().equalsIgnoreCase(item.getCategory().trim())) {
+            throw new IllegalArgumentException(
+                    "Item category (" + item.getCategory() + ") must match the request category (" + wishlist.getCategory() + ").");
         }
         return item;
     }

@@ -235,11 +235,15 @@ const CommunityWishlist = () => {
       navigate('/login');
       return;
     }
+    if (!selectedLinkItemId) {
+      toast.error('Please select a matching listing or list your item first.');
+      return;
+    }
     setSubmittingOffer(true);
     try {
       const res = await api.post(`/wishlists/${wishlistId}/offers`, {
-        message: offerMessage.trim() || 'I have this item available and can lend it to you!',
-        linkedItemId: selectedLinkItemId ? Number(selectedLinkItemId) : null,
+        message: offerMessage.trim() || 'I have this item listed and ready to lend safely via Share-It!',
+        linkedItemId: Number(selectedLinkItemId),
       });
       toast.success('Your offer was sent to the neighbor! Opening private chat... 🎉');
       setOfferingId(null);
@@ -643,70 +647,117 @@ const CommunityWishlist = () => {
                             );
                           }
 
-                          return offeringId === req.id ? (
-                            <div className="space-y-2.5 p-3.5 bg-slate-50 dark:bg-slate-800/80 rounded-xl border border-emerald-200/60 dark:border-emerald-800/60">
-                              <div className="flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
-                                <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-                                <span>Private &amp; Verified Offer</span>
+                          if (offeringId === req.id) {
+                            const matchingCategoryItems = availableMyItems.filter(
+                              (item) => item.category?.trim().toLowerCase() === req.category?.trim().toLowerCase()
+                            );
+                            const addItemUrl = `/add-item?fromWishlistId=${req.id}&title=${encodeURIComponent(req.title)}&category=${encodeURIComponent(req.category)}&offerMessage=${encodeURIComponent(offerMessage)}`;
+
+                            return (
+                              <div className="space-y-2.5 p-3.5 bg-slate-50 dark:bg-slate-800/80 rounded-xl border border-emerald-200/60 dark:border-emerald-800/60">
+                                <div className="flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+                                  <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                                  <span>Verified Listing Required</span>
+                                </div>
+
+                                {matchingCategoryItems.length > 0 ? (
+                                  <>
+                                    <div className="space-y-1">
+                                      <label className="block text-[11px] font-semibold text-gray-600 dark:text-gray-300">
+                                        Select your {req.category} listing *
+                                      </label>
+                                      <select
+                                        value={selectedLinkItemId}
+                                        onChange={(e) => setSelectedLinkItemId(e.target.value)}
+                                        className="w-full text-xs px-2.5 py-2 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-gray-800 dark:text-white outline-none focus:ring-1 focus:ring-emerald-500"
+                                      >
+                                        <option value="">-- Choose a {req.category} item * --</option>
+                                        {matchingCategoryItems.map((item) => (
+                                          <option key={item.id} value={item.id}>
+                                            {item.title} (&#8377;{item.dailyRate ?? 0}/day)
+                                          </option>
+                                        ))}
+                                      </select>
+                                    </div>
+
+                                    <textarea
+                                      rows={2}
+                                      value={offerMessage}
+                                      onChange={(e) => setOfferMessage(e.target.value)}
+                                      placeholder={`Hi ${req.userName}, I have this available near ${req.location || 'your area'} and can lend it!`}
+                                      className="w-full text-xs p-2.5 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-gray-800 dark:text-white outline-none resize-none focus:ring-1 focus:ring-emerald-500"
+                                    />
+
+                                    <Link
+                                      to={addItemUrl}
+                                      className="w-full py-2 px-3 bg-emerald-50 dark:bg-emerald-950/50 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/70 rounded-lg text-[11px] font-bold transition flex items-center justify-center gap-1.5"
+                                    >
+                                      <PlusCircle className="w-3.5 h-3.5 shrink-0" />
+                                      <span>Not listed yet? List Item &amp; Offer Safely</span>
+                                    </Link>
+
+                                    <div className="flex items-center gap-2">
+                                      <button
+                                        type="button"
+                                        onClick={() => handleSendInAppOffer(req.id)}
+                                        disabled={submittingOffer || !selectedLinkItemId}
+                                        className="flex-1 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-sm"
+                                      >
+                                        <MessageSquare className="w-3.5 h-3.5 shrink-0" />
+                                        <span>{submittingOffer ? 'Sending...' : 'Send Verified Offer'}</span>
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setOfferingId(null);
+                                          setSelectedLinkItemId('');
+                                        }}
+                                        className="py-2 px-3 bg-gray-200 dark:bg-slate-700 hover:bg-gray-300 dark:hover:bg-slate-600 text-gray-700 dark:text-gray-300 rounded-lg text-xs font-semibold transition"
+                                      >
+                                        Cancel
+                                      </button>
+                                    </div>
+                                  </>
+                                ) : (
+                                  <>
+                                    <p className="text-[11px] text-gray-600 dark:text-gray-300 leading-relaxed">
+                                      No available <strong>{req.category}</strong> listing found in your items. List your item with a real photo first so the requester can book safely.
+                                    </p>
+
+                                    <textarea
+                                      rows={2}
+                                      value={offerMessage}
+                                      onChange={(e) => setOfferMessage(e.target.value)}
+                                      placeholder={`Optional note for ${req.userName}...`}
+                                      className="w-full text-xs p-2.5 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-gray-800 dark:text-white outline-none resize-none focus:ring-1 focus:ring-emerald-500"
+                                    />
+
+                                    <div className="flex items-center gap-2">
+                                      <Link
+                                        to={addItemUrl}
+                                        className="flex-1 py-2 px-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-sm whitespace-nowrap"
+                                      >
+                                        <PlusCircle className="w-3.5 h-3.5 shrink-0" />
+                                        <span>List Item &amp; Offer Safely</span>
+                                      </Link>
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setOfferingId(null);
+                                          setSelectedLinkItemId('');
+                                        }}
+                                        className="py-2 px-3 bg-gray-200 dark:bg-slate-700 hover:bg-gray-300 dark:hover:bg-slate-600 text-gray-700 dark:text-gray-300 rounded-lg text-xs font-semibold transition"
+                                      >
+                                        Cancel
+                                      </button>
+                                    </div>
+                                  </>
+                                )}
                               </div>
+                            );
+                          }
 
-                              <div className="space-y-1">
-                                <label className="block text-[11px] font-semibold text-gray-600 dark:text-gray-300">
-                                  Link an existing Share-It listing (recommended)
-                                </label>
-                                <select
-                                  value={selectedLinkItemId}
-                                  onChange={(e) => setSelectedLinkItemId(e.target.value)}
-                                  className="w-full text-xs px-2.5 py-2 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-gray-800 dark:text-white outline-none focus:ring-1 focus:ring-emerald-500"
-                                >
-                                  <option value="">Chat first (attach listing later)</option>
-                                  {availableMyItems.map((item) => (
-                                    <option key={item.id} value={item.id}>
-                                      {item.title} (&#8377;{item.dailyRate ?? 0}/day)
-                                    </option>
-                                  ))}
-                                </select>
-                              </div>
-
-                              <textarea
-                                rows={2}
-                                value={offerMessage}
-                                onChange={(e) => setOfferMessage(e.target.value)}
-                                placeholder={`Hi ${req.userName}, I have this available near ${req.location || 'your area'} and can lend it!`}
-                                className="w-full text-xs p-2.5 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-gray-800 dark:text-white outline-none resize-none focus:ring-1 focus:ring-emerald-500"
-                              />
-
-                              <Link
-                                to={`/add-item?fromWishlistId=${req.id}&title=${encodeURIComponent(req.title)}&category=${encodeURIComponent(req.category)}&offerMessage=${encodeURIComponent(offerMessage)}`}
-                                className="w-full py-2 px-3 bg-emerald-50 dark:bg-emerald-950/50 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/70 rounded-lg text-[11px] font-bold transition flex items-center justify-center gap-1.5"
-                              >
-                                <PlusCircle className="w-3.5 h-3.5 shrink-0" />
-                                <span>Not listed yet? List Item &amp; Offer Safely</span>
-                              </Link>
-
-                              <div className="flex items-center gap-2">
-                                <button
-                                  type="button"
-                                  onClick={() => handleSendInAppOffer(req.id)}
-                                  disabled={submittingOffer}
-                                  className="flex-1 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-sm"
-                                >
-                                  <MessageSquare className="w-3.5 h-3.5 shrink-0" />
-                                  <span>{submittingOffer ? 'Sending...' : 'Send Offer'}</span>
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setOfferingId(null);
-                                    setSelectedLinkItemId('');
-                                  }}
-                                  className="py-2 px-3 bg-gray-200 dark:bg-slate-700 hover:bg-gray-300 dark:hover:bg-slate-600 text-gray-700 dark:text-gray-300 rounded-lg text-xs font-semibold transition"
-                                >
-                                  Cancel
-                                </button>
-                              </div>
-                            </div>
-                          ) : (
+                          return (
                             <button
                               type="button"
                               onClick={() => {
