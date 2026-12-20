@@ -11,7 +11,6 @@ import {
   Sparkles,
   Search,
   MapPin,
-  PlusCircle,
   CheckCircle2,
   Trash2,
   HandHeart,
@@ -211,15 +210,6 @@ const CommunityWishlist = () => {
           <p className="text-emerald-100 text-sm sm:text-base">
             Post what you're looking for. Neighbors who own it can securely connect and offer to lend it.
           </p>
-          <div className="pt-2">
-            <button
-              onClick={handleCreateClick}
-              className="px-6 py-3 bg-white text-emerald-800 font-bold rounded-2xl shadow-md hover:bg-emerald-50 transition text-sm flex items-center justify-center gap-2 w-full sm:w-auto"
-            >
-              <PlusCircle className="w-4 h-4 text-emerald-600" />
-              <span>Post What You Need</span>
-            </button>
-          </div>
         </div>
       </div>
 
