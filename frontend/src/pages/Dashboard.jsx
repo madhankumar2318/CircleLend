@@ -625,120 +625,100 @@ const Dashboard = () => {
           ? 'border-transparent text-emerald-700 dark:text-emerald-300 bg-emerald-500/10 dark:bg-emerald-500/10'
           : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200 hover:bg-slate-100/70 dark:hover:bg-slate-800/50';
 
-        const dashboardTabs = [
-          {
-            key: 'lender',
-            label: 'Lending',
-            mobileLabel: 'Lending',
-            badge: `${myItems.length} items / ${activeLenderCount} active`,
-            mobileBadge: myItems.length,
-            icon: <ArrowUpRight className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />,
-            smallIcon: <ArrowUpRight className="w-3 h-3 shrink-0" />,
-            activeButtonClass:
-              'border-emerald-500 text-emerald-700 dark:text-emerald-300 bg-emerald-50/90 dark:bg-emerald-950/50',
-            activeBadgeClass:
-              'bg-emerald-600/15 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300',
-            dotClass: 'bg-emerald-500 dark:bg-emerald-400',
-            jumpPillClass:
-              'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/70 dark:text-emerald-300 dark:border-emerald-700/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/60',
-          },
-          {
-            key: 'borrower',
-            label: 'Borrowing',
-            mobileLabel: 'Borrowing',
-            badge: `${activeBorrowerCount} active`,
-            mobileBadge: activeBorrowerCount,
-            icon: <ArrowDownLeft className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />,
-            smallIcon: <ArrowDownLeft className="w-3 h-3 shrink-0" />,
-            activeButtonClass:
-              'border-sky-500 text-sky-700 dark:text-sky-300 bg-sky-50/90 dark:bg-sky-950/50',
-            activeBadgeClass:
-              'bg-sky-600/15 text-sky-700 dark:bg-sky-500/20 dark:text-sky-300',
-            dotClass: 'bg-sky-500 dark:bg-sky-400',
-            jumpPillClass:
-              'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/70 dark:text-sky-300 dark:border-sky-700/60 hover:bg-sky-100 dark:hover:bg-sky-900/60',
-          },
-          {
-            key: 'history',
-            label: 'History',
-            mobileLabel: 'History',
-            badge: historyCount,
-            mobileBadge: historyCount,
-            icon: <Clock className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />,
-            smallIcon: <Clock className="w-3 h-3 shrink-0" />,
-            activeButtonClass:
-              'border-purple-500 text-purple-700 dark:text-purple-300 bg-purple-50/90 dark:bg-purple-950/50',
-            activeBadgeClass:
-              'bg-purple-600/15 text-purple-700 dark:bg-purple-500/20 dark:text-purple-300',
-            dotClass: 'bg-purple-500 dark:bg-purple-400',
-            jumpPillClass:
-              'bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-950/70 dark:text-purple-300 dark:border-purple-700/60 hover:bg-purple-100 dark:hover:bg-purple-900/60',
-          },
-          {
-            key: 'saved',
-            label: 'Saved Items',
-            mobileLabel: 'Saved',
-            badge: savedItems.length,
-            mobileBadge: savedItems.length,
-            icon: (
-              <Heart
-                className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 ${
-                  activeTab === 'saved' ? 'fill-rose-500 stroke-rose-500' : ''
-                }`}
-              />
-            ),
-            smallIcon: <Heart className="w-3 h-3 shrink-0 fill-rose-500 stroke-rose-500" />,
-            activeButtonClass:
-              'border-rose-500 text-rose-600 dark:text-rose-300 bg-rose-50/90 dark:bg-rose-950/50',
-            activeBadgeClass:
-              'bg-rose-600/15 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300',
-            dotClass: 'bg-rose-500 dark:bg-rose-400',
-            jumpPillClass:
-              'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/70 dark:text-rose-300 dark:border-rose-700/60 hover:bg-rose-100 dark:hover:bg-rose-900/60',
-          },
-        ];
-
-        const activeTabMeta = dashboardTabs.find((tab) => tab.key === activeTab) || dashboardTabs[0];
-
         return (
           <ScrollableStrip
             ariaLabel="Dashboard sections"
             wrapperClassName="pb-1"
-            className="flex border-b border-gray-200 dark:border-slate-800 gap-1.5 sm:gap-5"
+            className="flex border-b border-gray-200 dark:border-slate-800 gap-2 sm:gap-5"
             onScrollingChange={setIsScrollingTabs}
-            activeLabel={activeTabMeta.label}
-            activeIcon={activeTabMeta.smallIcon}
-            activeDotClassName={activeTabMeta.dotClass}
-            activeBadgeClassName={activeTabMeta.jumpPillClass}
           >
-            {dashboardTabs.map((tab) => {
-              const isActive = activeTab === tab.key;
-              return (
-                <button
-                  key={tab.key}
-                  type="button"
-                  data-strip-active={isActive ? 'true' : undefined}
-                  onClick={(e) => selectDashboardTab(tab.key, e)}
-                  className={`flex items-center gap-1 sm:gap-2 px-2.5 sm:px-3 py-2.5 rounded-t-xl text-xs sm:text-sm font-bold border-b-2 whitespace-nowrap flex-shrink-0 transition-colors duration-200 ${
-                    isActive ? tab.activeButtonClass : inactiveTabClass
-                  }`}
-                >
-                  {tab.icon}
-                  <span className="sm:hidden">{tab.mobileLabel}</span>
-                  <span className="hidden sm:inline">{tab.label}</span>
-                  <span
-                    className={`ml-0.5 px-1.5 sm:px-2 py-0.5 rounded-full text-[11px] font-semibold transition-colors ${
-                      isActive
-                        ? tab.activeBadgeClass
-                        : 'bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-gray-300'
-                    }`}
-                  >
-                    <span className="sm:hidden">{tab.mobileBadge}</span>
-                    <span className="hidden sm:inline">{tab.badge}</span>
-                  </span>
-                </button>
-              );
-            })}
+            <button
+              type="button"
+              onClick={(e) => selectDashboardTab('lender', e)}
+              className={`flex items-center gap-1.5 sm:gap-2 px-3 py-2.5 rounded-t-xl text-xs sm:text-sm font-bold border-b-2 whitespace-nowrap flex-shrink-0 transition-colors duration-200 ${
+                activeTab === 'lender'
+                  ? 'border-emerald-500 text-emerald-700 dark:text-emerald-300 bg-emerald-50/90 dark:bg-emerald-950/50'
+                  : inactiveTabClass
+              }`}
+            >
+              <ArrowUpRight className="w-4 h-4 shrink-0" />
+              <span>Lending</span>
+              <span
+                className={`ml-0.5 px-2 py-0.5 rounded-full text-[11px] font-semibold transition-colors ${
+                  activeTab === 'lender'
+                    ? 'bg-emerald-600/15 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300'
+                    : 'bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-gray-300'
+                }`}
+              >
+                {myItems.length} items / {activeLenderCount} active
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={(e) => selectDashboardTab('borrower', e)}
+              className={`flex items-center gap-1.5 sm:gap-2 px-3 py-2.5 rounded-t-xl text-xs sm:text-sm font-bold border-b-2 whitespace-nowrap flex-shrink-0 transition-colors duration-200 ${
+                activeTab === 'borrower'
+                  ? 'border-sky-500 text-sky-700 dark:text-sky-300 bg-sky-50/90 dark:bg-sky-950/50'
+                  : inactiveTabClass
+              }`}
+            >
+              <ArrowDownLeft className="w-4 h-4 shrink-0" />
+              <span>Borrowing</span>
+              <span
+                className={`ml-0.5 px-2 py-0.5 rounded-full text-[11px] font-semibold transition-colors ${
+                  activeTab === 'borrower'
+                    ? 'bg-sky-600/15 text-sky-700 dark:bg-sky-500/20 dark:text-sky-300'
+                    : 'bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-gray-300'
+                }`}
+              >
+                {activeBorrowerCount} active
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={(e) => selectDashboardTab('history', e)}
+              className={`flex items-center gap-1.5 sm:gap-2 px-3 py-2.5 rounded-t-xl text-xs sm:text-sm font-bold border-b-2 whitespace-nowrap flex-shrink-0 transition-colors duration-200 ${
+                activeTab === 'history'
+                  ? 'border-purple-500 text-purple-700 dark:text-purple-300 bg-purple-50/90 dark:bg-purple-950/50'
+                  : inactiveTabClass
+              }`}
+            >
+              <Clock className="w-4 h-4 shrink-0" />
+              <span>History</span>
+              <span
+                className={`ml-0.5 px-2 py-0.5 rounded-full text-[11px] font-semibold transition-colors ${
+                  activeTab === 'history'
+                    ? 'bg-purple-600/15 text-purple-700 dark:bg-purple-500/20 dark:text-purple-300'
+                    : 'bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-gray-300'
+                }`}
+              >
+                {historyCount}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={(e) => selectDashboardTab('saved', e)}
+              className={`flex items-center gap-1.5 sm:gap-2 px-3 py-2.5 rounded-t-xl text-xs sm:text-sm font-bold border-b-2 whitespace-nowrap flex-shrink-0 transition-colors duration-200 ${
+                activeTab === 'saved'
+                  ? 'border-rose-500 text-rose-600 dark:text-rose-300 bg-rose-50/90 dark:bg-rose-950/50'
+                  : inactiveTabClass
+              }`}
+            >
+              <Heart className={`w-4 h-4 shrink-0 ${activeTab === 'saved' ? 'fill-rose-500 stroke-rose-500' : ''}`} />
+              <span>Saved Items</span>
+              <span
+                className={`ml-0.5 px-2 py-0.5 rounded-full text-[11px] font-semibold transition-colors ${
+                  activeTab === 'saved'
+                    ? 'bg-rose-600/15 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300'
+                    : 'bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-gray-300'
+                }`}
+              >
+                {savedItems.length}
+              </span>
+            </button>
           </ScrollableStrip>
         );
       })()}
