@@ -102,10 +102,9 @@ const ConditionProofModal = ({
 
   const formatDate = (dateStr) => {
     if (!dateStr) return null;
-    return new Date(dateStr).toLocaleString(undefined, {
+    return new Date(dateStr).toLocaleString('en-IN', {
+      day: '2-digit',
       month: 'short',
-      day: 'numeric',
-      year: 'numeric',
       hour: '2-digit',
       minute: '2-digit',
     });
@@ -333,9 +332,9 @@ const ConditionProofModal = ({
           {/* 1. Pickup Condition (Before) */}
           <div className="space-y-3 p-4 rounded-2xl bg-emerald-50/40 dark:bg-emerald-950/20 border border-emerald-200/70 dark:border-emerald-800/60 flex flex-col justify-between">
             <div className="space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center justify-between gap-2 min-h-[26px]">
                 <span className="px-2.5 py-1 bg-emerald-600 text-white rounded-lg text-[10px] font-black uppercase tracking-wider whitespace-nowrap">
-                  1. Pickup Snapshot (Before)
+                  1. Pickup (Before)
                 </span>
                 {handoverAt && (
                   <span className="text-[11px] text-gray-500 dark:text-gray-400 flex items-center gap-1 whitespace-nowrap">
@@ -508,9 +507,9 @@ const ConditionProofModal = ({
           {/* 2. Return Condition (After) */}
           <div className="space-y-3 p-4 rounded-2xl bg-blue-50/40 dark:bg-blue-950/20 border border-blue-200/70 dark:border-blue-800/60 flex flex-col justify-between">
             <div className="space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center justify-between gap-2 min-h-[26px]">
                 <span className="px-2.5 py-1 bg-blue-600 text-white rounded-lg text-[10px] font-black uppercase tracking-wider whitespace-nowrap">
-                  2. Return Snapshot (After)
+                  2. Return (After)
                 </span>
                 {returnedAt ? (
                   <span className="text-[11px] text-gray-500 dark:text-gray-400 flex items-center gap-1 whitespace-nowrap">
@@ -518,7 +517,7 @@ const ConditionProofModal = ({
                     {formatDate(returnedAt)}
                   </span>
                 ) : (
-                  <span className="text-[10px] font-bold text-amber-600 dark:text-amber-400">
+                  <span className="text-[10px] font-bold text-amber-600 dark:text-amber-400 whitespace-nowrap">
                     Awaiting Return
                   </span>
                 )}
