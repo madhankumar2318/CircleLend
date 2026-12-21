@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Camera,
   X,
@@ -37,16 +37,13 @@ const ConditionProofModal = ({
   const [pickupNoteInput, setPickupNoteInput] = useState('');
   const [returnNoteInput, setReturnNoteInput] = useState('');
   const [editingNoteStage, setEditingNoteStage] = useState(null);
+  const [syncedRequest, setSyncedRequest] = useState(null);
 
   const reqId = request?.id;
   const reqOwnerId = request?.ownerId;
   const currentUserId = currentUser?.id;
-  const onSnapshotUpdatedRef = useRef(onSnapshotUpdated);
-  useEffect(() => {
-    onSnapshotUpdatedRef.current = onSnapshotUpdated;
-  }, [onSnapshotUpdated]);
 
-  // Sync live booking state when modal opens so borrower immediately sees Pickup PIN handover updates
+  // Sync live booking state locally inside modal on open (never triggers parent loading skeleton)
   useEffect(() => {
     if (!isOpen || !reqId) return undefined;
     let active = true;
@@ -57,8 +54,8 @@ const ConditionProofModal = ({
       .then((res) => {
         if (!active || !Array.isArray(res.data)) return;
         const fresh = res.data.find((r) => Number(r.id) === Number(reqId));
-        if (fresh && onSnapshotUpdatedRef.current) {
-          onSnapshotUpdatedRef.current(fresh);
+        if (fresh) {
+          setSyncedRequest(fresh);
         }
       })
       .catch(() => {
@@ -69,7 +66,11 @@ const ConditionProofModal = ({
     };
   }, [isOpen, reqId, reqOwnerId, currentUserId]);
 
-  if (!isOpen || !request) return null;
+  const activeRequest = syncedRequest && Number(syncedRequest.id) === Number(request?.id)
+    ? syncedRequest
+    : request;
+
+  if (!isOpen || !activeRequest) return null;
 
   const {
     id,
@@ -87,7 +88,7 @@ const ConditionProofModal = ({
     refundAmount,
     paymentStatus,
     status
-  } = request;
+  } = activeRequest;
 
   const isOwner = currentUser?.id != null && Number(currentUser.id) === Number(ownerId);
   const resolvedPickupUrl = pickupPhotoUrl ? resolveItemImageUrl(pickupPhotoUrl) : '';
@@ -142,6 +143,7 @@ const ConditionProofModal = ({
       });
 
       toast.success(`${stage === 'pickup' ? 'Pickup' : 'Return'} snapshot uploaded! 📸`);
+      setSyncedRequest(updateRes.data);
       if (onSnapshotUpdated) {
         onSnapshotUpdated(updateRes.data);
       }
@@ -160,6 +162,7 @@ const ConditionProofModal = ({
         params: { stage }
       });
       toast.success(`${stage === 'pickup' ? 'Pickup' : 'Return'} snapshot removed.`);
+      setSyncedRequest(res.data);
       if (onSnapshotUpdated) {
         onSnapshotUpdated(res.data);
       }

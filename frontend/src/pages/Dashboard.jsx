@@ -297,8 +297,10 @@ const Dashboard = () => {
     }
   };
 
-  const fetchDashboardData = async () => {
-    setLoading(true);
+  const fetchDashboardData = async (silent = false) => {
+    if (!silent) {
+      setLoading(true);
+    }
     try {
       const [itemsRes, receivedRes, borrowedRes, savedRes] = await Promise.all([
         api.get('/items/my-items'),
@@ -2176,7 +2178,7 @@ const Dashboard = () => {
         isSettlingRefund={settlingRefundId === selectedProofRequest?.id}
         onSnapshotUpdated={(updatedReq) => {
           setSelectedProofRequest(updatedReq);
-          fetchDashboardData();
+          fetchDashboardData(true);
         }}
       />
 
