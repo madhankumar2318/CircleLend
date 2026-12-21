@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Camera,
   X,
@@ -18,6 +18,7 @@ import {
 import api from '../services/api';
 import { useToast } from '../context/ToastContext';
 import { useScrollLock } from '../hooks/useScrollLock';
+import { resolveItemImageUrl } from '../utils/imageUtils';
 
 const ConditionProofModal = ({
   isOpen,
@@ -36,6 +37,37 @@ const ConditionProofModal = ({
   const [pickupNoteInput, setPickupNoteInput] = useState('');
   const [returnNoteInput, setReturnNoteInput] = useState('');
   const [editingNoteStage, setEditingNoteStage] = useState(null);
+
+  const reqId = request?.id;
+  const reqOwnerId = request?.ownerId;
+  const currentUserId = currentUser?.id;
+  const onSnapshotUpdatedRef = useRef(onSnapshotUpdated);
+  useEffect(() => {
+    onSnapshotUpdatedRef.current = onSnapshotUpdated;
+  }, [onSnapshotUpdated]);
+
+  // Sync live booking state when modal opens so borrower immediately sees Pickup PIN handover updates
+  useEffect(() => {
+    if (!isOpen || !reqId) return undefined;
+    let active = true;
+    const isLenderView = currentUserId != null && Number(currentUserId) === Number(reqOwnerId);
+    const endpoint = isLenderView ? '/requests/received' : '/requests/borrowed';
+    api
+      .get(endpoint)
+      .then((res) => {
+        if (!active || !Array.isArray(res.data)) return;
+        const fresh = res.data.find((r) => Number(r.id) === Number(reqId));
+        if (fresh && onSnapshotUpdatedRef.current) {
+          onSnapshotUpdatedRef.current(fresh);
+        }
+      })
+      .catch(() => {
+        // fallback silently to existing request prop
+      });
+    return () => {
+      active = false;
+    };
+  }, [isOpen, reqId, reqOwnerId, currentUserId]);
 
   if (!isOpen || !request) return null;
 
@@ -57,7 +89,9 @@ const ConditionProofModal = ({
     status
   } = request;
 
-  const isOwner = currentUser?.id === ownerId;
+  const isOwner = currentUser?.id != null && Number(currentUser.id) === Number(ownerId);
+  const resolvedPickupUrl = pickupPhotoUrl ? resolveItemImageUrl(pickupPhotoUrl) : '';
+  const resolvedReturnUrl = returnPhotoUrl ? resolveItemImageUrl(returnPhotoUrl) : '';
   const isHandedOver = Boolean(handoverAt);
   const isReturned = status === 'RETURNED' || !!returnedAt;
   const canEditPickup = isOwner && status === 'ACCEPTED' && !isHandedOver && !isReturned;
@@ -309,18 +343,18 @@ const ConditionProofModal = ({
               </div>
 
               {/* Photo Area */}
-              <div className="relative aspect-4/3 rounded-xl overflow-hidden bg-slate-100 dark:bg-slate-800 border border-emerald-200 dark:border-emerald-800/50 flex items-center justify-center group">
-                {pickupPhotoUrl ? (
+              <div className="relative w-full aspect-4/3 max-h-60 rounded-xl overflow-hidden bg-slate-100 dark:bg-slate-950 border border-emerald-200 dark:border-emerald-800/50 flex items-center justify-center group">
+                {resolvedPickupUrl ? (
                   <>
                     <img
-                      src={pickupPhotoUrl}
+                      src={resolvedPickupUrl}
                       alt="Item condition at pickup"
-                      className="w-full h-full object-cover transition duration-300 group-hover:scale-105"
+                      className="w-full h-full object-contain transition duration-300 group-hover:scale-105"
                     />
                     <button
                       type="button"
                       onClick={() => setLightboxImage({
-                        url: pickupPhotoUrl,
+                        url: resolvedPickupUrl,
                         title: 'Pickup Snapshot (Before Handover)',
                         date: formatDate(handoverAt),
                         note: pickupConditionNote
@@ -428,7 +462,6 @@ const ConditionProofModal = ({
                     <input
                       type="file"
                       accept="image/*"
-                      capture="environment"
                       className="hidden"
                       onChange={(e) => handleFileUpload(e, 'pickup')}
                       disabled={uploadingStage !== null || removingStage !== null}
@@ -489,18 +522,18 @@ const ConditionProofModal = ({
               </div>
 
               {/* Photo Area */}
-              <div className="relative aspect-4/3 rounded-xl overflow-hidden bg-slate-100 dark:bg-slate-800 border border-blue-200 dark:border-blue-800/50 flex items-center justify-center group">
-                {returnPhotoUrl ? (
+              <div className="relative w-full aspect-4/3 max-h-60 rounded-xl overflow-hidden bg-slate-100 dark:bg-slate-950 border border-blue-200 dark:border-blue-800/50 flex items-center justify-center group">
+                {resolvedReturnUrl ? (
                   <>
                     <img
-                      src={returnPhotoUrl}
+                      src={resolvedReturnUrl}
                       alt="Item condition at return"
-                      className="w-full h-full object-cover transition duration-300 group-hover:scale-105"
+                      className="w-full h-full object-contain transition duration-300 group-hover:scale-105"
                     />
                     <button
                       type="button"
                       onClick={() => setLightboxImage({
-                        url: returnPhotoUrl,
+                        url: resolvedReturnUrl,
                         title: 'Return Snapshot (After Return)',
                         date: formatDate(returnedAt),
                         note: returnConditionNote
@@ -635,7 +668,6 @@ const ConditionProofModal = ({
                     <input
                       type="file"
                       accept="image/*"
-                      capture="environment"
                       className="hidden"
                       onChange={(e) => handleFileUpload(e, 'return')}
                       disabled={uploadingStage !== null || removingStage !== null}
