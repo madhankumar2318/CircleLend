@@ -10,6 +10,7 @@ import ConfirmModal from '../components/ConfirmModal';
 import ScrollableStrip from '../components/ScrollableStrip';
 import TrustBadge from '../components/TrustBadge';
 import { resolveItemImageUrl, handleImageError } from '../utils/imageUtils';
+import { formatDateDMY } from '../utils/dateUtils';
 import {
   Sparkles,
   Search,
@@ -559,7 +560,7 @@ const CommunityWishlist = () => {
                           {req.userName}
                         </div>
                         <div className="text-[10px] text-gray-400">
-                          {req.createdAt ? new Date(req.createdAt).toLocaleDateString() : 'Recently'}
+                          {req.createdAt ? formatDateDMY(req.createdAt) : 'Recently'}
                         </div>
                       </div>
                     </div>
@@ -864,7 +865,7 @@ const CommunityWishlist = () => {
                                     </div>
                                     <span className="text-[10px] text-gray-400 shrink-0">
                                       {offer.createdAt
-                                        ? new Date(offer.createdAt).toLocaleDateString()
+                                        ? formatDateDMY(offer.createdAt)
                                         : 'Recently'}
                                     </span>
                                   </div>
