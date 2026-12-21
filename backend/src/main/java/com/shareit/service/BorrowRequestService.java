@@ -430,6 +430,8 @@ public class BorrowRequestService {
             throw new IllegalArgumentException("Handover PIN has already been verified!");
         }
 
+        validateHandoverReady(request);
+
         // 1. Check if security lockout is active
         if (request.getPickupLockoutUntil() != null) {
             if (java.time.LocalDateTime.now().isBefore(request.getPickupLockoutUntil())) {
@@ -1384,6 +1386,8 @@ public class BorrowRequestService {
             throw new IllegalArgumentException("Item has not been recorded as dropped off yet");
         }
 
+        validateHandoverReady(request);
+
         request.setDropoffStatus("COLLECTED");
         request.setHandoverAt(java.time.LocalDateTime.now());
         if (!"FREE".equalsIgnoreCase(request.getPaymentStatus())) {
@@ -1627,5 +1631,26 @@ public class BorrowRequestService {
         );
 
         return mapToDto(saved, false);
+    }
+
+    private void validateHandoverReady(BorrowRequest request) {
+        java.time.LocalDate todayIst = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Kolkata"));
+        if (request.getStartDate() != null && todayIst.isBefore(request.getStartDate())) {
+            throw new IllegalArgumentException(
+                    "Pickup handover unlocks on " + request.getStartDate() + ". You cannot hand over an upcoming booking early.");
+        }
+
+        if (request.getItem() != null) {
+            boolean itemInActiveCustody = borrowRequestRepository
+                    .findByItemIdAndStatus(request.getItem().getId(), RequestStatus.ACCEPTED)
+                    .stream()
+                    .anyMatch(other -> !other.getId().equals(request.getId())
+                            && other.getHandoverAt() != null
+                            && other.getReturnedAt() == null);
+            if (itemInActiveCustody) {
+                throw new IllegalArgumentException(
+                        "Item is currently handed over to another borrower. Wait for their return before starting this handover.");
+            }
+        }
     }
 }

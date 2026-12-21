@@ -316,4 +316,21 @@ class BorrowRequestSnapshotTest {
         assertThrows(IllegalArgumentException.class,
                 () -> service.updateRequestStatus(100L, RequestStatus.REJECTED, "lender@example.com"));
     }
+
+    @Test
+    void blocksEarlyPickupPinVerificationForFutureBooking() {
+        BorrowRequest req = sampleBooking();
+        req.setStatus(RequestStatus.ACCEPTED);
+        req.setHandoverAt(null);
+        req.setPickupOtp("123456");
+        req.setStartDate(java.time.LocalDate.now(java.time.ZoneId.of("Asia/Kolkata")).plusDays(2));
+        req.setEndDate(java.time.LocalDate.now(java.time.ZoneId.of("Asia/Kolkata")).plusDays(3));
+        List<String> deletedUrls = new ArrayList<>();
+        BorrowRequestService service = createService(req, deletedUrls);
+
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                () -> service.verifyPickupOtp(100L, "123456", null, null, "lender@example.com"));
+        assertTrue(ex.getMessage().contains("unlocks on"));
+        assertNull(req.getHandoverAt());
+    }
 }

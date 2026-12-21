@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { formatDateDMY, formatLocalTime12h } from '../utils/dateUtils';
+import { formatDateDMY, formatLocalTime12h, getLocalTodayIso } from '../utils/dateUtils';
 import GentleReminderButton from '../components/GentleReminderButton';
 import { Link } from 'react-router-dom';
 import api from '../services/api';
@@ -33,6 +33,7 @@ import {
   Coins,
   Upload,
   X,
+  Lock,
 } from 'lucide-react';
 import ChatModal from '../components/ChatModal';
 import ReviewModal from '../components/ReviewModal';
@@ -540,7 +541,26 @@ const Dashboard = () => {
     }
   };
 
-  const getStatusBadge = (status, handoverAt) => {
+  const getPickupGate = (req, allRequests) => {
+    const todayIso = getLocalTodayIso();
+    const isFuture = Boolean(req.startDate && req.startDate > todayIso);
+    const activeCustodyBooking = (allRequests || []).find(
+      (other) =>
+        other.id !== req.id &&
+        other.itemId === req.itemId &&
+        other.status === 'ACCEPTED' &&
+        Boolean(other.handoverAt) &&
+        !other.returnedAt
+    );
+    return {
+      isFuture,
+      hasActiveCustody: Boolean(activeCustodyBooking),
+      activeBorrowerName: activeCustodyBooking?.borrowerName || 'another neighbor',
+      locked: isFuture || Boolean(activeCustodyBooking),
+    };
+  };
+
+  const getStatusBadge = (status, handoverAt, startDate) => {
     switch (status) {
       case 'PENDING':
         return <span className="px-2.5 py-1 text-xs font-semibold rounded-full bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300">Pending Approval</span>;
@@ -553,10 +573,18 @@ const Dashboard = () => {
             </span>
           );
         }
+        if (startDate && startDate > getLocalTodayIso()) {
+          return (
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-full bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800/70 whitespace-nowrap shrink-0">
+              <Calendar className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
+              Upcoming &bull; {formatDateDMY(startDate)}
+            </span>
+          );
+        }
         return (
           <span className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-full bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 whitespace-nowrap shrink-0">
             <KeyRound className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-            Approved (Awaiting Pickup)
+            Ready for Pickup
           </span>
         );
       case 'REJECTED':
@@ -756,7 +784,7 @@ const Dashboard = () => {
                     <div className="space-y-3 flex-1">
                       <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                         <span className="font-bold text-gray-900 dark:text-white text-base">{req.itemTitle}</span>
-                        {getStatusBadge(req.status, req.handoverAt)}
+                        {getStatusBadge(req.status, req.handoverAt, req.startDate)}
                       </div>
 
                       <div className="flex flex-wrap items-center gap-3 sm:gap-4 text-xs text-gray-600 dark:text-gray-400">
@@ -892,6 +920,28 @@ const Dashboard = () => {
                       {/* In-App Uber-style PIN Handover Verification for Lender */}
                       {req.status === 'ACCEPTED' && !req.handoverAt && (() => {
                         const isPickupLocked = req.pickupLockoutUntil && new Date(req.pickupLockoutUntil) > new Date();
+                        const gate = getPickupGate(req, receivedRequests);
+                        if (gate.locked) {
+                          return (
+                            <div className="p-3.5 bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700/80 rounded-xl flex items-start gap-3">
+                              <div className="p-2 bg-blue-100 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 rounded-lg shrink-0">
+                                <Lock className="w-4 h-4" />
+                              </div>
+                              <div className="space-y-0.5 min-w-0">
+                                <div className="text-xs font-bold text-gray-900 dark:text-white">
+                                  {gate.isFuture
+                                    ? `Upcoming Booking • Pickup Unlocks on ${formatDateDMY(req.startDate)}`
+                                    : 'Waiting for Current Borrower to Return Item'}
+                                </div>
+                                <p className="text-[11px] text-gray-600 dark:text-gray-400 leading-relaxed">
+                                  {gate.isFuture
+                                    ? `Pickup PIN & QR verification will open automatically on ${formatDateDMY(req.startDate)}${gate.hasActiveCustody ? ` once ${gate.activeBorrowerName} returns the item.` : '.'}`
+                                    : `${gate.activeBorrowerName} has not returned this item yet. Pickup PIN & QR will unlock as soon as their return is verified.`}
+                                </p>
+                              </div>
+                            </div>
+                          );
+                        }
                         return (
                           <div className="p-3.5 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/70 rounded-xl space-y-3">
                             {isPickupLocked && (
@@ -1294,7 +1344,7 @@ const Dashboard = () => {
                       >
                         {req.itemTitle}
                       </Link>
-                      {getStatusBadge(req.status, req.handoverAt)}
+                      {getStatusBadge(req.status, req.handoverAt, req.startDate)}
                     </div>
 
                     <div className="flex flex-wrap items-center gap-4 text-xs text-gray-600 dark:text-gray-400">
@@ -1512,7 +1562,26 @@ const Dashboard = () => {
                     )}
 
                     {/* In-App Uber-style Screen PIN Cards for Borrower */}
-                    {req.status === 'ACCEPTED' && !req.handoverAt && (
+                    {req.status === 'ACCEPTED' && !req.handoverAt && (() => {
+                      const isFuturePickup = Boolean(req.startDate && req.startDate > getLocalTodayIso());
+                      if (isFuturePickup) {
+                        return (
+                          <div className="p-3.5 bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700/80 rounded-2xl flex items-start gap-3">
+                            <div className="p-2 bg-blue-100 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 rounded-xl shrink-0">
+                              <Lock className="w-4 h-4" />
+                            </div>
+                            <div className="space-y-0.5 min-w-0">
+                              <div className="text-xs font-bold text-gray-900 dark:text-white">
+                                Upcoming Booking &bull; Pickup Unlocks on {formatDateDMY(req.startDate)}
+                              </div>
+                              <p className="text-[11px] text-gray-600 dark:text-gray-400 leading-relaxed">
+                                Your 6-digit Pickup PIN and QR code will unlock automatically on your pickup date ({formatDateDMY(req.startDate)}).
+                              </p>
+                            </div>
+                          </div>
+                        );
+                      }
+                      return (
                       <div className="p-4 bg-emerald-50 dark:bg-emerald-950/40 border-2 border-dashed border-emerald-400 dark:border-emerald-700/80 rounded-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-xs">
                         <div className="flex items-center gap-3">
                           <div className="p-2.5 bg-emerald-600 text-white rounded-xl shadow-xs flex-shrink-0">
@@ -1547,7 +1616,8 @@ const Dashboard = () => {
                           )}
                         </div>
                       </div>
-                    )}
+                      );
+                    })()}
 
                     {req.status === 'ACCEPTED' && req.handoverAt && (
                       <div className="p-4 bg-blue-50 dark:bg-blue-950/40 border-2 border-dashed border-blue-400 dark:border-blue-700/80 rounded-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-xs">
