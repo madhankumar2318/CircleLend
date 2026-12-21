@@ -6,7 +6,6 @@ import {
   Clock,
   ArrowRight,
   ZoomIn,
-  Upload,
   CheckCircle2,
   DollarSign,
   Loader2,
@@ -19,6 +18,7 @@ import api from '../services/api';
 import { useToast } from '../context/ToastContext';
 import { useScrollLock } from '../hooks/useScrollLock';
 import { resolveItemImageUrl } from '../utils/imageUtils';
+import LiveCameraModal from './LiveCameraModal';
 
 const ConditionProofModal = ({
   isOpen,
@@ -37,6 +37,7 @@ const ConditionProofModal = ({
   const [pickupNoteInput, setPickupNoteInput] = useState('');
   const [returnNoteInput, setReturnNoteInput] = useState('');
   const [editingNoteStage, setEditingNoteStage] = useState(null);
+  const [cameraStage, setCameraStage] = useState(null);
   const [syncedRequest, setSyncedRequest] = useState(null);
 
   const reqId = request?.id;
@@ -110,15 +111,12 @@ const ConditionProofModal = ({
     });
   };
 
-  const handleFileUpload = async (e, stage) => {
-    const inputEl = e.target;
-    const file = inputEl.files?.[0];
-    if (!file) return;
+  const uploadSnapshotFile = async (file, stage) => {
+    if (!file || !stage) return;
 
     // Validate size (max 10MB)
     if (file.size > 10 * 1024 * 1024) {
       toast.error('Image size must be less than 10MB');
-      inputEl.value = '';
       return;
     }
 
@@ -150,7 +148,6 @@ const ConditionProofModal = ({
       toast.error(err.response?.data?.message || 'Failed to upload photo');
     } finally {
       setUploadingStage(null);
-      inputEl.value = '';
     }
   };
 
@@ -445,10 +442,11 @@ const ConditionProofModal = ({
             <div className="pt-2">
               {canEditPickup ? (
                 <div className="flex items-center gap-2">
-                  <label
-                    className={`inline-flex items-center justify-center gap-1.5 flex-1 py-2 px-3 bg-white dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 rounded-xl text-xs font-semibold cursor-pointer transition ${
-                      removingStage !== null ? 'opacity-50 pointer-events-none' : ''
-                    }`}
+                  <button
+                    type="button"
+                    onClick={() => setCameraStage('pickup')}
+                    disabled={uploadingStage !== null || removingStage !== null}
+                    className={`inline-flex items-center justify-center gap-1.5 flex-1 py-2 px-3 bg-white dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 rounded-xl text-xs font-semibold cursor-pointer transition disabled:opacity-50 disabled:cursor-not-allowed`}
                   >
                     {uploadingStage === 'pickup' ? (
                       <>
@@ -457,18 +455,11 @@ const ConditionProofModal = ({
                       </>
                     ) : (
                       <>
-                        <Upload className="w-3.5 h-3.5" />
-                        {pickupPhotoUrl ? 'Update Pickup Photo' : 'Upload Pickup Photo'}
+                        <Camera className="w-3.5 h-3.5" />
+                        {pickupPhotoUrl ? 'Retake Pickup Photo' : 'Take Live Pickup Photo'}
                       </>
                     )}
-                    <input
-                      type="file"
-                      accept="image/*"
-                      className="hidden"
-                      onChange={(e) => handleFileUpload(e, 'pickup')}
-                      disabled={uploadingStage !== null || removingStage !== null}
-                    />
-                  </label>
+                  </button>
                   {pickupPhotoUrl && (
                     <button
                       type="button"
@@ -651,10 +642,11 @@ const ConditionProofModal = ({
             <div className="pt-2">
               {canEditReturn ? (
                 <div className="flex items-center gap-2">
-                  <label
-                    className={`inline-flex items-center justify-center gap-1.5 flex-1 py-2 px-3 bg-white dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-blue-950/40 border border-blue-300 dark:border-blue-800 text-blue-700 dark:text-blue-300 rounded-xl text-xs font-semibold cursor-pointer transition ${
-                      removingStage !== null ? 'opacity-50 pointer-events-none' : ''
-                    }`}
+                  <button
+                    type="button"
+                    onClick={() => setCameraStage('return')}
+                    disabled={uploadingStage !== null || removingStage !== null}
+                    className={`inline-flex items-center justify-center gap-1.5 flex-1 py-2 px-3 bg-white dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-blue-950/40 border border-blue-300 dark:border-blue-800 text-blue-700 dark:text-blue-300 rounded-xl text-xs font-semibold cursor-pointer transition disabled:opacity-50 disabled:cursor-not-allowed`}
                   >
                     {uploadingStage === 'return' ? (
                       <>
@@ -663,18 +655,11 @@ const ConditionProofModal = ({
                       </>
                     ) : (
                       <>
-                        <Upload className="w-3.5 h-3.5" />
-                        {returnPhotoUrl ? 'Update Return Photo' : 'Upload Return Photo'}
+                        <Camera className="w-3.5 h-3.5" />
+                        {returnPhotoUrl ? 'Retake Return Photo' : 'Take Live Return Photo'}
                       </>
                     )}
-                    <input
-                      type="file"
-                      accept="image/*"
-                      className="hidden"
-                      onChange={(e) => handleFileUpload(e, 'return')}
-                      disabled={uploadingStage !== null || removingStage !== null}
-                    />
-                  </label>
+                  </button>
                   {returnPhotoUrl && (
                     <button
                       type="button"
@@ -785,6 +770,17 @@ const ConditionProofModal = ({
           </div>
         </div>
       )}
+
+      <LiveCameraModal
+        isOpen={Boolean(cameraStage)}
+        title={cameraStage === 'pickup' ? 'Capture Live Pickup Snapshot' : 'Capture Live Return Snapshot'}
+        onClose={() => setCameraStage(null)}
+        onCapture={(file) => {
+          const targetStage = cameraStage;
+          setCameraStage(null);
+          uploadSnapshotFile(file, targetStage);
+        }}
+      />
     </div>
   );
 };
