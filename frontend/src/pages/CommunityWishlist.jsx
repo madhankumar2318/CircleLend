@@ -849,7 +849,7 @@ const CommunityWishlist = () => {
                           </button>
 
                           {expandedOffersWishlistId === req.id && (
-                            <div className="mt-2 space-y-2.5 max-h-[420px] overflow-y-auto pr-1">
+                            <div className="mt-2 space-y-2.5">
                               {req.offers.map((offer) => (
                                 <div
                                   key={offer.id}
