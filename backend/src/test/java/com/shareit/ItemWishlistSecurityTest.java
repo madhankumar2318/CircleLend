@@ -366,4 +366,48 @@ class ItemWishlistSecurityTest {
         WishlistResponseDto fulfilled = svc.updateWishlistStatus(54L, WishlistStatus.FULFILLED, "req@example.com");
         assertEquals(WishlistStatus.FULFILLED, fulfilled.getStatus());
     }
+
+    @Test
+    void supportsMultipleHelpersPrivatelyAndFulfillsChosenOffer() {
+        User requester = makeUser(1L, "Requester", "req@example.com");
+        User helper1 = makeUser(2L, "Helper One", "h1@example.com");
+        User helper2 = makeUser(3L, "Helper Two", "h2@example.com");
+        Item pods1 = Item.builder().id(61L).title("Airpods Pro").category("Electronics").status(ItemStatus.AVAILABLE).owner(helper1).build();
+        Item pods2 = Item.builder().id(62L).title("Airpods Gen 3").category("Electronics").status(ItemStatus.AVAILABLE).owner(helper2).build();
+        ItemWishlist wish = ItemWishlist.builder()
+                .id(55L).title("Need Airpods").category("Electronics").urgency("Urgently Today")
+                .town("Musiri").district("Tiruchirappalli").state("Tamil Nadu")
+                .status(WishlistStatus.OPEN).user(requester).offers(new ArrayList<>()).build();
+
+        Map<Long, ItemWishlist> wishlists = new HashMap<>(Map.of(55L, wish));
+        Map<Long, WishlistOffer> offers = new HashMap<>();
+        Map<Long, Item> items = new HashMap<>(Map.of(61L, pods1, 62L, pods2));
+        Map<String, User> users = Map.of(
+                "req@example.com", requester,
+                "h1@example.com", helper1,
+                "h2@example.com", helper2
+        );
+
+        ItemWishlistService svc = buildService(wishlists, offers, items, users);
+        WishlistOfferDto offer1 = svc.addOffer(55L, "I have Airpods Pro", 61L, "h1@example.com");
+        WishlistOfferDto offer2 = svc.addOffer(55L, "I have Airpods Gen 3", 62L, "h2@example.com");
+
+        // Author sees both active offers
+        WishlistResponseDto authorView = svc.getWishlistById(55L, "req@example.com");
+        assertEquals(2, authorView.getOffersCount());
+        assertEquals(2, authorView.getOffers().size());
+
+        // Helper 1 and Helper 2 each see ONLY their own myOffer (never each other's)
+        WishlistResponseDto h1View = svc.getWishlistById(55L, "h1@example.com");
+        assertTrue(h1View.getOffers().isEmpty());
+        assertEquals(offer1.getId(), h1View.getMyOffer().getId());
+
+        WishlistResponseDto h2View = svc.getWishlistById(55L, "h2@example.com");
+        assertTrue(h2View.getOffers().isEmpty());
+        assertEquals(offer2.getId(), h2View.getMyOffer().getId());
+
+        // Choosing and accepting Helper 1's item fulfills the wishlist automatically
+        svc.markFulfilledForLinkedItemBooking(61L, requester.getId());
+        assertEquals(WishlistStatus.FULFILLED, wish.getStatus());
+    }
 }
