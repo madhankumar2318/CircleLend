@@ -72,10 +72,10 @@ class BorrowRequestSnapshotTest {
                 BorrowRequestRepository.class.getClassLoader(),
                 new Class<?>[]{BorrowRequestRepository.class},
                 (proxy, method, args) -> {
-                    if ("findById".equals(method.getName()) && args != null && args.length == 1) {
+                    if (("findById".equals(method.getName()) || "findWithLockById".equals(method.getName())) && args != null && args.length == 1) {
                         return req.getId().equals(args[0]) ? Optional.of(req) : Optional.empty();
                     }
-                    if ("findByItemIdAndStatus".equals(method.getName())) {
+                    if ("findByItemIdAndStatus".equals(method.getName()) || "findConflictingAcceptedRequests".equals(method.getName())) {
                         return List.of();
                     }
                     if ("save".equals(method.getName()) && args != null && args.length == 1) {
@@ -289,5 +289,31 @@ class BorrowRequestSnapshotTest {
                 () -> service.updateRequestStatus(100L, RequestStatus.CANCELLED, "borrower@example.com"));
         assertEquals(RequestStatus.ACCEPTED, req.getStatus());
         assertTrue(deletedUrls.isEmpty());
+    }
+
+    @Test
+    void doubleAcceptIsIdempotentAndDoesNotDuplicateStatusTransition() {
+        BorrowRequest req = sampleBooking();
+        req.setStatus(RequestStatus.PENDING);
+        req.setPickupOtp(null);
+        req.setReturnOtp(null);
+        req.setHandoverAt(null);
+        req.setPickupPhotoUrl(null);
+        List<String> deletedUrls = new ArrayList<>();
+        BorrowRequestService service = createService(req, deletedUrls);
+
+        BorrowResponseDto first = service.updateRequestStatus(100L, RequestStatus.ACCEPTED, "lender@example.com");
+        String firstOtp = req.getPickupOtp();
+        assertEquals(RequestStatus.ACCEPTED, first.getStatus());
+        assertNotNull(firstOtp);
+
+        // Second rapid tap returns same ACCEPTED DTO without re-generating OTP or throwing
+        BorrowResponseDto second = service.updateRequestStatus(100L, RequestStatus.ACCEPTED, "lender@example.com");
+        assertEquals(RequestStatus.ACCEPTED, second.getStatus());
+        assertEquals(firstOtp, req.getPickupOtp());
+
+        // Cannot reject an already accepted request
+        assertThrows(IllegalArgumentException.class,
+                () -> service.updateRequestStatus(100L, RequestStatus.REJECTED, "lender@example.com"));
     }
 }

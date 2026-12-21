@@ -231,7 +231,8 @@ public class BorrowRequestService {
 
     @Transactional
     public BorrowResponseDto updateRequestStatus(Long requestId, RequestStatus newStatus, String userEmail) {
-        BorrowRequest request = borrowRequestRepository.findById(requestId)
+        BorrowRequest request = borrowRequestRepository.findWithLockById(requestId)
+                .or(() -> borrowRequestRepository.findById(requestId))
                 .orElseThrow(() -> new IllegalArgumentException("Request not found with id: " + requestId));
 
         User currentUser = userRepository.findByEmail(userEmail)
@@ -241,11 +242,19 @@ public class BorrowRequestService {
         boolean isOwner = item.getOwner().getId().equals(currentUser.getId());
         boolean isBorrower = request.getBorrower().getId().equals(currentUser.getId());
 
+        // Idempotency guard: rapid double-taps must not re-apply the same status or re-send notifications
+        if (request.getStatus() == newStatus) {
+            return mapToDto(request);
+        }
+
         // Authorization logic for state transitions
         switch (newStatus) {
             case ACCEPTED -> {
                 if (!isOwner) {
                     throw new AccessDeniedException("Only the item owner can accept requests");
+                }
+                if (request.getStatus() != RequestStatus.PENDING) {
+                    throw new IllegalArgumentException("Only pending requests can be accepted.");
                 }
                 // Verify no other request for this item was accepted for conflicting dates
                 List<BorrowRequest> conflicts = borrowRequestRepository.findConflictingAcceptedRequests(
@@ -297,6 +306,9 @@ public class BorrowRequestService {
             case REJECTED -> {
                 if (!isOwner) {
                     throw new AccessDeniedException("Only the item owner can reject requests");
+                }
+                if (request.getStatus() != RequestStatus.PENDING) {
+                    throw new IllegalArgumentException("Only pending requests can be rejected.");
                 }
                 request.setStatus(RequestStatus.REJECTED);
             }

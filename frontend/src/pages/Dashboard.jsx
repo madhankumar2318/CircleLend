@@ -330,13 +330,22 @@ const Dashboard = () => {
     fetchDashboardData();
   }, []);
 
+  const [updatingStatusId, setUpdatingStatusId] = useState(null);
+  const updatingStatusRef = React.useRef(new Set());
+
   const handleUpdateStatus = async (requestId, status) => {
+    if (updatingStatusRef.current.has(requestId)) return;
+    updatingStatusRef.current.add(requestId);
+    setUpdatingStatusId(requestId);
     try {
       await api.patch(`/requests/${requestId}/status`, { status });
       toast.success(`Request ${status.toLowerCase()} successfully!`);
       fetchDashboardData();
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to update request status');
+    } finally {
+      updatingStatusRef.current.delete(requestId);
+      setUpdatingStatusId(null);
     }
   };
 
@@ -1148,16 +1157,20 @@ const Dashboard = () => {
                               </div>
                             ) : (
                               <button
+                                type="button"
+                                disabled={updatingStatusId === req.id}
                                 onClick={() => handleUpdateStatus(req.id, 'ACCEPTED')}
-                                className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold transition shadow-xs"
+                                className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-xl text-xs font-semibold transition shadow-xs"
                               >
                                 <CheckCircle className="w-4 h-4" />
-                                Accept
+                                {updatingStatusId === req.id ? 'Processing...' : 'Accept'}
                               </button>
                             )}
                             <button
+                              type="button"
+                              disabled={updatingStatusId === req.id}
                               onClick={() => handleUpdateStatus(req.id, 'REJECTED')}
-                              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-red-50 dark:bg-red-950/40 hover:bg-red-100 dark:hover:bg-red-900/60 text-red-600 dark:text-red-300 rounded-xl text-xs font-semibold transition border border-red-200 dark:border-red-900"
+                              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-red-50 dark:bg-red-950/40 hover:bg-red-100 dark:hover:bg-red-900/60 disabled:opacity-50 disabled:cursor-not-allowed text-red-600 dark:text-red-300 rounded-xl text-xs font-semibold transition border border-red-200 dark:border-red-900"
                             >
                               <XCircle className="w-4 h-4" />
                               Reject
