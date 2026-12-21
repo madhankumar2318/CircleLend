@@ -406,6 +406,14 @@ class ItemWishlistSecurityTest {
         assertTrue(h2View.getOffers().isEmpty());
         assertEquals(offer2.getId(), h2View.getMyOffer().getId());
 
+        // Declining Helper 2 leaves Helper 1 ACTIVE and visible to requester
+        WishlistOfferDto declined2 = svc.declineOffer(offer2.getId(), "req@example.com");
+        assertEquals("DECLINED", declined2.getStatus());
+        WishlistResponseDto afterDeclineView = svc.getWishlistById(55L, "req@example.com");
+        assertEquals(1, afterDeclineView.getOffersCount());
+        assertEquals(1, afterDeclineView.getOffers().size());
+        assertEquals(offer1.getId(), afterDeclineView.getOffers().get(0).getId());
+
         // Choosing and accepting Helper 1's item fulfills the wishlist automatically
         svc.markFulfilledForLinkedItemBooking(61L, requester.getId());
         assertEquals(WishlistStatus.FULFILLED, wish.getStatus());
