@@ -163,7 +163,7 @@ const LiveCameraModal = ({
             </div>
             <div className="min-w-0">
               <h3 className="text-sm sm:text-base font-bold truncate">{title}</h3>
-              <p className="text-[11px] text-slate-400 truncate">Live real-time capture &bull; Gallery disabled</p>
+              <p className="text-[11px] text-slate-400 truncate">Live real-time capture</p>
             </div>
           </div>
           <button
