@@ -672,7 +672,7 @@ const CommunityWishlist = () => {
                                         onChange={(e) => setSelectedLinkItemId(e.target.value)}
                                         className="w-full text-xs px-2.5 py-2 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-gray-800 dark:text-white outline-none focus:ring-1 focus:ring-emerald-500"
                                       >
-                                        <option value="">-- Choose a {req.category} item * --</option>
+                                        <option value="">-- Select {req.category} item * --</option>
                                         {matchingCategoryItems.map((item) => (
                                           <option key={item.id} value={item.id}>
                                             {item.title} (&#8377;{item.dailyRate ?? 0}/day)
@@ -685,7 +685,7 @@ const CommunityWishlist = () => {
                                       rows={2}
                                       value={offerMessage}
                                       onChange={(e) => setOfferMessage(e.target.value)}
-                                      placeholder={`Hi ${req.userName}, I have this available near ${req.location || 'your area'} and can lend it!`}
+                                      placeholder={`Optional note for ${req.userName}...`}
                                       className="w-full text-xs p-2.5 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-gray-800 dark:text-white outline-none resize-none focus:ring-1 focus:ring-emerald-500"
                                     />
 
