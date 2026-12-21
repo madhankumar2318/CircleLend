@@ -6,6 +6,7 @@ import { LogIn, AlertCircle, CheckCircle2, Eye, EyeOff, RefreshCw, Zap } from 'l
 const Login = () => {
   const [searchParams] = useSearchParams();
   const registered = searchParams.get('registered') === 'true';
+  const passwordReset = searchParams.get('reset') === 'true';
   const paramEmail = searchParams.get('email') || '';
 
   const [email, setEmail] = useState(paramEmail);
@@ -97,6 +98,13 @@ const Login = () => {
           </div>
         )}
 
+        {passwordReset && !error && (
+          <div className="flex items-center gap-2.5 p-3.5 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200 rounded-2xl text-xs sm:text-sm font-medium shadow-xs">
+            <CheckCircle2 className="w-5 h-5 flex-shrink-0 text-emerald-600 dark:text-emerald-400" />
+            <span>Password reset successfully! Please sign in with your new password.</span>
+          </div>
+        )}
+
         {coldStartNotice && (
           <div className="flex items-center gap-2.5 p-3.5 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/50 text-amber-800 dark:text-amber-200 rounded-2xl text-xs sm:text-sm font-medium shadow-xs animate-pulse">
             <Zap className="w-4 h-4 flex-shrink-0 text-amber-600 dark:text-amber-400" />
@@ -136,7 +144,15 @@ const Login = () => {
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Password</label>
+            <div className="flex items-center justify-between gap-2 mb-1">
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">Password</label>
+              <Link
+                to={email.trim() ? `/forgot-password?email=${encodeURIComponent(email.trim())}` : '/forgot-password'}
+                className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 hover:text-emerald-500 transition"
+              >
+                Forgot password?
+              </Link>
+            </div>
             <div className="relative">
               <input
                 type={showPassword ? 'text' : 'password'}

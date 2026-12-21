@@ -498,7 +498,7 @@ const DigitalHandoverSlipModal = ({ isOpen, onClose, request }) => {
                       : resolvedItemImg
                   }
                   alt={request.itemTitle}
-                  className="w-20 h-20 rounded-xl object-cover border border-slate-300 bg-slate-100 flex-shrink-0"
+                  className="w-20 h-20 rounded-xl object-contain bg-white p-1 border border-slate-300 flex-shrink-0"
                   onError={(e) => handleImageError(e, request.itemCategory, request.itemTitle)}
                 />
 
@@ -711,38 +711,42 @@ const DigitalHandoverSlipModal = ({ isOpen, onClose, request }) => {
                 <span className="text-[10px] uppercase font-black text-slate-500 tracking-wider block">
                   Condition Verification Snapshots
                 </span>
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {request.pickupPhotoUrl && (
-                    <div className="p-2 rounded-xl border border-emerald-200 bg-emerald-50/40 text-center space-y-1">
-                      <span className="text-[9px] font-bold text-emerald-800 block">
+                    <div className="p-2.5 rounded-xl border border-emerald-200 bg-emerald-50/40 text-center space-y-1.5">
+                      <span className="text-[10px] font-bold text-emerald-800 block">
                         Pickup Snapshot (Condition Baseline)
                       </span>
-                      <img
-                        src={
-                          pickupPhotoBase64.key === resolvedPickupPhoto && pickupPhotoBase64.dataUrl
-                            ? pickupPhotoBase64.dataUrl
-                            : resolvedPickupPhoto
-                        }
-                        alt="Pickup Condition"
-                        className="w-full h-24 object-cover rounded-lg border border-emerald-300"
-                      />
+                      <div className="w-full rounded-lg border border-emerald-200 bg-white p-1.5 flex items-center justify-center">
+                        <img
+                          src={
+                            pickupPhotoBase64.key === resolvedPickupPhoto && pickupPhotoBase64.dataUrl
+                              ? pickupPhotoBase64.dataUrl
+                              : resolvedPickupPhoto
+                          }
+                          alt="Pickup Condition"
+                          className="w-full max-h-56 sm:max-h-64 h-auto object-contain rounded-md"
+                        />
+                      </div>
                     </div>
                   )}
 
                   {request.returnPhotoUrl && (
-                    <div className="p-2 rounded-xl border border-blue-200 bg-blue-50/40 text-center space-y-1">
-                      <span className="text-[9px] font-bold text-blue-800 block">
+                    <div className="p-2.5 rounded-xl border border-blue-200 bg-blue-50/40 text-center space-y-1.5">
+                      <span className="text-[10px] font-bold text-blue-800 block">
                         Return Snapshot (Discharge Baseline)
                       </span>
-                      <img
-                        src={
-                          returnPhotoBase64.key === resolvedReturnPhoto && returnPhotoBase64.dataUrl
-                            ? returnPhotoBase64.dataUrl
-                            : resolvedReturnPhoto
-                        }
-                        alt="Return Condition"
-                        className="w-full h-24 object-cover rounded-lg border border-blue-300"
-                      />
+                      <div className="w-full rounded-lg border border-blue-200 bg-white p-1.5 flex items-center justify-center">
+                        <img
+                          src={
+                            returnPhotoBase64.key === resolvedReturnPhoto && returnPhotoBase64.dataUrl
+                              ? returnPhotoBase64.dataUrl
+                              : resolvedReturnPhoto
+                          }
+                          alt="Return Condition"
+                          className="w-full max-h-56 sm:max-h-64 h-auto object-contain rounded-md"
+                        />
+                      </div>
                     </div>
                   )}
                 </div>

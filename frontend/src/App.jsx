@@ -12,6 +12,7 @@ import InstallPwaBanner from './components/InstallPwaBanner';
 const Home = lazy(() => import('./pages/Home'));
 const Login = lazy(() => import('./pages/Login'));
 const Register = lazy(() => import('./pages/Register'));
+const ForgotPassword = lazy(() => import('./pages/ForgotPassword'));
 const ItemDetail = lazy(() => import('./pages/ItemDetail'));
 const AddItem = lazy(() => import('./pages/AddItem'));
 const Dashboard = lazy(() => import('./pages/Dashboard'));
@@ -83,6 +84,7 @@ function App() {
                       <Route path="/wishlist" element={<CommunityWishlist />} />
                       <Route path="/login" element={<Login />} />
                       <Route path="/register" element={<Register />} />
+                      <Route path="/forgot-password" element={<ForgotPassword />} />
                       <Route path="/items/:id" element={<ItemDetail />} />
                       <Route path="/verify/:txnId" element={<VerifyReceipt />} />
 

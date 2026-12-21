@@ -1,8 +1,10 @@
 package com.shareit.controller;
 
 import com.shareit.dto.AuthResponse;
+import com.shareit.dto.ForgotPasswordRequest;
 import com.shareit.dto.LoginRequest;
 import com.shareit.dto.RegisterRequest;
+import com.shareit.dto.ResetPasswordRequest;
 import com.shareit.service.AuthService;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
@@ -83,6 +85,17 @@ public class AuthController {
         return ResponseEntity.ok()
                 .header(HttpHeaders.SET_COOKIE, deleteCookie.toString())
                 .body(Map.of("message", "Logged out successfully 🚪"));
+    }
+
+    @PostMapping("/forgot-password")
+    public ResponseEntity<Map<String, Object>> forgotPassword(@Valid @RequestBody ForgotPasswordRequest request) {
+        return ResponseEntity.ok(authService.requestPasswordReset(request));
+    }
+
+    @PostMapping("/reset-password")
+    public ResponseEntity<Map<String, String>> resetPassword(@Valid @RequestBody ResetPasswordRequest request) {
+        authService.resetPassword(request);
+        return ResponseEntity.ok(Map.of("message", "Password reset successfully! Please sign in with your new password."));
     }
 
     private ResponseCookie createRefreshTokenCookie(String token, long maxAgeSeconds) {
