@@ -28,7 +28,7 @@ class AuthPasswordResetTest {
                 .fullName("Recover User")
                 .email("recover.user@example.com")
                 .password("OldPass@123")
-                .phone("9876543210")
+                .phone("9111222333")
                 .build());
 
         assertThrows(IllegalArgumentException.class, () ->
@@ -40,7 +40,7 @@ class AuthPasswordResetTest {
 
         Map<String, Object> resetInfo = authService.requestPasswordReset(ForgotPasswordRequest.builder()
                 .email("recover.user@example.com")
-                .phone("+91 9876543210")
+                .phone("+91 9111222333")
                 .build());
         String code = (String) resetInfo.get("resetCode");
         assertNotNull(code);
