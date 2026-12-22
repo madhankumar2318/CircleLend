@@ -70,7 +70,11 @@ const Navbar = () => {
   const isWishlist = location.pathname === '/wishlist';
   const isAddItem = location.pathname === '/add-item';
   const isDashboard = location.pathname === '/dashboard';
-  const isAuthPage = location.pathname === '/login' || location.pathname === '/register';
+  const isAuthPage =
+    location.pathname === '/login' ||
+    location.pathname === '/register' ||
+    location.pathname === '/forgot-password' ||
+    location.pathname === '/reset-password';
 
   // 🌟 Unified 4-Option Profile Dropdown Menu (Matches Image 1)
   const renderProfileMenu = (onClose) => (
@@ -133,7 +137,7 @@ const Navbar = () => {
         >
           <span className="flex items-center gap-2.5">
             <Smartphone className="w-4 h-4 text-emerald-600 dark:text-emerald-400 flex-shrink-0" />
-            <span>Install Share-It App</span>
+            <span>Install CircleLend App</span>
           </span>
           <span className="px-1.5 py-0.5 rounded-md bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 font-extrabold text-[9px] uppercase tracking-wide">
             APP
@@ -167,7 +171,7 @@ const Navbar = () => {
                   <Share2 className="w-4 h-4 sm:w-5 sm:h-5" />
                 </div>
                 <span className="font-extrabold text-lg sm:text-2xl tracking-tight text-gray-900 dark:text-white">
-                  Share<span className="text-emerald-600">It</span>
+                  Circle<span className="text-emerald-600">Lend</span>
                 </span>
               </Link>
 

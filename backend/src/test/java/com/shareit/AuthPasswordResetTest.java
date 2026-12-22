@@ -5,15 +5,18 @@ import com.shareit.dto.LoginRequest;
 import com.shareit.dto.RegisterRequest;
 import com.shareit.dto.ResetPasswordRequest;
 import com.shareit.service.AuthService;
+import com.shareit.service.PasswordResetMailService;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.test.context.TestPropertySource;
 
-import java.util.Map;
-
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.*;
 
 @SpringBootTest
 @TestPropertySource(locations = "classpath:application-test.properties")
@@ -22,53 +25,72 @@ class AuthPasswordResetTest {
     @Autowired
     private AuthService authService;
 
+    @MockBean
+    private PasswordResetMailService passwordResetMailService;
+
     @Test
-    void forgotAndResetPassword_verifiesIdentityAndAllowsLoginWithNewPassword() {
+    void oneClickEmailResetLink_sendsHashedTokenAndAllowsPasswordReset() {
+        when(passwordResetMailService.isConfigured()).thenReturn(true);
+
         authService.register(RegisterRequest.builder()
                 .fullName("Recover User")
-                .email("recover.user@example.com")
+                .email("recover.link.user@example.com")
                 .password("OldPass@123")
                 .phone("9111222333")
                 .build());
 
-        assertThrows(IllegalArgumentException.class, () ->
-                authService.requestPasswordReset(ForgotPasswordRequest.builder()
-                        .email("recover.user@example.com")
-                        .phone("9999999999")
-                        .build())
-        );
-
-        Map<String, Object> resetInfo = authService.requestPasswordReset(ForgotPasswordRequest.builder()
-                .email("recover.user@example.com")
-                .phone("+91 9111222333")
+        // Unknown email still returns generic success without sending email
+        var unknownRes = authService.requestPasswordReset(ForgotPasswordRequest.builder()
+                .email("nobody@example.com")
                 .build());
-        String code = (String) resetInfo.get("resetCode");
-        assertNotNull(code);
-        assertEquals(6, code.length());
+        assertNotNull(unknownRes.get("message"));
+        verify(passwordResetMailService, never()).sendPasswordResetEmail(eq("nobody@example.com"), any(), any());
 
+        // Valid email sends a one-click reset token
+        authService.requestPasswordReset(ForgotPasswordRequest.builder()
+                .email("recover.link.user@example.com")
+                .build());
+
+        ArgumentCaptor<String> tokenCaptor = ArgumentCaptor.forClass(String.class);
+        verify(passwordResetMailService, times(1))
+                .sendPasswordResetEmail(eq("recover.link.user@example.com"), eq("Recover User"), tokenCaptor.capture());
+
+        String rawToken = tokenCaptor.getValue();
+        assertNotNull(rawToken);
+        assertTrue(rawToken.length() >= 32);
+
+        // Invalid token is rejected
         assertThrows(IllegalArgumentException.class, () ->
                 authService.resetPassword(ResetPasswordRequest.builder()
-                        .email("recover.user@example.com")
-                        .resetCode("000000")
+                        .token("invalid-token-value")
                         .newPassword("NewPass@123")
                         .build())
         );
 
+        // Valid token resets password
         authService.resetPassword(ResetPasswordRequest.builder()
-                .email("recover.user@example.com")
-                .resetCode(code)
+                .token(rawToken)
                 .newPassword("NewPass@123")
                 .build());
 
+        // Token cannot be reused
+        assertThrows(IllegalArgumentException.class, () ->
+                authService.resetPassword(ResetPasswordRequest.builder()
+                        .token(rawToken)
+                        .newPassword("AnotherPass@123")
+                        .build())
+        );
+
+        // Old password fails, new password succeeds
         assertThrows(BadCredentialsException.class, () ->
                 authService.login(LoginRequest.builder()
-                        .email("recover.user@example.com")
+                        .email("recover.link.user@example.com")
                         .password("OldPass@123")
                         .build())
         );
 
         var authRes = authService.login(LoginRequest.builder()
-                .email("recover.user@example.com")
+                .email("recover.link.user@example.com")
                 .password("NewPass@123")
                 .build());
         assertNotNull(authRes.getToken());

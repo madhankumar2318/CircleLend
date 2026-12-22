@@ -28,7 +28,7 @@ public class ContentModerationService {
     private static final String MODERATION_ENDPOINT = "https://api.openai.com/v1/moderations";
     private static final String MODERATION_MODEL = "omni-moderation-latest";
     private static final String BLOCKED_MESSAGE =
-            "This content was blocked because it violates Share-It community safety guidelines (18+, explicit, or harmful content is not permitted).";
+            "This content was blocked because it violates CircleLend community safety guidelines (18+, explicit, or harmful content is not permitted).";
 
     /**
      * Community-safe score thresholds applied in addition to OpenAI's default `flagged` boolean.

@@ -1,0 +1,85 @@
+package com.shareit.service;
+
+import jakarta.mail.internet.MimeMessage;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.mail.javamail.MimeMessageHelper;
+import org.springframework.stereotype.Service;
+import org.springframework.web.util.HtmlUtils;
+
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class PasswordResetMailService {
+
+    private final ObjectProvider<JavaMailSender> mailSenderProvider;
+
+    @Value("${spring.mail.username:}")
+    private String mailUsername;
+
+    @Value("${spring.mail.password:}")
+    private String mailPassword;
+
+    @Value("${app.frontend-url:https://share-it-ashen.vercel.app}")
+    private String frontendUrl;
+
+    public boolean isConfigured() {
+        return mailSenderProvider.getIfAvailable() != null
+                && mailUsername != null && !mailUsername.isBlank()
+                && mailPassword != null && !mailPassword.isBlank();
+    }
+
+    public void sendPasswordResetEmail(String recipientEmail, String fullName, String rawToken) {
+        JavaMailSender mailSender = mailSenderProvider.getIfAvailable();
+        if (!isConfigured() || mailSender == null) {
+            throw new IllegalStateException(
+                    "Password reset email service is not configured on the server yet. Please contact support."
+            );
+        }
+
+        String baseUrl = frontendUrl.endsWith("/")
+                ? frontendUrl.substring(0, frontendUrl.length() - 1)
+                : frontendUrl;
+        String resetUrl = baseUrl + "/reset-password?token=" + URLEncoder.encode(rawToken, StandardCharsets.UTF_8);
+        String safeName = HtmlUtils.htmlEscape(fullName != null && !fullName.isBlank() ? fullName : "Neighbor");
+        String safeUrl = HtmlUtils.htmlEscape(resetUrl);
+
+        String html = "<div style=\"font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 520px; margin: 0 auto; padding: 24px; background: #f8fafc; color: #0f172a;\">"
+                + "<div style=\"background: #ffffff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 28px;\">"
+                + "<h2 style=\"margin: 0 0 8px; color: #0f172a; font-size: 22px;\">Circle<span style=\"color: #059669;\">Lend</span></h2>"
+                + "<p style=\"margin: 0 0 18px; color: #64748b; font-size: 13px;\">Community Borrowing &amp; Lending</p>"
+                + "<p style=\"margin: 0 0 14px; font-size: 15px; line-height: 1.5;\">Hi <strong>" + safeName + "</strong>,</p>"
+                + "<p style=\"margin: 0 0 22px; font-size: 14px; line-height: 1.6; color: #334155;\">"
+                + "We received a request to reset your CircleLend password. Click the button below to choose a new password. "
+                + "This link expires in <strong>15 minutes</strong> and can only be used once.</p>"
+                + "<div style=\"text-align: center; margin: 24px 0;\">"
+                + "<a href=\"" + safeUrl + "\" style=\"display: inline-block; background: #059669; color: #ffffff; text-decoration: none; font-weight: 700; font-size: 14px; padding: 12px 26px; border-radius: 12px;\">Reset Password</a>"
+                + "</div>"
+                + "<p style=\"margin: 0 0 10px; font-size: 12px; color: #64748b; line-height: 1.5;\">"
+                + "If the button does not work, copy and paste this link into your browser:</p>"
+                + "<p style=\"margin: 0 0 18px; font-size: 12px; word-break: break-all; color: #059669;\">" + safeUrl + "</p>"
+                + "<hr style=\"border: none; border-top: 1px solid #e2e8f0; margin: 18px 0;\"/>"
+                + "<p style=\"margin: 0; font-size: 12px; color: #94a3b8;\">"
+                + "If you did not request a password reset, you can safely ignore this email.</p>"
+                + "</div></div>";
+
+        try {
+            MimeMessage message = mailSender.createMimeMessage();
+            MimeMessageHelper helper = new MimeMessageHelper(message, true, StandardCharsets.UTF_8.name());
+            helper.setFrom(mailUsername, "CircleLend Support");
+            helper.setTo(recipientEmail);
+            helper.setSubject("Reset your CircleLend password");
+            helper.setText(html, true);
+            mailSender.send(message);
+        } catch (Exception ex) {
+            log.error("Failed to send password reset email to {}: {}", recipientEmail, ex.getMessage());
+            throw new IllegalStateException("Unable to send password reset email right now. Please try again later.");
+        }
+    }
+}

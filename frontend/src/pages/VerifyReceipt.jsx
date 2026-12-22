@@ -45,7 +45,7 @@ const VerifyReceipt = () => {
             loading: false,
             receipt: null,
             error:
-              'Verification signature is missing. Please scan the QR code directly from an Official Share-It Rental Agreement & Receipt.',
+              'Verification signature is missing. Please scan the QR code directly from an Official CircleLend Rental Agreement & Receipt.',
           });
         }
         return;
@@ -81,10 +81,10 @@ const VerifyReceipt = () => {
           <Loader2 className="w-8 h-8 text-emerald-600 dark:text-emerald-400 animate-spin" />
         </div>
         <h1 className="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white">
-          Verifying Official Share-It Receipt...
+          Verifying Official CircleLend Receipt...
         </h1>
         <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1.5 max-w-sm">
-          Checking cryptographic signature against the Share-It server for{' '}
+          Checking cryptographic signature against the CircleLend server for{' '}
           <span className="font-mono font-bold text-emerald-700 dark:text-emerald-400">{txnId}</span>.
         </p>
       </div>
@@ -115,7 +115,7 @@ const VerifyReceipt = () => {
               className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold transition shadow-sm"
             >
               <ArrowLeft className="w-4 h-4" />
-              <span>Go to Share-It</span>
+              <span>Go to CircleLend</span>
             </Link>
           </div>
         </div>
@@ -138,7 +138,7 @@ const VerifyReceipt = () => {
             <div>
               <div className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-widest text-emerald-100">
                 <ShieldCheck className="w-3.5 h-3.5" />
-                <span>Share-It Tamper-Evident Verification</span>
+                <span>CircleLend Tamper-Evident Verification</span>
               </div>
               <h1 className="text-lg sm:text-2xl font-black tracking-tight mt-0.5">
                 Official Verified Receipt
@@ -318,7 +318,7 @@ const VerifyReceipt = () => {
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
-              <span>Browse Share-It</span>
+              <span>Browse CircleLend</span>
             </Link>
 
             <button

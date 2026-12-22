@@ -49,7 +49,7 @@ export const KEYWORD_FALLBACK_IMAGES = [
 ];
 
 // Offline, reliable SVG placeholder if network/Unsplash is blocked
-export const FALLBACK_SVG = "data:image/svg+xml;charset=UTF-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22600%22%20height%3D%22400%22%20viewBox%3D%220%200%20600%20400%22%3E%3Crect%20fill%3D%22%231e293b%22%20width%3D%22600%22%20height%3D%22400%22%2F%3E%3Ccircle%20cx%3D%22300%22%20cy%3D%22180%22%20r%3D%2250%22%20fill%3D%22none%22%20stroke%3D%22%23059669%22%20stroke-width%3D%228%22%2F%3E%3Cpath%20d%3D%22M220%20220%20L270%20160%20L310%20200%20L350%20140%20L400%20220%20Z%22%20fill%3D%22%2310b981%22%20opacity%3D%220.7%22%2F%3E%3Ctext%20x%3D%22300%22%20y%3D%22280%22%20fill%3D%22%2394a3b8%22%20font-family%3D%22sans-serif%22%20font-size%3D%2218%22%20font-weight%3D%22600%22%20text-anchor%3D%22middle%22%3EShareIt%20Community%20Item%3C%2Ftext%3E%3C%2Fsvg%3E";
+export const FALLBACK_SVG = "data:image/svg+xml;charset=UTF-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22600%22%20height%3D%22400%22%20viewBox%3D%220%200%20600%20400%22%3E%3Crect%20fill%3D%22%231e293b%22%20width%3D%22600%22%20height%3D%22400%22%2F%3E%3Ccircle%20cx%3D%22300%22%20cy%3D%22180%22%20r%3D%2250%22%20fill%3D%22none%22%20stroke%3D%22%23059669%22%20stroke-width%3D%228%22%2F%3E%3Cpath%20d%3D%22M220%20220%20L270%20160%20L310%20200%20L350%20140%20L400%20220%20Z%22%20fill%3D%22%2310b981%22%20opacity%3D%220.7%22%2F%3E%3Ctext%20x%3D%22300%22%20y%3D%22280%22%20fill%3D%22%2394a3b8%22%20font-family%3D%22sans-serif%22%20font-size%3D%2218%22%20font-weight%3D%22600%22%20text-anchor%3D%22middle%22%3ECircleLend%20Community%20Item%3C%2Ftext%3E%3C%2Fsvg%3E";
 
 /**
  * Returns a high-quality relevant image matching the item's title or category

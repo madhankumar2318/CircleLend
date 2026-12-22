@@ -60,7 +60,7 @@ const InstallPwaBanner = () => {
 
   return (
     <aside
-      aria-label="Install Share-It App"
+      aria-label="Install CircleLend App"
       className="fixed bottom-16 sm:bottom-6 left-3 right-3 sm:left-auto sm:right-6 sm:max-w-md z-40 bg-white dark:bg-slate-900 border border-emerald-500/30 dark:border-emerald-500/20 rounded-2xl p-4 shadow-2xl backdrop-blur-md animate-slide-up"
     >
       <div className="flex items-start gap-3">
@@ -71,7 +71,7 @@ const InstallPwaBanner = () => {
         <div className="flex-1 min-w-0 pr-1">
           <div className="flex items-center gap-1.5">
             <h4 className="font-extrabold text-sm text-gray-900 dark:text-white">
-              Install Share-It App
+              Install CircleLend App
             </h4>
             <span className="px-1.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 font-bold text-[9px] uppercase tracking-wider flex items-center gap-0.5">
               <Sparkles className="w-2.5 h-2.5" /> 1-Tap

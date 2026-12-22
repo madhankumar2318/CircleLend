@@ -281,7 +281,7 @@ const AddItem = () => {
         try {
           const messageToSend =
             initialOfferMessage.trim() ||
-            `Hi! I just listed my ${formData.title.trim()} on Share-It so you can book it safely with PIN & deposit protection.`;
+            `Hi! I just listed my ${formData.title.trim()} on CircleLend so you can book it safely with PIN & deposit protection.`;
           const offerRes = await api.post(`/wishlists/${fromWishlistId}/offers`, {
             message: messageToSend,
             linkedItemId: createdItemId,
@@ -342,7 +342,7 @@ const AddItem = () => {
             <div>
               <p className="font-bold">Fulfilling a Community Wishlist Request</p>
               <p className="opacity-90 mt-0.5">
-                Once published, this item links automatically to your wishlist offer so the requester can book safely using Share-It&apos;s PIN, QR &amp; caution deposit protection.
+                Once published, this item links automatically to your wishlist offer so the requester can book safely using CircleLend&apos;s PIN, QR &amp; caution deposit protection.
               </p>
             </div>
           </div>

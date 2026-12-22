@@ -264,7 +264,7 @@ public class ItemWishlistService {
 
         if (linkedItemId == null) {
             throw new IllegalArgumentException(
-                    "Please link a real Share-It listing in \"" + wishlist.getCategory() + "\" before sending an offer.");
+                    "Please link a real CircleLend listing in \"" + wishlist.getCategory() + "\" before sending an offer.");
         }
 
         Item linkedItem = validateOwnedItem(linkedItemId, lender, wishlist);
@@ -276,7 +276,7 @@ public class ItemWishlistService {
         String sanitizedOfferMessage = (message != null && !message.isBlank())
                 ? HtmlSanitizer.sanitize(message)
                 : (linkedItem != null
-                        ? "I have \"" + linkedItem.getTitle() + "\" listed and ready to lend safely via Share-It!"
+                        ? "I have \"" + linkedItem.getTitle() + "\" listed and ready to lend safely via CircleLend!"
                         : "I have this item available and can lend it to you!");
         ChatModerationHelper.validateSafeMessage(sanitizedOfferMessage, contentModerationService);
 
@@ -341,7 +341,7 @@ public class ItemWishlistService {
         WishlistOfferMessage linkMsg = WishlistOfferMessage.builder()
                 .offer(saved)
                 .sender(currentUser)
-                .content("Linked Share-It listing \"" + ownedItem.getTitle() + "\" for protected booking (PIN, QR & Deposit).")
+                .content("Linked CircleLend listing \"" + ownedItem.getTitle() + "\" for protected booking (PIN, QR & Deposit).")
                 .edited(false)
                 .deletedForEveryone(false)
                 .deletedBySender(false)
@@ -626,7 +626,7 @@ public class ItemWishlistService {
         Item item = itemRepository.findById(itemId)
                 .orElseThrow(() -> new IllegalArgumentException("Linked item not found with id: " + itemId));
         if (!item.getOwner().getId().equals(expectedOwner.getId())) {
-            throw new AccessDeniedException("You can only link your own listed Share-It items.");
+            throw new AccessDeniedException("You can only link your own listed CircleLend items.");
         }
         if (item.getStatus() == ItemStatus.UNAVAILABLE) {
             throw new IllegalArgumentException("Linked item is currently marked as unavailable.");

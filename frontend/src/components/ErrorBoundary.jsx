@@ -12,7 +12,7 @@ class ErrorBoundary extends React.Component {
   }
 
   componentDidCatch(error, errorInfo) {
-    console.error('Share-It Uncaught Error Boundary:', error, errorInfo);
+    console.error('CircleLend Uncaught Error Boundary:', error, errorInfo);
   }
 
   handleReload = async () => {
@@ -43,7 +43,7 @@ class ErrorBoundary extends React.Component {
 
             <h1 className="text-xl font-bold text-white mb-2">Something went wrong</h1>
             <p className="text-sm text-slate-300 mb-6 leading-relaxed">
-              Share-It encountered an unexpected display issue. A quick refresh will restore the app.
+              CircleLend encountered an unexpected display issue. A quick refresh will restore the app.
             </p>
 
             <div className="flex flex-col gap-3">
@@ -52,7 +52,7 @@ class ErrorBoundary extends React.Component {
                 onClick={this.handleReload}
                 className="w-full py-3 px-4 bg-emerald-600 hover:bg-emerald-500 active:scale-98 text-white font-bold rounded-2xl shadow-lg shadow-emerald-900/30 flex items-center justify-center gap-2 transition"
               >
-                <RefreshCw className="w-4 h-4" /> Reload Share-It
+                <RefreshCw className="w-4 h-4" /> Reload CircleLend
               </button>
 
               <button

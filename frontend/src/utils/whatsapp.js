@@ -38,7 +38,7 @@ export const buildItemWhatsAppUrl = ({
   const cleanPhone = sanitizeIndianPhone(phone);
   if (!cleanPhone) return null;
 
-  let text = `Hi ${ownerName || 'there'}! I saw your "${itemName || 'item'}" on Share-It.`;
+  let text = `Hi ${ownerName || 'there'}! I saw your "${itemName || 'item'}" on CircleLend.`;
   if (dates) {
     text += ` I'd like to check if it's available from ${dates}.`;
   } else {
@@ -48,7 +48,7 @@ export const buildItemWhatsAppUrl = ({
     text += ` (Pickup: ${location})`;
   }
   if (borrowerName) {
-    text += `\n— From ${borrowerName} on Share-It`;
+    text += `\n— From ${borrowerName} on CircleLend`;
   }
 
   return `https://wa.me/${cleanPhone}?text=${encodeURIComponent(text)}`;
@@ -67,7 +67,7 @@ export const buildTransactionWhatsAppUrl = ({
   const cleanPhone = sanitizeIndianPhone(phone);
   if (!cleanPhone) return null;
 
-  let text = `Hi ${recipientName || 'there'}! Regarding our Share-It request for "${itemName}":\n`;
+  let text = `Hi ${recipientName || 'there'}! Regarding our CircleLend request for "${itemName}":\n`;
   if (role === 'borrower') {
     text += `I'm coordinating the item pickup/return. When would be a good time to meet?`;
   } else {
@@ -111,7 +111,7 @@ export const buildReturnPingWhatsAppUrl = ({ phone, borrowerName, itemTitle, end
     `Hi ${borrowerName || 'there'}! Hope the "${itemTitle || 'item'}" was helpful! 😊 ` +
     `Just a gentle reminder that the scheduled return date is ${endDate}. ` +
     `Let me know what time works best for drop-off. ` +
-    `Thank you for being an amazing neighbor! 🏠\n— via Share-It`;
+    `Thank you for being an amazing neighbor! 🏠\n— via CircleLend`;
 
   return `https://wa.me/${cleanPhone}?text=${encodeURIComponent(message)}`;
 };

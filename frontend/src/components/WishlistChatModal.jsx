@@ -142,7 +142,7 @@ const WishlistChatModal = ({
         itemId: Number(itemIdValue),
       });
       setSelectedItemId('');
-      showNotice('Real Share-It item linked!');
+      showNotice('Real CircleLend item linked!');
       if (onOfferUpdated && res.data) {
         onOfferUpdated(res.data);
       }
@@ -331,7 +331,7 @@ const WishlistChatModal = ({
                 <div className="min-w-0">
                   <div className="flex items-center gap-1 text-[10px] font-bold text-emerald-700 dark:text-emerald-400 uppercase tracking-wide">
                     <PackageCheck className="w-3.5 h-3.5 shrink-0" />
-                    <span>Verified Share-It Listing</span>
+                    <span>Verified CircleLend Listing</span>
                   </div>
                   <p className="text-xs font-bold text-gray-900 dark:text-white truncate">
                     {offer.linkedItemTitle}
@@ -392,7 +392,7 @@ const WishlistChatModal = ({
             <div className="px-4 py-2 bg-amber-50/90 dark:bg-amber-950/30 border-b border-amber-200/70 dark:border-amber-900/50 flex items-center gap-2 text-[11px] text-amber-900 dark:text-amber-300 shrink-0">
               <AlertCircle className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
               <span>
-                No Share-It listing linked yet. Ask {displayName} to link their item before sharing pickup details or deposit.
+                No CircleLend listing linked yet. Ask {displayName} to link their item before sharing pickup details or deposit.
               </span>
             </div>
           ) : null}

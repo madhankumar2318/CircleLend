@@ -23,8 +23,12 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.time.Instant;
+import java.util.Base64;
+import java.util.HexFormat;
 import java.util.Map;
 
 @Service
@@ -34,6 +38,7 @@ public class AuthService {
     private final UserRepository userRepository;
     private final PasswordResetTokenRepository passwordResetTokenRepository;
     private final RefreshTokenRepository refreshTokenRepository;
+    private final PasswordResetMailService passwordResetMailService;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final TokenBlacklistService tokenBlacklistService;
@@ -159,76 +164,63 @@ public class AuthService {
 
     @Transactional
     public Map<String, Object> requestPasswordReset(ForgotPasswordRequest request) {
-        String cleanEmail = request.getEmail().toLowerCase().trim();
-        User user = userRepository.findByEmail(cleanEmail)
-                .filter(User::isActive)
-                .orElseThrow(() -> new IllegalArgumentException(
-                        "We could not verify an account with those details. Please check your email and registered mobile number or full name."
-                ));
-
-        String storedPhone = extractLast10Digits(user.getPhone());
-        boolean verified;
-        if (!storedPhone.isEmpty()) {
-            String inputPhone = extractLast10Digits(request.getPhone());
-            verified = !inputPhone.isEmpty() && storedPhone.equals(inputPhone);
-        } else {
-            String inputName = request.getFullName() != null ? request.getFullName().trim() : "";
-            String storedName = user.getFullName() != null ? user.getFullName().trim() : "";
-            verified = !inputName.isEmpty() && storedName.equalsIgnoreCase(inputName);
-        }
-
-        if (!verified) {
-            throw new IllegalArgumentException(
-                    "We could not verify an account with those details. Please check your email and registered mobile number or full name."
+        if (!passwordResetMailService.isConfigured()) {
+            throw new IllegalStateException(
+                    "Password reset email service is not configured on the server yet. Please contact support."
             );
         }
 
-        passwordResetTokenRepository.deleteByUser(user);
+        String cleanEmail = request.getEmail().toLowerCase().trim();
+        userRepository.findByEmail(cleanEmail)
+                .filter(User::isActive)
+                .ifPresent(user -> {
+                    boolean withinCooldown = passwordResetTokenRepository
+                            .findTopByUserOrderByCreatedAtDesc(user)
+                            .map(last -> last.getCreatedAt().isAfter(Instant.now().minusSeconds(60)))
+                            .orElse(false);
+                    if (withinCooldown) {
+                        return;
+                    }
 
-        String code = String.valueOf(100000 + secureRandom.nextInt(900000));
-        PasswordResetToken resetToken = PasswordResetToken.builder()
-                .user(user)
-                .codeHash(passwordEncoder.encode(code))
-                .expiresAt(Instant.now().plusSeconds(600))
-                .used(false)
-                .attempts(0)
-                .build();
-        passwordResetTokenRepository.save(resetToken);
+                    passwordResetTokenRepository.deleteByUser(user);
+
+                    byte[] randomBytes = new byte[32];
+                    secureRandom.nextBytes(randomBytes);
+                    String rawToken = Base64.getUrlEncoder().withoutPadding().encodeToString(randomBytes);
+
+                    PasswordResetToken resetToken = PasswordResetToken.builder()
+                            .user(user)
+                            .codeHash(sha256Hex(rawToken))
+                            .expiresAt(Instant.now().plusSeconds(900))
+                            .used(false)
+                            .attempts(0)
+                            .build();
+                    passwordResetTokenRepository.save(resetToken);
+
+                    passwordResetMailService.sendPasswordResetEmail(user.getEmail(), user.getFullName(), rawToken);
+                });
 
         return Map.of(
-                "message", "Account verified! Enter this 6-digit recovery code below within 10 minutes to set your new password.",
-                "resetCode", code,
-                "expiresInMinutes", 10
+                "message", "If an account exists for that email, a password reset link has been sent to your inbox."
         );
     }
 
     @Transactional
     public void resetPassword(ResetPasswordRequest request) {
-        String cleanEmail = request.getEmail().toLowerCase().trim();
-        User user = userRepository.findByEmail(cleanEmail)
-                .filter(User::isActive)
-                .orElseThrow(() -> new IllegalArgumentException("Invalid or expired password recovery request."));
-
+        String tokenHash = sha256Hex(request.getToken().trim());
         PasswordResetToken token = passwordResetTokenRepository
-                .findTopByUserAndUsedFalseOrderByCreatedAtDesc(user)
-                .orElseThrow(() -> new IllegalArgumentException("No active recovery code found. Please request a new code."));
+                .findByCodeHashAndUsedFalse(tokenHash)
+                .orElseThrow(() -> new IllegalArgumentException("Invalid or expired password reset link. Please request a new one."));
 
         if (token.getExpiresAt().isBefore(Instant.now())) {
             token.setUsed(true);
             passwordResetTokenRepository.save(token);
-            throw new IllegalArgumentException("Your recovery code has expired. Please request a new code.");
+            throw new IllegalArgumentException("This password reset link has expired. Please request a new one.");
         }
 
-        if (token.getAttempts() >= 5) {
-            token.setUsed(true);
-            passwordResetTokenRepository.save(token);
-            throw new IllegalArgumentException("Too many incorrect recovery code attempts. Please request a new code.");
-        }
-
-        if (!passwordEncoder.matches(request.getResetCode().trim(), token.getCodeHash())) {
-            token.setAttempts(token.getAttempts() + 1);
-            passwordResetTokenRepository.save(token);
-            throw new IllegalArgumentException("Invalid 6-digit recovery code. Please check and try again.");
+        User user = token.getUser();
+        if (user == null || !user.isActive()) {
+            throw new IllegalArgumentException("Invalid or expired password reset link.");
         }
 
         if (passwordEncoder.matches(request.getNewPassword(), user.getPassword())) {
@@ -243,6 +235,16 @@ public class AuthService {
 
         // Invalidate all existing sessions after password reset
         refreshTokenRepository.deleteByUser(user);
+    }
+
+    private String sha256Hex(String input) {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            byte[] hash = digest.digest(input.getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(hash);
+        } catch (Exception e) {
+            throw new IllegalStateException("Unable to hash reset token", e);
+        }
     }
 
     private String extractLast10Digits(String phone) {

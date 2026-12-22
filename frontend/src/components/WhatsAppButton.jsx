@@ -32,7 +32,7 @@ const WhatsAppButton = ({
   const handleClick = (e) => {
     if (!isAuthenticated) {
       e.preventDefault();
-      toast.warning('Please log in to your Share-It account to connect on WhatsApp.');
+      toast.warning('Please log in to your CircleLend account to connect on WhatsApp.');
       navigate('/login');
       return;
     }

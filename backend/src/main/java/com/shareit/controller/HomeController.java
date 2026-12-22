@@ -14,8 +14,8 @@ public class HomeController {
     public ResponseEntity<Map<String, Object>> root() {
         return ResponseEntity.ok(Map.of(
                 "status", "UP",
-                "app", "Share-It Backend API",
-                "message", "Welcome to Share-It! Backend is running successfully.",
+                "app", "CircleLend Backend API",
+                "message", "Welcome to CircleLend! Backend is running successfully.",
                 "swagger", "/swagger-ui/index.html"
         ));
     }

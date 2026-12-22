@@ -22,7 +22,7 @@ export const isAppInstalled = () => {
 export const installPwa = async (toast) => {
   if (isAppInstalled()) {
     if (toast) {
-      toast.info('✨ Share-It is already installed and running as an app!');
+      toast.info('✨ CircleLend is already installed and running as an app!');
     }
     return;
   }
@@ -32,7 +32,7 @@ export const installPwa = async (toast) => {
       deferredPrompt.prompt();
       const { outcome } = await deferredPrompt.userChoice;
       if (outcome === 'accepted' && toast) {
-        toast.success('🎉 Share-It installed successfully! Enjoy your app.');
+        toast.success('🎉 CircleLend installed successfully! Enjoy your app.');
       }
       deferredPrompt = null;
       return;

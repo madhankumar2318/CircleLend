@@ -243,7 +243,7 @@ const CommunityWishlist = () => {
     setSubmittingOffer(true);
     try {
       const res = await api.post(`/wishlists/${wishlistId}/offers`, {
-        message: offerMessage.trim() || 'I have this item listed and ready to lend safely via Share-It!',
+        message: offerMessage.trim() || 'I have this item listed and ready to lend safely via CircleLend!',
         linkedItemId: Number(selectedLinkItemId),
       });
       toast.success('Your offer was sent to the neighbor! Opening private chat... 🎉');
@@ -524,7 +524,7 @@ const CommunityWishlist = () => {
           </h3>
           <p className="text-sm text-gray-500 dark:text-gray-400 max-w-md mx-auto">
             {viewMode === 'my'
-              ? 'Post what you need, track neighbor offers privately, and fulfill items safely via Share-It checkout.'
+              ? 'Post what you need, track neighbor offers privately, and fulfill items safely via CircleLend checkout.'
               : 'Need a tool, camera, game, or gear for an event? Post your request and neighbors who have it will respond!'}
           </p>
           <div className="pt-2 flex items-center justify-center">
@@ -900,7 +900,7 @@ const CommunityWishlist = () => {
                                   ) : (
                                     <div className="p-2 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-900/50 text-[11px] text-amber-800 dark:text-amber-300 flex items-center gap-1.5">
                                       <AlertTriangle className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
-                                      <span>No Share-It item linked yet &bull; verify in chat</span>
+                                      <span>No CircleLend item linked yet &bull; verify in chat</span>
                                     </div>
                                   )}
 

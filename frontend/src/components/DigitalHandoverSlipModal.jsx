@@ -300,7 +300,7 @@ const DigitalHandoverSlipModal = ({ isOpen, onClose, request }) => {
         }
       }
 
-      const fileName = `ShareIt_Rental_Agreement_${txnId}.pdf`;
+      const fileName = `CircleLend_Rental_Agreement_${txnId}.pdf`;
       pdf.save(fileName);
       toast.success('Official Rental Agreement PDF downloaded! 📄');
     } catch (err) {
@@ -415,7 +415,7 @@ const DigitalHandoverSlipModal = ({ isOpen, onClose, request }) => {
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
                       <span className="font-black text-xl tracking-tight text-emerald-800">
-                        Share-It
+                        CircleLend
                       </span>
                       <span className="inline-block px-1.5 py-0.5 rounded-sm bg-emerald-100 text-emerald-800 font-extrabold text-[9px] uppercase tracking-wider align-middle">
                         Official
@@ -484,7 +484,7 @@ const DigitalHandoverSlipModal = ({ isOpen, onClose, request }) => {
                 Peer-to-Peer Equipment Custody Agreement & Deposit Ledger
               </h2>
               <p className="text-[10px] text-slate-500 mt-0.5">
-                Executed under Share-It Community Lending & Borrowing Standards
+                Executed under CircleLend Community Lending & Borrowing Standards
               </p>
             </div>
 
@@ -787,7 +787,7 @@ const DigitalHandoverSlipModal = ({ isOpen, onClose, request }) => {
                     {request.ownerName || 'Equipment Owner'}
                   </div>
                   <div className="text-[8px] font-mono text-emerald-700 font-semibold">
-                    E-Signed via Share-It Protocol
+                    E-Signed via CircleLend Protocol
                   </div>
                 </div>
 
@@ -799,14 +799,14 @@ const DigitalHandoverSlipModal = ({ isOpen, onClose, request }) => {
                     {request.borrowerName || 'Custodian Borrower'}
                   </div>
                   <div className="text-[8px] font-mono text-emerald-700 font-semibold">
-                    E-Signed via Share-It Protocol
+                    E-Signed via CircleLend Protocol
                   </div>
                 </div>
               </div>
 
               <div className="text-center pt-1 text-[9px] text-slate-400 font-mono flex items-center justify-center gap-1.5">
                 <ShieldCheck className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
-                <span>Tamper-evident record • Cryptographically referenced Ref #{txnId} • Share-It Verified</span>
+                <span>Tamper-evident record &bull; Cryptographically referenced Ref #{txnId} &bull; CircleLend Verified</span>
               </div>
             </div>
           </div>

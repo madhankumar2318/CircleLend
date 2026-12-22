@@ -20,7 +20,7 @@ import java.util.regex.Pattern;
 public final class ChatModerationHelper {
 
     public static final String CHAT_BLOCKED_MESSAGE =
-            "Message blocked: inappropriate, abusive, or explicit language is not allowed in Share-It chat.";
+            "Message blocked: inappropriate, abusive, or explicit language is not allowed in CircleLend chat.";
 
     public static final long ACTION_WINDOW_MINUTES = 15L;
     public static final long ACTION_WINDOW_MS = ACTION_WINDOW_MINUTES * 60_000L;

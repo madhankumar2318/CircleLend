@@ -89,7 +89,12 @@ public class AuthController {
 
     @PostMapping("/forgot-password")
     public ResponseEntity<Map<String, Object>> forgotPassword(@Valid @RequestBody ForgotPasswordRequest request) {
-        return ResponseEntity.ok(authService.requestPasswordReset(request));
+        try {
+            return ResponseEntity.ok(authService.requestPasswordReset(request));
+        } catch (IllegalStateException ex) {
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                    .body(Map.of("message", ex.getMessage()));
+        }
     }
 
     @PostMapping("/reset-password")

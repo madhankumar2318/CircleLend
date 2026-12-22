@@ -132,7 +132,7 @@ const TrustBadge = ({ trust, showScore = true, className = '' }) => {
                 </div>
               </div>
               <p className="text-xs leading-relaxed opacity-90">
-                {tierDescription || 'Active verified neighbor on Share-It.'}
+                {tierDescription || 'Active verified neighbor on CircleLend.'}
               </p>
 
               {/* Progress Bar */}

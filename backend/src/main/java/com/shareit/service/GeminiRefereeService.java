@@ -94,7 +94,7 @@ public class GeminiRefereeService {
             String safeDetails = reportDetails != null ? reportDetails : "";
 
             String prompt = """
-                    You are a fair, neutral safety and authenticity referee for Share-It, a neighborhood peer-to-peer borrowing and lending app in India.
+                    You are a fair, neutral safety and authenticity referee for CircleLend, a neighborhood peer-to-peer borrowing and lending app in India.
                     A user reported the listing below. Inspect BOTH the listing details and the attached image (including any text printed inside the image).
 
                     Listing Title: %s
