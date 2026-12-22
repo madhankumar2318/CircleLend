@@ -5,13 +5,18 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.*;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.RestTemplate;
 import org.springframework.web.util.HtmlUtils;
 
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Map;
 
 @Slf4j
 @Service
@@ -26,18 +31,23 @@ public class PasswordResetMailService {
     @Value("${spring.mail.password:}")
     private String mailPassword;
 
+    @Value("${brevo.api-key:}")
+    private String brevoApiKey;
+
     @Value("${app.frontend-url:https://share-it-ashen.vercel.app}")
     private String frontendUrl;
 
     public boolean isConfigured() {
-        return mailSenderProvider.getIfAvailable() != null
+        boolean hasBrevo = brevoApiKey != null && !brevoApiKey.isBlank()
+                && mailUsername != null && !mailUsername.isBlank();
+        boolean hasSmtp = mailSenderProvider.getIfAvailable() != null
                 && mailUsername != null && !mailUsername.isBlank()
                 && mailPassword != null && !mailPassword.isBlank();
+        return hasBrevo || hasSmtp;
     }
 
     public void sendPasswordResetEmail(String recipientEmail, String fullName, String rawToken) {
-        JavaMailSender mailSender = mailSenderProvider.getIfAvailable();
-        if (!isConfigured() || mailSender == null) {
+        if (!isConfigured()) {
             throw new IllegalStateException(
                     "Password reset email service is not configured on the server yet. Please contact support."
             );
@@ -69,6 +79,15 @@ public class PasswordResetMailService {
                 + "If you did not request a password reset, you can safely ignore this email.</p>"
                 + "</div></div>";
 
+        if (brevoApiKey != null && !brevoApiKey.isBlank()) {
+            sendViaBrevoHttps(recipientEmail, safeName, html);
+            return;
+        }
+
+        JavaMailSender mailSender = mailSenderProvider.getIfAvailable();
+        if (mailSender == null) {
+            throw new IllegalStateException("Email sender is unavailable.");
+        }
         try {
             MimeMessage message = mailSender.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(message, true, StandardCharsets.UTF_8.name());
@@ -78,7 +97,41 @@ public class PasswordResetMailService {
             helper.setText(html, true);
             mailSender.send(message);
         } catch (Exception ex) {
-            log.error("Failed to send password reset email to {}: {}", recipientEmail, ex.getMessage());
+            log.error("Failed to send password reset email via SMTP to {}: {}", recipientEmail, ex.getMessage());
+            throw new IllegalStateException(
+                    "Email server connection timed out or was blocked by hosting firewall. Configure BREVO_API_KEY for instant HTTPS email delivery."
+            );
+        }
+    }
+
+    private void sendViaBrevoHttps(String recipientEmail, String safeName, String html) {
+        try {
+            SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
+            factory.setConnectTimeout(8000);
+            factory.setReadTimeout(8000);
+            RestTemplate restTemplate = new RestTemplate(factory);
+
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.APPLICATION_JSON);
+            headers.set("api-key", brevoApiKey.trim());
+
+            Map<String, Object> payload = Map.of(
+                    "sender", Map.of("name", "CircleLend Support", "email", mailUsername.trim()),
+                    "to", List.of(Map.of("email", recipientEmail, "name", safeName)),
+                    "subject", "Reset your CircleLend password",
+                    "htmlContent", html
+            );
+
+            ResponseEntity<String> res = restTemplate.postForEntity(
+                    "https://api.brevo.com/v3/smtp/email",
+                    new HttpEntity<>(payload, headers),
+                    String.class
+            );
+            if (!res.getStatusCode().is2xxSuccessful()) {
+                throw new IllegalStateException("Brevo API returned status " + res.getStatusCode());
+            }
+        } catch (Exception ex) {
+            log.error("Failed to send password reset email via Brevo HTTPS to {}: {}", recipientEmail, ex.getMessage());
             throw new IllegalStateException("Unable to send password reset email right now. Please try again later.");
         }
     }

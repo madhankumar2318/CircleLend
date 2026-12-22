@@ -29,7 +29,7 @@ const ForgotPassword = () => {
     setError('');
     setLoading(true);
     try {
-      await api.post('/auth/forgot-password', { email: email.trim() });
+      await api.post('/auth/forgot-password', { email: email.trim() }, { timeout: 20000 });
       setSent(true);
       setCooldown(60);
     } catch (err) {
