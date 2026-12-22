@@ -14,7 +14,7 @@ jobs:
     - uses: actions/checkout@v4
 
     - name: Set up JDK 17
-      uses: actions/setup-java@v4
+      uses: actions/setup-java@v5
       with:
         java-version: '17'
         distribution: 'temurin'
@@ -22,7 +22,13 @@ jobs:
 
     - name: Verify Backend Build & Smoke Tests
       working-directory: backend
-      run: mvn clean test -B
+      run: |
+        for i in 1 2 3; do
+          mvn clean test -B -Dmaven.wagon.http.retryHandler.count=5 && break
+          if [ "$i" -eq 3 ]; then exit 1; fi
+          echo "Maven Central rate-limited or transient failure, retrying in 15s (attempt $i/3)..."
+          sleep 15
+        done
 
   frontend-verify:
     runs-on: ubuntu-latest
