@@ -57,8 +57,16 @@ public class PasswordResetMailService {
                 ? frontendUrl.substring(0, frontendUrl.length() - 1)
                 : frontendUrl;
         String resetUrl = baseUrl + "/reset-password?token=" + URLEncoder.encode(rawToken, StandardCharsets.UTF_8);
-        String safeName = HtmlUtils.htmlEscape(fullName != null && !fullName.isBlank() ? fullName : "Neighbor");
+        String displayName = (fullName != null && !fullName.isBlank()) ? fullName.trim() : "Neighbor";
+        String safeName = HtmlUtils.htmlEscape(displayName);
         String safeUrl = HtmlUtils.htmlEscape(resetUrl);
+
+        String plainText = "Hi " + displayName + ",\n\n"
+                + "We received a request to reset your CircleLend password.\n"
+                + "Open the link below within 15 minutes to set a new password (single-use):\n\n"
+                + resetUrl + "\n\n"
+                + "If you did not request a password reset, you can safely ignore this email.\n"
+                + "— CircleLend Support";
 
         String html = "<div style=\"font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 520px; margin: 0 auto; padding: 24px; background: #f8fafc; color: #0f172a;\">"
                 + "<div style=\"background: #ffffff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 28px;\">"
@@ -80,7 +88,7 @@ public class PasswordResetMailService {
                 + "</div></div>";
 
         if (brevoApiKey != null && !brevoApiKey.isBlank()) {
-            sendViaBrevoHttps(recipientEmail, safeName, html);
+            sendViaBrevoHttps(recipientEmail, safeName, plainText, html);
             return;
         }
 
@@ -92,9 +100,10 @@ public class PasswordResetMailService {
             MimeMessage message = mailSender.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(message, true, StandardCharsets.UTF_8.name());
             helper.setFrom(mailUsername, "CircleLend Support");
+            helper.setReplyTo(mailUsername);
             helper.setTo(recipientEmail);
             helper.setSubject("Reset your CircleLend password");
-            helper.setText(html, true);
+            helper.setText(plainText, html);
             mailSender.send(message);
         } catch (Exception ex) {
             log.error("Failed to send password reset email via SMTP to {}: {}", recipientEmail, ex.getMessage());
@@ -104,7 +113,7 @@ public class PasswordResetMailService {
         }
     }
 
-    private void sendViaBrevoHttps(String recipientEmail, String safeName, String html) {
+    private void sendViaBrevoHttps(String recipientEmail, String safeName, String plainText, String html) {
         try {
             SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
             factory.setConnectTimeout(8000);
@@ -119,6 +128,7 @@ public class PasswordResetMailService {
                     "sender", Map.of("name", "CircleLend Support", "email", mailUsername.trim()),
                     "to", List.of(Map.of("email", recipientEmail, "name", safeName)),
                     "subject", "Reset your CircleLend password",
+                    "textContent", plainText,
                     "htmlContent", html
             );
 
