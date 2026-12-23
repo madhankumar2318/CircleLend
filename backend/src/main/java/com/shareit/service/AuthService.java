@@ -27,9 +27,12 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.time.Instant;
+import java.util.ArrayDeque;
 import java.util.Base64;
+import java.util.Deque;
 import java.util.HexFormat;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 @Service
 @RequiredArgsConstructor
@@ -45,6 +48,8 @@ public class AuthService {
     private final RefreshTokenService refreshTokenService;
     private final AuthenticationManager authenticationManager;
     private final SecureRandom secureRandom = new SecureRandom();
+    private final Map<String, Deque<Instant>> resetEmailTimestamps = new ConcurrentHashMap<>();
+    private static final int MAX_RESET_EMAILS_PER_HOUR = 5;
 
     @Transactional
     public AuthResponse register(RegisterRequest request) {
@@ -178,7 +183,7 @@ public class AuthService {
                             .findTopByUserOrderByCreatedAtDesc(user)
                             .map(last -> last.getCreatedAt().isAfter(Instant.now().minusSeconds(60)))
                             .orElse(false);
-                    if (withinCooldown) {
+                    if (withinCooldown || !allowHourlyResetEmail(cleanEmail)) {
                         return;
                     }
 
@@ -251,5 +256,20 @@ public class AuthService {
         if (phone == null) return "";
         String rawPhone = phone.replaceAll("[^0-9]", "");
         return rawPhone.length() >= 10 ? rawPhone.substring(rawPhone.length() - 10) : rawPhone;
+    }
+
+    private boolean allowHourlyResetEmail(String cleanEmail) {
+        Instant oneHourAgo = Instant.now().minusSeconds(3600);
+        Deque<Instant> timestamps = resetEmailTimestamps.computeIfAbsent(cleanEmail, k -> new ArrayDeque<>());
+        synchronized (timestamps) {
+            while (!timestamps.isEmpty() && timestamps.peekFirst().isBefore(oneHourAgo)) {
+                timestamps.pollFirst();
+            }
+            if (timestamps.size() >= MAX_RESET_EMAILS_PER_HOUR) {
+                return false;
+            }
+            timestamps.addLast(Instant.now());
+            return true;
+        }
     }
 }
