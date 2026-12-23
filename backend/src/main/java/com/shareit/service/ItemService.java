@@ -371,15 +371,18 @@ public class ItemService {
             return null;
         }
         String clean = url.trim();
-        // If it was saved with old dead Render service, rewrite to active service
-        if (clean.contains("share-it-wmi3.onrender.com") || clean.contains("localhost:") || clean.contains("127.0.0.1:")) {
+        // If it was saved with old/previous Render service or localhost, rewrite to active service
+        if (clean.contains("share-it-wmi3.onrender.com")
+                || clean.contains("share-it-xd01.onrender.com")
+                || clean.contains("localhost:")
+                || clean.contains("127.0.0.1:")) {
             String fileName = clean.substring(clean.lastIndexOf('/') + 1);
-            return "https://share-it-xd01.onrender.com/api/files/" + fileName;
+            return "https://circlelend.onrender.com/api/files/" + fileName;
         }
         // If it was saved as relative /api/files/... or /files/...
         if (clean.startsWith("/api/files/") || clean.startsWith("/files/")) {
             String fileName = clean.substring(clean.lastIndexOf('/') + 1);
-            return "https://share-it-xd01.onrender.com/api/files/" + fileName;
+            return "https://circlelend.onrender.com/api/files/" + fileName;
         }
         // Only permit safe http/https image URLs (block javascript:, data:, vbscript:, etc.)
         String lower = clean.toLowerCase();

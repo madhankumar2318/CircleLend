@@ -325,7 +325,7 @@ const DigitalHandoverSlipModal = ({ isOpen, onClose, request }) => {
   const baseOrigin =
     typeof window !== 'undefined' && window.location?.origin
       ? window.location.origin
-      : 'https://share-it-ashen.vercel.app';
+      : 'https://circlelend.vercel.app';
   const qrVerificationUrl = request.receiptVerifyCode
     ? `${baseOrigin}/verify/${txnId}?v=${encodeURIComponent(request.receiptVerifyCode)}`
     : `${baseOrigin}/verify/${txnId}`;

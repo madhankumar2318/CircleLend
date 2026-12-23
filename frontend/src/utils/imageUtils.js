@@ -79,21 +79,26 @@ export function resolveItemImageUrl(url, category = '', title = '') {
   }
   let cleanUrl = url.trim();
 
-  // 1. Remap old deleted Render service (share-it-wmi3) or localhost to current active Render backend
-  if (cleanUrl.includes('share-it-wmi3.onrender.com') || cleanUrl.includes('localhost:') || cleanUrl.includes('127.0.0.1:')) {
+  // 1. Remap old deleted/previous Render services or localhost to current active Render backend
+  if (
+    cleanUrl.includes('share-it-wmi3.onrender.com') ||
+    cleanUrl.includes('share-it-xd01.onrender.com') ||
+    cleanUrl.includes('localhost:') ||
+    cleanUrl.includes('127.0.0.1:')
+  ) {
     const fileName = cleanUrl.substring(cleanUrl.lastIndexOf('/') + 1);
-    return `https://share-it-xd01.onrender.com/api/files/${fileName}`;
+    return `https://circlelend.onrender.com/api/files/${fileName}`;
   }
 
   // 2. Remap root-relative or relative paths to active Render backend
   if (cleanUrl.startsWith('/api/files/') || cleanUrl.startsWith('/files/')) {
     const fileName = cleanUrl.substring(cleanUrl.lastIndexOf('/') + 1);
-    return `https://share-it-xd01.onrender.com/api/files/${fileName}`;
+    return `https://circlelend.onrender.com/api/files/${fileName}`;
   }
 
   // 3. If raw filename without slash, prepend backend endpoint
   if (!cleanUrl.startsWith('http://') && !cleanUrl.startsWith('https://') && !cleanUrl.startsWith('data:')) {
-    return `https://share-it-xd01.onrender.com/api/files/${cleanUrl}`;
+    return `https://circlelend.onrender.com/api/files/${cleanUrl}`;
   }
 
   return cleanUrl;

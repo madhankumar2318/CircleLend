@@ -41,7 +41,7 @@ public class SecurityConfig {
     private final JwtAuthenticationFilter jwtAuthFilter;
     private final CustomUserDetailsService userDetailsService;
 
-    @Value("${app.cors.allowed-origins:https://share-it-ashen.vercel.app,https://*.vercel.app,http://localhost:5173,http://localhost:3000,http://127.0.0.1:5173,http://localhost:4173}")
+    @Value("${app.cors.allowed-origins:https://circlelend.vercel.app,https://share-it-ashen.vercel.app,https://*.vercel.app,http://localhost:5173,http://localhost:3000,http://127.0.0.1:5173,http://localhost:4173}")
     private String allowedOrigins;
 
     @Value("${app.swagger.public-access:true}")

@@ -31,7 +31,7 @@ public class FileController {
             fileName = result.substring(result.lastIndexOf('/') + 1);
         } else {
             fileName = result != null ? result : "";
-            fileDownloadUri = "https://share-it-xd01.onrender.com/api/files/" + fileName;
+            fileDownloadUri = "https://circlelend.onrender.com/api/files/" + fileName;
         }
 
         return new ResponseEntity<>(

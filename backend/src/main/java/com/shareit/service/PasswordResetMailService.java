@@ -34,7 +34,7 @@ public class PasswordResetMailService {
     @Value("${brevo.api-key:}")
     private String brevoApiKey;
 
-    @Value("${app.frontend-url:https://share-it-ashen.vercel.app}")
+    @Value("${app.frontend-url:https://circlelend.vercel.app}")
     private String frontendUrl;
 
     public boolean isConfigured() {

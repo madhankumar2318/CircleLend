@@ -27,7 +27,7 @@ public class AuthController {
     private final AuthService authService;
     private static final long REFRESH_COOKIE_MAX_AGE_SECONDS = 7 * 24 * 60 * 60; // 7 days
 
-    @org.springframework.beans.factory.annotation.Value("${app.cors.allowed-origins:https://share-it-ashen.vercel.app,https://*.vercel.app,http://localhost:5173,http://localhost:3000,http://127.0.0.1:5173,http://localhost:4173}")
+    @org.springframework.beans.factory.annotation.Value("${app.cors.allowed-origins:https://circlelend.vercel.app,https://share-it-ashen.vercel.app,https://*.vercel.app,http://localhost:5173,http://localhost:3000,http://127.0.0.1:5173,http://localhost:4173}")
     private String allowedOrigins;
 
     @PostMapping("/register")
