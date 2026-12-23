@@ -64,7 +64,7 @@ const Login = () => {
         (!err.response && (err.message?.includes('Network Error') || err.message?.includes('timeout')));
 
       if (isNetworkOrCold) {
-        setError('The server was sleeping on Render (free tier) and is now waking up. Please click "Sign In" again — it will connect right away!');
+        setError('Connection took longer than expected. Please try signing in again.');
         setRetryAfterError(true);
       } else if (err.response?.data?.message) {
         setError(err.response.data.message);
@@ -108,7 +108,7 @@ const Login = () => {
         {coldStartNotice && (
           <div className="flex items-center gap-2.5 p-3.5 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/50 text-amber-800 dark:text-amber-200 rounded-2xl text-xs sm:text-sm font-medium shadow-xs animate-pulse">
             <Zap className="w-4 h-4 flex-shrink-0 text-amber-600 dark:text-amber-400" />
-            <span>Server is waking up from standby (Render free tier). Please keep this screen open, almost ready...</span>
+            <span>Connecting to secure server, almost ready...</span>
           </div>
         )}
 
@@ -184,7 +184,7 @@ const Login = () => {
             ) : (
               <LogIn className="w-4 h-4" />
             )}
-            {loading ? (coldStartNotice ? 'Waking up server & signing in...' : 'Signing in...') : 'Sign In'}
+            {loading ? (coldStartNotice ? 'Connecting & signing in...' : 'Signing in...') : 'Sign In'}
           </button>
         </form>
 
