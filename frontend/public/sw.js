@@ -1,13 +1,13 @@
 // CircleLend Service Worker (PWA Offline & Instant Mobile Load)
-const CACHE_NAME = 'circlelend-cache-v7';
+const CACHE_NAME = 'circlelend-cache-v8';
 
 const CORE_ASSETS = [
   '/',
   '/index.html',
   '/manifest.json',
-  '/favicon.svg',
-  '/pwa-192x192.png',
-  '/pwa-512x512.png',
+  '/favicon.svg?v=2',
+  '/pwa-192x192.png?v=2',
+  '/pwa-512x512.png?v=2',
 ];
 
 // Install: Cache core shell and immediately activate

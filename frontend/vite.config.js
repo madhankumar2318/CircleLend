@@ -10,7 +10,7 @@ export default defineConfig({
     allowedHosts: true,
     proxy: {
       '/api': {
-        target: 'https://share-it-xd01.onrender.com',
+        target: 'https://circlelend.onrender.com',
         changeOrigin: true,
         secure: false,
       },
