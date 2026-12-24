@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { Smartphone, Download, X, Share, Sparkles } from 'lucide-react';
+import { Download, X, Share, Sparkles } from 'lucide-react';
+import CircleLendLogo from './CircleLendLogo';
 import { useToast } from '../context/ToastContext';
 import { installPwa, isAppInstalled, getDeferredPrompt } from '../utils/pwaInstaller';
 
@@ -65,7 +66,7 @@ const InstallPwaBanner = () => {
     >
       <div className="flex items-start gap-3">
         <div className="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center font-black shadow-md flex-shrink-0 mt-0.5">
-          <Smartphone className="w-5 h-5" />
+          <CircleLendLogo className="w-5 h-5" />
         </div>
 
         <div className="flex-1 min-w-0 pr-1">
