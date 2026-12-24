@@ -1,8 +1,8 @@
 import React from 'react';
 
 /**
- * Custom CircleLend brand mark: two interlocking circular exchange arcs
- * representing community lending & returning in a trusted circle.
+ * Custom CircleLend brand mark: two symmetric circular exchange arrows
+ * around a community trust core (borrow -> use -> return in a circle).
  */
 const CircleLendLogo = ({ className = 'w-5 h-5' }) => (
   <svg
@@ -15,14 +15,14 @@ const CircleLendLogo = ({ className = 'w-5 h-5' }) => (
     className={className}
     aria-hidden="true"
   >
-    {/* Top-right lending arc */}
-    <path d="M19.5 10.5A7.5 7.5 0 0 0 6.2 6.8" />
-    <polyline points="16.5 10.8 19.7 11.2 20.5 8" />
-    {/* Bottom-left return arc */}
-    <path d="M4.5 13.5A7.5 7.5 0 0 0 17.8 17.2" />
-    <polyline points="7.5 13.2 4.3 12.8 3.5 16" />
+    {/* Top lending arc (left -> right) */}
+    <path d="M5.6 8.2A7.5 7.5 0 0 1 19.3 10.4" />
+    <polyline points="16.4 9.7 19.4 10.7 20.3 7.7" />
+    {/* Bottom return arc (right -> left) */}
+    <path d="M18.4 15.8A7.5 7.5 0 0 1 4.7 13.6" />
+    <polyline points="7.6 14.3 4.6 13.3 3.7 16.3" />
     {/* Center community trust node */}
-    <circle cx="12" cy="12" r="2.1" fill="currentColor" stroke="none" />
+    <circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none" />
   </svg>
 );
 
