@@ -1,5 +1,5 @@
-// Share-It Service Worker (PWA Offline & Instant Mobile Load)
-const CACHE_NAME = 'shareit-cache-v6';
+// CircleLend Service Worker (PWA Offline & Instant Mobile Load)
+const CACHE_NAME = 'circlelend-cache-v7';
 
 const CORE_ASSETS = [
   '/',
