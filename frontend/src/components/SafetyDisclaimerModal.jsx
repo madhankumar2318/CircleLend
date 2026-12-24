@@ -51,7 +51,7 @@ const SafetyDisclaimerModal = ({ isOpen, onClose }) => {
             <div className="p-3.5 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/60 space-y-1.5">
               <div className="flex items-center gap-2 text-emerald-700 dark:text-emerald-300 font-bold text-xs sm:text-sm">
                 <ShieldCheck className="w-4 h-4 shrink-0" />
-                <span>For Lenders (Owners)</span>
+                <span>For Lenders</span>
               </div>
               <ul className="text-xs text-slate-600 dark:text-slate-300 space-y-1.5 list-disc pl-4 leading-relaxed">
                 <li>Collect the agreed advance deposit and verify the <strong>Pickup PIN</strong> before handing over your item.</li>
@@ -81,7 +81,7 @@ const SafetyDisclaimerModal = ({ isOpen, onClose }) => {
             <ul className="text-xs text-slate-700 dark:text-slate-300 space-y-1 list-disc pl-4 leading-relaxed">
               <li>Never share your Pickup or Return PIN on phone calls or chat before meeting face-to-face.</li>
               <li><strong>No online advance payments:</strong> CircleLend has no in-app payment system. Only pay cash or settle directly <strong>in person</strong> after seeing and checking the item.</li>
-              <li>Meet in safe, well-lit community spots and keep bookings inside CircleLend for a verified receipt.</li>
+              <li>Meet in safe, busy public places and keep your bookings inside CircleLend for a verified receipt.</li>
             </ul>
           </div>
 
