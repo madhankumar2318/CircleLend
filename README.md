@@ -1,41 +1,38 @@
 # 🤝 CircleLend — Community Borrowing & Lending Platform
 
-**CircleLend** is a full-stack web application designed for peer-to-peer (P2P) resource sharing within local communities (neighborhoods, apartment complexes, campuses, clubs). It eliminates financial waste and environmental impact by allowing users to lend idle household items, tools, electronics, camping gear, and books to others who need them temporarily.
+**CircleLend** is a full-stack web application designed for safe, peer-to-peer (P2P) resource sharing within local communities (neighborhoods, apartment complexes, campuses, and towns). It helps neighbors lend and borrow everyday items—tools, electronics, cameras, camping gear, and books—with built-in verification, condition snapshots, and deposit transparency.
 
 ---
 
 ## 🌟 Key Features
 
-* **Unified User Model:** Any user can seamlessly act as both a **Lender** and a **Borrower** with a single account.
-* **Item Catalog & Discovery:** Real-time search across titles and descriptions, with category filter pills (`Electronics`, `Tools & DIY`, `Outdoors`, etc.).
-* **Photo Uploading:** Direct multipart image uploads saved with secure UUID generation.
-* **Borrowing Lifecycle Engine:** Full state machine (`PENDING` ➔ `ACCEPTED` / `REJECTED` ➔ `RETURNED` / `CANCELLED`).
-* **Conflict & Overlap Prevention:** Mathematical date interval intersection logic prevents double-booking of any item.
-* **In-App Messaging & Chat:** Direct, real-time message modal between borrower and lender for coordinating pickups and handoffs.
-* **Community Ratings & Reviews:** 5-star ratings and written reviews unlocked once items are returned to build community trust.
-* **Stateless Security:** Spring Security with JSON Web Tokens (JWT) and BCrypt password encryption.
-* **Interactive API Documentation:** Built-in Swagger UI and OpenAPI 3.0 specification.
+* **Unified Lender & Borrower Accounts:** Any verified neighbor can both list items to lend and request items to borrow from one dashboard.
+* **Smart Location & Catalog Discovery:** Search and filter items by State, District, Town/Pincode, category, or availability.
+* **Date Conflict Shield & Extensions:** Interval overlap prevention blocks double-bookings at request, approval, and return-extension stages.
+* **6-Digit Pickup & Return PIN + QR Verification:** In-person handover verification with 5-attempt security lockouts.
+* **Before & After Condition Snapshots:** Capture live real-time camera photos or upload photos at pickup and return to protect caution deposits.
+* **Tamper-Evident Digital Receipts:** Downloadable PDF Rental Agreements & Receipts with HMAC-SHA256 signed QR verification codes.
+* **Privacy-Safe Community Wishlist:** Requesters post what they need without exposing street/phone/email details; helpers link verified listings and coordinate in private chat.
+* **One-Click Email Password Reset:** Secure SHA-256 hashed single-use reset links via Brevo HTTPS API (with 60-second cooldown and 5/hour rate cap).
+* **Safety & Disclaimer + Content Moderation:** Built-in in-person payment safety guidelines, automated text/image moderation, and multi-language UI support (9 Indian languages) + Dark/Light Mode + PWA install support.
 
 ---
 
 ## 🛠️ Technology Stack
 
 ### Backend
-* **Java 17 (LTS)**
-* **Spring Boot 3.3.4**
-* **Spring Security + JWT** (stateless authorization)
-* **Spring Data JPA & Hibernate**
-* **PostgreSQL 18** (relational database)
-* **SpringDoc OpenAPI 2.6.0** (Swagger UI)
-* **Dotenv Java** (safe environment variable externalization)
-* **Maven** (dependency management & build)
+* **Java 17 (LTS)** & **Spring Boot 3.3.4**
+* **Spring Security + JWT** (`HttpOnly` refresh-token rotation & IP rate limiting)
+* **Spring Data JPA & Hibernate** + **PostgreSQL**
+* **Brevo HTTPS Email API / Spring Mail** (password reset delivery)
+* **Cloudinary** (cloud image storage with local/DB fallback)
+* **SpringDoc OpenAPI 2.6.0** (Swagger UI, admin-restricted in production)
 
 ### Frontend
-* **React 18** (with Vite build tool)
-* **Tailwind CSS** (modern responsive UI design)
-* **Axios** (with automatic JWT request/response interceptors)
-* **React Router DOM v6** (client-side routing)
-* **Lucide React** (iconography)
+* **React 19** + **Vite** + **Tailwind CSS**
+* **React Router DOM v7**
+* **Axios** (JWT interceptors & refresh mutex)
+* **Lucide React**, **QRCode.react**, **html5-qrcode**, **jsPDF**, **html2canvas**
 
 ---
 
@@ -44,57 +41,38 @@
 ### 1. Prerequisites
 * **Java 17+** & **Maven 3.8+**
 * **Node.js 18+** & **npm**
-* **PostgreSQL 16+** installed and running on port `5432`
+* **PostgreSQL 16+** (local or Neon/Supabase)
 
 ---
 
-### 2. Database Configuration
-1. Open PostgreSQL (via `psql` or `pgAdmin 4`) and create the database:
-   ```sql
-   CREATE DATABASE shareit_db;
-   ```
-2. In the `backend` folder, copy the example environment file:
+### 2. Environment Configuration
+1. Copy `backend/.env.example` to `backend/.env`:
    ```bash
    cp backend/.env.example backend/.env
    ```
-3. Update `backend/.env` with your PostgreSQL password:
-   ```properties
-   DB_URL=jdbc:postgresql://localhost:5432/shareit_db
-   DB_USERNAME=postgres
-   DB_PASSWORD=your_actual_password
-   JWT_SECRET=your_super_secret_base64_jwt_key_here
-   SERVER_PORT=8080
-   ```
+2. Fill in your database credentials, `JWT_SECRET` (at least 32 characters), Cloudinary keys, AI moderation keys, and Brevo/mail settings (`MAIL_USERNAME`, `BREVO_API_KEY`, `APP_FRONTEND_URL`, `CORS_ALLOWED_ORIGINS`).
 
 ---
 
-### 3. Running the Backend
-In a terminal, run:
+### 3. Running Locally
+**Backend** (starts on `http://localhost:8080`):
 ```bash
 cd backend
 mvn spring-boot:run
 ```
-Backend will start on `http://localhost:8080`.
-* **Swagger UI Documentation:** `http://localhost:8080/swagger-ui/index.html`
 
----
-
-### 4. Running the Frontend
-In a second terminal, run:
+**Frontend** (starts on `http://localhost:5173`):
 ```bash
 cd frontend
 npm install
 npm run dev
 ```
-Open your browser and navigate to:
-```
-http://localhost:5173
-```
 
 ---
 
-## 🔒 Security Notice
-All sensitive database credentials, passwords, and JWT secret keys are externalized through environment variables and strictly ignored by `.gitignore`.
+## 🔒 Security & Secrets
+* All API keys, database passwords, and JWT secrets are loaded strictly from environment variables (`backend/.env` locally, Render/Vercel Environment Variables in production) and excluded from Git via `.gitignore`.
+* No online payment gateway is integrated—all deposits and rental settlements happen face-to-face after physical item inspection.
 
 ---
 
