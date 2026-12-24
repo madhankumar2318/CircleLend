@@ -1,6 +1,6 @@
-# 🤝 Share-It — Community Borrowing & Lending Platform
+# 🤝 CircleLend — Community Borrowing & Lending Platform
 
-**Share-It** is a full-stack web application designed for peer-to-peer (P2P) resource sharing within local communities (neighborhoods, apartment complexes, campuses, clubs). It eliminates financial waste and environmental impact by allowing users to lend idle household items, tools, electronics, camping gear, and books to others who need them temporarily.
+**CircleLend** is a full-stack web application designed for peer-to-peer (P2P) resource sharing within local communities (neighborhoods, apartment complexes, campuses, clubs). It eliminates financial waste and environmental impact by allowing users to lend idle household items, tools, electronics, camping gear, and books to others who need them temporarily.
 
 ---
 

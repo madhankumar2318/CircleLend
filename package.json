@@ -1,8 +1,8 @@
 {
-  "name": "share-it",
+  "name": "circlelend",
   "version": "1.0.0",
   "private": true,
-  "description": "Share-It - Community Borrowing & Lending Platform",
+  "description": "CircleLend - Community Borrowing & Lending Platform",
   "scripts": {
     "dev": "npm --prefix frontend run dev",
     "start": "npm --prefix frontend run dev",
