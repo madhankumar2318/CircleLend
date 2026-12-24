@@ -16,12 +16,14 @@ import com.shareit.security.HtmlSanitizer;
 import com.shareit.security.JwtService;
 import com.shareit.security.TokenBlacklistService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -176,6 +178,13 @@ public class AuthService {
         }
 
         String cleanEmail = request.getEmail().toLowerCase().trim();
+        if (!allowHourlyResetEmail(cleanEmail)) {
+            throw new ResponseStatusException(
+                    HttpStatus.TOO_MANY_REQUESTS,
+                    "You have reached the maximum of 5 reset requests per hour. Please check your Spam folder or try again later."
+            );
+        }
+
         userRepository.findByEmail(cleanEmail)
                 .filter(User::isActive)
                 .ifPresent(user -> {
@@ -183,7 +192,7 @@ public class AuthService {
                             .findTopByUserOrderByCreatedAtDesc(user)
                             .map(last -> last.getCreatedAt().isAfter(Instant.now().minusSeconds(60)))
                             .orElse(false);
-                    if (withinCooldown || !allowHourlyResetEmail(cleanEmail)) {
+                    if (withinCooldown) {
                         return;
                     }
 
