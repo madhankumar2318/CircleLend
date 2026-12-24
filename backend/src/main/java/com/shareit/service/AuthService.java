@@ -269,6 +269,17 @@ public class AuthService {
 
     private boolean allowHourlyResetEmail(String cleanEmail) {
         Instant oneHourAgo = Instant.now().minusSeconds(3600);
+        if (resetEmailTimestamps.size() > 1000) {
+            resetEmailTimestamps.entrySet().removeIf(entry -> {
+                Deque<Instant> q = entry.getValue();
+                synchronized (q) {
+                    while (!q.isEmpty() && q.peekFirst().isBefore(oneHourAgo)) {
+                        q.pollFirst();
+                    }
+                    return q.isEmpty();
+                }
+            });
+        }
         Deque<Instant> timestamps = resetEmailTimestamps.computeIfAbsent(cleanEmail, k -> new ArrayDeque<>());
         synchronized (timestamps) {
             while (!timestamps.isEmpty() && timestamps.peekFirst().isBefore(oneHourAgo)) {

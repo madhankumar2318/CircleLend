@@ -28,7 +28,7 @@ public class AuthController {
     private final AuthService authService;
     private static final long REFRESH_COOKIE_MAX_AGE_SECONDS = 7 * 24 * 60 * 60; // 7 days
 
-    @org.springframework.beans.factory.annotation.Value("${app.cors.allowed-origins:https://circlelend.vercel.app,https://share-it-ashen.vercel.app,https://*.vercel.app,http://localhost:5173,http://localhost:3000,http://127.0.0.1:5173,http://localhost:4173}")
+    @org.springframework.beans.factory.annotation.Value("${app.cors.allowed-origins:https://circlelend.vercel.app,https://circlelend-*.vercel.app,http://localhost:5173,http://localhost:3000,http://127.0.0.1:5173,http://localhost:4173}")
     private String allowedOrigins;
 
     @PostMapping("/register")
@@ -142,19 +142,41 @@ public class AuthController {
             return;
         }
 
-        String[] allowedList = allowedOrigins.split(",");
         String source = origin != null ? origin.trim() : referer.trim();
+        String sourceHost;
+        try {
+            sourceHost = java.net.URI.create(source).getHost();
+        } catch (Exception e) {
+            sourceHost = null;
+        }
+        if (sourceHost == null || sourceHost.isBlank()) {
+            throw new BadCredentialsException("Untrusted origin for token refresh.");
+        }
+        String lowerHost = sourceHost.toLowerCase();
 
+        String[] allowedList = allowedOrigins.split(",");
         boolean isAllowed = false;
         for (String allowed : allowedList) {
             String trimmed = allowed.trim();
-            if (trimmed.contains("*.vercel.app") && source.contains("vercel.app")) {
-                isAllowed = true;
-                break;
+            if (trimmed.isEmpty() || "*".equals(trimmed)) {
+                continue;
             }
-            if (!trimmed.isEmpty() && source.startsWith(trimmed)) {
-                isAllowed = true;
-                break;
+            if (trimmed.contains("*.vercel.app")) {
+                if (lowerHost.equals("circlelend.vercel.app")
+                        || (lowerHost.startsWith("circlelend-") && lowerHost.endsWith(".vercel.app"))
+                        || (!trimmed.contains("circlelend-") && lowerHost.endsWith(".vercel.app"))) {
+                    isAllowed = true;
+                    break;
+                }
+                continue;
+            }
+            try {
+                String allowedHost = java.net.URI.create(trimmed).getHost();
+                if (allowedHost != null && lowerHost.equals(allowedHost.toLowerCase())) {
+                    isAllowed = true;
+                    break;
+                }
+            } catch (Exception ignored) {
             }
         }
 
