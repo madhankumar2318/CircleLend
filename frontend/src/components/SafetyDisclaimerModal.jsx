@@ -80,7 +80,7 @@ const SafetyDisclaimerModal = ({ isOpen, onClose }) => {
             </div>
             <ul className="text-xs text-slate-700 dark:text-slate-300 space-y-1 list-disc pl-4 leading-relaxed">
               <li>Never share your Pickup or Return PIN on phone calls or chat before meeting face-to-face.</li>
-              <li>Do not send money in advance before seeing and checking the item in person.</li>
+              <li><strong>No online advance payments:</strong> CircleLend has no in-app payment system. Only pay cash or settle directly <strong>in person</strong> after seeing and checking the item.</li>
               <li>Meet in safe, well-lit community spots and keep bookings inside CircleLend for a verified receipt.</li>
             </ul>
           </div>
@@ -92,7 +92,7 @@ const SafetyDisclaimerModal = ({ isOpen, onClose }) => {
               <span>Platform Disclaimer</span>
             </div>
             <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-              CircleLend connects neighbors peer-to-peer and provides digital receipts, PINs, and photo records. CircleLend does not hold cash deposits or inspect physical items—lenders and borrowers are responsible for verifying item condition, photos, and payments directly during handover.
+              CircleLend connects neighbors peer-to-peer and provides digital receipts, PINs, and photo records. CircleLend has <strong>no online payment gateway</strong> and does not hold cash deposits or inspect items—all payments and deposits must happen <strong>hands-on, face-to-face in real time</strong> only after both people inspect the item together.
             </p>
           </div>
         </div>
