@@ -6,8 +6,9 @@ import { useLocationFilter } from '../context/LocationContext';
 import { useLanguage } from '../context/LanguageContext';
 import LocationModal from './LocationModal';
 import NotificationBell from './NotificationBell';
+import SafetyDisclaimerModal from './SafetyDisclaimerModal';
+import CircleLendLogo from './CircleLendLogo';
 import { 
-  Share2, 
   PlusCircle, 
   LayoutDashboard, 
   LogOut, 
@@ -21,6 +22,7 @@ import {
   Sparkles,
   User,
   ShieldCheck,
+  ShieldAlert,
   Smartphone
 } from 'lucide-react';
 import { useToast } from '../context/ToastContext';
@@ -33,6 +35,7 @@ const Navbar = () => {
   const { t } = useLanguage();
   const toast = useToast();
   const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
+  const [safetyModalOpen, setSafetyModalOpen] = useState(false);
   const profileDropdownRef = useRef(null);
   const mobileProfileDropdownRef = useRef(null);
   const navigate = useNavigate();
@@ -126,6 +129,19 @@ const Navbar = () => {
           <span>{t('securityOption')}</span>
         </Link>
 
+        {/* 3. Safety & Disclaimer */}
+        <button
+          type="button"
+          onClick={() => {
+            onClose();
+            setSafetyModalOpen(true);
+          }}
+          className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-gray-800 dark:text-gray-200 hover:bg-emerald-50 dark:hover:bg-slate-800 hover:text-emerald-700 dark:hover:text-emerald-300 transition text-left"
+        >
+          <ShieldAlert className="w-4 h-4 text-emerald-600 dark:text-emerald-400 flex-shrink-0" />
+          <span>Safety &amp; Disclaimer</span>
+        </button>
+
         {/* 4. Install Share-It App */}
         <button
           type="button"
@@ -168,7 +184,7 @@ const Navbar = () => {
             <div className="flex items-center gap-1.5 sm:gap-3 min-w-0 flex-shrink">
               <Link to="/" className="flex items-center gap-1.5 group flex-shrink-0">
                 <div className="bg-emerald-600 text-white p-1.5 sm:p-2 rounded-xl group-hover:bg-emerald-700 transition">
-                  <Share2 className="w-4 h-4 sm:w-5 sm:h-5" />
+                  <CircleLendLogo className="w-4 h-4 sm:w-5 sm:h-5" />
                 </div>
                 <span className="font-extrabold text-lg sm:text-2xl tracking-tight text-gray-900 dark:text-white">
                   Circle<span className="text-emerald-600">Lend</span>
@@ -444,6 +460,10 @@ const Navbar = () => {
       )}
 
       <LocationModal />
+      <SafetyDisclaimerModal
+        isOpen={safetyModalOpen}
+        onClose={() => setSafetyModalOpen(false)}
+      />
     </>
   );
 };

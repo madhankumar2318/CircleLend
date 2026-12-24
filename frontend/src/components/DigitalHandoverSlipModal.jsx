@@ -23,6 +23,7 @@ import {
   resolveItemImageUrl,
   handleImageError,
 } from '../utils/imageUtils';
+import CircleLendLogo from './CircleLendLogo';
 
 const formatPaymentStatusLabel = (status, securityDeposit) => {
   switch ((status || '').toUpperCase()) {
@@ -409,8 +410,8 @@ const DigitalHandoverSlipModal = ({ isOpen, onClose, request }) => {
             <div data-pdf-section="true" className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b-2 border-emerald-600">
               <div className="space-y-1.5 min-w-0">
                 <div className="flex items-center gap-2.5">
-                  <div className="w-9 h-9 rounded-xl bg-emerald-700 text-white text-center leading-9 font-black text-lg shadow-sm shrink-0">
-                    S
+                  <div className="w-9 h-9 rounded-xl bg-emerald-700 text-white flex items-center justify-center shadow-sm shrink-0">
+                    <CircleLendLogo className="w-5 h-5" />
                   </div>
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">

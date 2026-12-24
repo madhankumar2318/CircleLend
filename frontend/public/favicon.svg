@@ -1,8 +1,16 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
-  <rect width="64" height="64" rx="16" fill="#059669"/>
-  <circle cx="44" cy="20" r="5" fill="#ffffff"/>
-  <circle cx="20" cy="32" r="5" fill="#ffffff"/>
-  <circle cx="44" cy="44" r="5" fill="#ffffff"/>
-  <line x1="24" y1="30" x2="40" y2="22" stroke="#ffffff" stroke-width="4" stroke-linecap="round"/>
-  <line x1="24" y1="34" x2="40" y2="42" stroke="#ffffff" stroke-width="4" stroke-linecap="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="cl-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#059669" />
+      <stop offset="100%" stop-color="#10b981" />
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#cl-bg)" />
+  <g fill="none" stroke="#ffffff" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round" transform="translate(8,8) scale(2)">
+    <path d="M19.5 10.5A7.5 7.5 0 0 0 6.2 6.8" />
+    <polyline points="16.5 10.8 19.7 11.2 20.5 8" />
+    <path d="M4.5 13.5A7.5 7.5 0 0 0 17.8 17.2" />
+    <polyline points="7.5 13.2 4.3 12.8 3.5 16" />
+    <circle cx="12" cy="12" r="2.1" fill="#ffffff" stroke="none" />
+  </g>
 </svg>
