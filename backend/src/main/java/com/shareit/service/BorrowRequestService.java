@@ -631,15 +631,14 @@ public class BorrowRequestService {
         request.setReturnedAt(java.time.LocalDateTime.now());
         request.setStatus(RequestStatus.RETURNED);
 
-        // Compute final rental fee and balance refund settlement
+        // Finalize rental fee & refund settlement based on scheduled (and any approved extended) days
         long scheduledDays = request.getTotalDays() != null ? request.getTotalDays() : 1;
-        long actualDays = Math.max(scheduledDays, java.time.temporal.ChronoUnit.DAYS.between(request.getStartDate(), java.time.LocalDate.now()) + 1);
         double rate = request.getDailyRate() != null ? request.getDailyRate() : 0.0;
         double deposit = request.getSecurityDeposit() != null ? request.getSecurityDeposit() : 0.0;
-        double finalRental = rate * actualDays;
+        double finalRental = request.getTotalRentalFee() != null ? request.getTotalRentalFee() : (rate * scheduledDays);
         double finalRefund = Math.max(0.0, deposit - finalRental);
 
-        request.setTotalDays((int) actualDays);
+        request.setTotalDays((int) scheduledDays);
         request.setTotalRentalFee(finalRental);
         request.setRefundAmount(finalRefund);
         if (!"FREE".equalsIgnoreCase(request.getPaymentStatus())) {
@@ -1534,15 +1533,14 @@ public class BorrowRequestService {
         request.setStatus(RequestStatus.RETURNED);
         request.setReturnedAt(java.time.LocalDateTime.now());
 
-        // Compute final rental fee and balance refund settlement
+        // Finalize rental fee & refund settlement based on scheduled (and any approved extended) days
         long scheduledDays = request.getTotalDays() != null ? request.getTotalDays() : 1;
-        long actualDays = Math.max(scheduledDays, java.time.temporal.ChronoUnit.DAYS.between(request.getStartDate(), java.time.LocalDate.now()) + 1);
         double rate = request.getDailyRate() != null ? request.getDailyRate() : 0.0;
         double deposit = request.getSecurityDeposit() != null ? request.getSecurityDeposit() : 0.0;
-        double finalRental = rate * actualDays;
+        double finalRental = request.getTotalRentalFee() != null ? request.getTotalRentalFee() : (rate * scheduledDays);
         double finalRefund = Math.max(0.0, deposit - finalRental);
 
-        request.setTotalDays((int) actualDays);
+        request.setTotalDays((int) scheduledDays);
         request.setTotalRentalFee(finalRental);
         request.setRefundAmount(finalRefund);
         if (!"FREE".equalsIgnoreCase(request.getPaymentStatus())) {
