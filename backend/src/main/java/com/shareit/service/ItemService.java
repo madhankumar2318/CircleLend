@@ -2,10 +2,14 @@ package com.shareit.service;
 
 import com.shareit.dto.ItemRequestDto;
 import com.shareit.dto.ItemResponseDto;
+import com.shareit.model.BorrowRequest;
 import com.shareit.model.Item;
 import com.shareit.model.ItemStatus;
+import com.shareit.model.RequestStatus;
 import com.shareit.model.User;
 import com.shareit.repository.BorrowRequestRepository;
+import com.shareit.repository.FavoriteItemRepository;
+import com.shareit.repository.ItemReportRepository;
 import com.shareit.repository.ItemRepository;
 import com.shareit.repository.ReviewRepository;
 import com.shareit.repository.UserRepository;
@@ -28,6 +32,8 @@ public class ItemService {
     private final UserRepository userRepository;
     private final BorrowRequestRepository borrowRequestRepository;
     private final ReviewRepository reviewRepository;
+    private final FavoriteItemRepository favoriteItemRepository;
+    private final ItemReportRepository itemReportRepository;
     private final ContentModerationService contentModerationService;
     private final FileStorageService fileStorageService;
 
@@ -316,6 +322,38 @@ public class ItemService {
             throw new AccessDeniedException("You are not authorized to delete this item");
         }
 
+        // 1. Never allow deleting while item is borrowed or has an active/upcoming accepted booking
+        List<BorrowRequest> acceptedRequests = borrowRequestRepository.findByItemIdAndStatus(id, RequestStatus.ACCEPTED);
+        if (item.getStatus() == ItemStatus.BORROWED || !acceptedRequests.isEmpty()) {
+            throw new IllegalArgumentException(
+                    "Cannot delete this item while it is borrowed or has an accepted booking. Complete or cancel the booking first."
+            );
+        }
+
+        // Clean up saved favorites for this item
+        favoriteItemRepository.deleteByItemId(id);
+
+        // 2. If item has any borrow history (e.g. returned receipts) or reviews, archive as UNAVAILABLE
+        //    so signed receipts, QR verification, and review records remain intact without FK errors.
+        List<BorrowRequest> allRequests = borrowRequestRepository.findByItemId(id);
+        Long reviewCount = reviewRepository.countReviewsByItemId(id);
+        boolean hasReviews = reviewCount != null && reviewCount > 0;
+
+        if (!allRequests.isEmpty() || hasReviews) {
+            for (BorrowRequest req : allRequests) {
+                if (req.getStatus() == RequestStatus.PENDING) {
+                    req.setStatus(RequestStatus.CANCELLED);
+                    borrowRequestRepository.save(req);
+                }
+            }
+            item.setStatus(ItemStatus.UNAVAILABLE);
+            itemRepository.save(item);
+            return;
+        }
+
+        // 3. No borrow history or reviews: safe to remove reports, stored photo, and item row
+        itemReportRepository.deleteByItemId(id);
+        fileStorageService.deleteFileByUrl(item.getImageUrl());
         itemRepository.delete(item);
     }
 
