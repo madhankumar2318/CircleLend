@@ -22,9 +22,9 @@ class CloudinaryConfigTest {
     @Test
     void whenCredentialsProvided_returnsConfiguredCloudinary() {
         CloudinaryConfig config = new CloudinaryConfig();
-        ReflectionTestUtils.setField(config, "cloudName", "ti1pdknj");
-        ReflectionTestUtils.setField(config, "apiKey", "696999518123512");
-        ReflectionTestUtils.setField(config, "apiSecret", "iJvthfKv2JgOBnUZ4ppwnxKbdyQ");
+        ReflectionTestUtils.setField(config, "cloudName", "demo-cloud-name");
+        ReflectionTestUtils.setField(config, "apiKey", "000000000000000");
+        ReflectionTestUtils.setField(config, "apiSecret", "dummy-test-api-secret-value");
 
         Optional<Cloudinary> bean = config.cloudinary();
         assertTrue(bean.isPresent(), "Should configure Cloudinary when credentials are provided");
@@ -33,7 +33,7 @@ class CloudinaryConfigTest {
     @Test
     void whenCloudinaryUrlProvided_returnsConfiguredCloudinary() {
         CloudinaryConfig config = new CloudinaryConfig();
-        ReflectionTestUtils.setField(config, "cloudinaryUrl", "cloudinary://696999518123512:iJvthfKv2JgOBnUZ4ppwnxKbdyQ@ti1pdknj");
+        ReflectionTestUtils.setField(config, "cloudinaryUrl", "cloudinary://000000000000000:dummy-test-api-secret-value@demo-cloud-name");
 
         Optional<Cloudinary> bean = config.cloudinary();
         assertTrue(bean.isPresent(), "Should configure Cloudinary when CLOUDINARY_URL is provided");
