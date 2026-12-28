@@ -77,6 +77,27 @@ const ImageCropModal = ({
     return Math.max(stageSize.w / effW, stageSize.h / effH);
   }, [naturalSize, stageSize, rotation]);
 
+  const clampOffset = useCallback(
+    (x, y, targetZoom = zoom) => {
+      if (!naturalSize.w || !naturalSize.h || !stageSize.w || !stageSize.h) {
+        return { x: 0, y: 0 };
+      }
+      const rotated = rotation % 180 !== 0;
+      const effW = rotated ? naturalSize.h : naturalSize.w;
+      const effH = rotated ? naturalSize.w : naturalSize.h;
+      const scale = getBaseScale() * targetZoom;
+      const renderedW = effW * scale;
+      const renderedH = effH * scale;
+      const maxX = renderedW > stageSize.w ? (renderedW - stageSize.w) / 2 : 0;
+      const maxY = renderedH > stageSize.h ? (renderedH - stageSize.h) / 2 : 0;
+      return {
+        x: Math.max(-maxX, Math.min(maxX, x)),
+        y: Math.max(-maxY, Math.min(maxY, y)),
+      };
+    },
+    [naturalSize, stageSize, rotation, getBaseScale, zoom]
+  );
+
   const handleFitWholeImage = () => {
     if (!naturalSize.w || !naturalSize.h || !stageSize.w || !stageSize.h) return;
     const rotated = rotation % 180 !== 0;
@@ -84,7 +105,8 @@ const ImageCropModal = ({
     const effH = rotated ? naturalSize.w : naturalSize.h;
     const containScale = Math.min(stageSize.w / effW, stageSize.h / effH);
     const coverScale = Math.max(stageSize.w / effW, stageSize.h / effH);
-    const targetZoom = Math.max(0.4, Math.min(3, Number((containScale / coverScale).toFixed(2))));
+    const minZ = circularOverlay ? 1 : 0.4;
+    const targetZoom = Math.max(minZ, Math.min(3, Number((containScale / coverScale).toFixed(2))));
     setZoom(targetZoom);
     setOffset({ x: 0, y: 0 });
   };
@@ -127,19 +149,17 @@ const ImageCropModal = ({
       const [p1, p2] = Array.from(pointersRef.current.values());
       const dist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
       const ratio = dist / pinchRef.current.startDist;
-      const nextZoom = Math.max(0.4, Math.min(3, Number((pinchRef.current.startZoom * ratio).toFixed(2))));
+      const minZ = circularOverlay ? 1 : 0.4;
+      const nextZoom = Math.max(minZ, Math.min(3, Number((pinchRef.current.startZoom * ratio).toFixed(2))));
       setZoom(nextZoom);
+      setOffset((prev) => clampOffset(prev.x, prev.y, nextZoom));
       return;
     }
 
     if (!dragRef.current.active) return;
     const dx = e.clientX - dragRef.current.startX;
     const dy = e.clientY - dragRef.current.startY;
-    const maxPan = Math.max(stageSize.w, stageSize.h) * Math.max(0.8, zoom);
-    setOffset({
-      x: Math.max(-maxPan, Math.min(maxPan, dragRef.current.origX + dx)),
-      y: Math.max(-maxPan, Math.min(maxPan, dragRef.current.origY + dy)),
-    });
+    setOffset(clampOffset(dragRef.current.origX + dx, dragRef.current.origY + dy));
   };
 
   const handlePointerUp = (e) => {
@@ -174,11 +194,14 @@ const ImageCropModal = ({
       e.preventDefault();
       e.stopPropagation();
       const step = e.ctrlKey ? -e.deltaY * 0.01 : e.deltaY < 0 ? 0.1 : -0.1;
-      setZoom((z) => Math.max(0.4, Math.min(3, Number((z + step).toFixed(2)))));
+      const minZ = circularOverlay ? 1 : 0.4;
+      const nextZoom = Math.max(minZ, Math.min(3, Number((zoom + step).toFixed(2))));
+      setZoom(nextZoom);
+      setOffset((prev) => clampOffset(prev.x, prev.y, nextZoom));
     };
     el.addEventListener('wheel', onWheel, { passive: false });
     return () => el.removeEventListener('wheel', onWheel);
-  }, [isOpen, imageSrc]);
+  }, [isOpen, imageSrc, circularOverlay, clampOffset, zoom]);
 
   const handleApplyCrop = async () => {
     if (!imgRef.current || !naturalSize.w || !stageSize.w || applying) return;
@@ -296,15 +319,17 @@ const ImageCropModal = ({
             </div>
           )}
 
-          <button
-            type="button"
-            onClick={handleFitWholeImage}
-            className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-semibold text-emerald-300 flex items-center gap-1 transition"
-            title="Show entire photo without cropping edges"
-          >
-            <Maximize2 className="w-3.5 h-3.5" />
-            <span>Fit All</span>
-          </button>
+          {!circularOverlay && (
+            <button
+              type="button"
+              onClick={handleFitWholeImage}
+              className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-semibold text-emerald-300 flex items-center gap-1 transition"
+              title="Show entire photo without cropping edges"
+            >
+              <Maximize2 className="w-3.5 h-3.5" />
+              <span>Fit All</span>
+            </button>
+          )}
         </div>
 
         {/* Interactive Crop Stage */}
@@ -315,8 +340,15 @@ const ImageCropModal = ({
             onPointerMove={handlePointerMove}
             onPointerUp={handlePointerUp}
             onPointerCancel={handlePointerUp}
-            style={{ aspectRatio: String(currentAspect.ratio), touchAction: 'none' }}
-            className="relative w-full max-w-[380px] max-h-[45vh] bg-slate-950 rounded-xl overflow-hidden border-2 border-emerald-500/80 shadow-inner touch-none select-none cursor-grab active:cursor-grabbing flex items-center justify-center"
+            style={{
+              ...(effectiveAspectId === '1:1' ? {} : { aspectRatio: String(currentAspect.ratio) }),
+              touchAction: 'none',
+            }}
+            className={`relative bg-slate-950 rounded-xl overflow-hidden border-2 border-emerald-500/80 shadow-inner touch-none select-none cursor-grab active:cursor-grabbing flex items-center justify-center ${
+              effectiveAspectId === '1:1'
+                ? 'w-[min(74vw,320px)] h-[min(74vw,320px)]'
+                : 'w-full max-w-[360px]'
+            }`}
           >
             <img
               ref={imgRef}
@@ -335,9 +367,7 @@ const ImageCropModal = ({
             />
 
             {circularOverlay ? (
-              <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-                <div className="w-[88%] h-[88%] rounded-full border-2 border-emerald-400/90 shadow-[0_0_0_9999px_rgba(2,6,23,0.58)]" />
-              </div>
+              <div className="pointer-events-none absolute inset-0 rounded-full border-2 border-emerald-400/90 shadow-[0_0_0_9999px_rgba(2,6,23,0.62)]" />
             ) : (
               <div className="pointer-events-none absolute inset-0 grid grid-cols-3 grid-rows-3">
                 {Array.from({ length: 9 }).map((_, idx) => (
@@ -353,7 +383,10 @@ const ImageCropModal = ({
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => setRotation((r) => (r + 90) % 360)}
+              onClick={() => {
+                setRotation((r) => (r + 90) % 360);
+                setOffset({ x: 0, y: 0 });
+              }}
               className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold flex items-center gap-1.5 transition"
             >
               <RotateCw className="w-3.5 h-3.5" />
