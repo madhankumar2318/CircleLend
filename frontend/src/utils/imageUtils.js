@@ -121,3 +121,41 @@ export function handleImageError(e, category = '', title = '') {
     e.target.src = FALLBACK_SVG;
   }
 }
+
+export const ACCEPTED_IMAGE_TYPES = 'image/jpeg,image/png,image/webp';
+
+/**
+ * Checks whether the current file uses HEIC/HEIF/RAW-like formats that desktop/Android browsers often cannot decode natively.
+ */
+export function isUnsupportedCameraFormat(file) {
+  if (!file) return false;
+  const type = (file.type || '').toLowerCase();
+  const name = (file.name || '').toLowerCase();
+  return (
+    type === 'image/heic' ||
+    type === 'image/heif' ||
+    type === 'image/tiff' ||
+    name.endsWith('.heic') ||
+    name.endsWith('.heif') ||
+    name.endsWith('.tif') ||
+    name.endsWith('.tiff') ||
+    name.endsWith('.dng') ||
+    name.endsWith('.raw')
+  );
+}
+
+/**
+ * Verifies that the browser can actually decode a local/remote image URL before opening the crop modal.
+ */
+export function checkImageDecodable(src) {
+  return new Promise((resolve) => {
+    if (!src) {
+      resolve(false);
+      return;
+    }
+    const probe = new Image();
+    probe.onload = () => resolve(probe.naturalWidth > 0 && probe.naturalHeight > 0);
+    probe.onerror = () => resolve(false);
+    probe.src = src;
+  });
+}

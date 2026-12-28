@@ -1,5 +1,5 @@
-import React, { useState, useRef, useEffect, useCallback } from 'react';
-import { X, Check, RotateCw, RotateCcw, Maximize2, Crop } from 'lucide-react';
+import { useState, useRef, useEffect, useCallback } from 'react';
+import { X, Check, RotateCw, RotateCcw, Maximize2, Crop, AlertCircle, Upload } from 'lucide-react';
 import { useScrollLock } from '../hooks/useScrollLock';
 
 const ASPECT_OPTIONS = [
@@ -8,18 +8,16 @@ const ASPECT_OPTIONS = [
   { id: '16:9', label: '16:9 Wide', ratio: 16 / 9, outW: 1280, outH: 720 },
 ];
 
-const ImageCropModal = ({
-  isOpen,
+const ImageCropEditor = ({
   imageSrc,
-  fileName = 'item-photo.jpg',
-  initialAspectId = '4:3',
-  lockAspect = false,
-  circularOverlay = false,
+  fileName,
+  initialAspectId,
+  lockAspect,
+  circularOverlay,
   onClose,
   onApply,
+  onChooseAnother,
 }) => {
-  useScrollLock(Boolean(isOpen && imageSrc));
-
   const stageRef = useRef(null);
   const imgRef = useRef(null);
   const dragRef = useRef({ active: false, startX: 0, startY: 0, origX: 0, origY: 0 });
@@ -31,29 +29,40 @@ const ImageCropModal = ({
   const [rotation, setRotation] = useState(0);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const [naturalSize, setNaturalSize] = useState({ w: 0, h: 0 });
-  const [stageSize, setStageSize] = useState({ w: 320, h: 240 });
+  const [loadError, setLoadError] = useState(false);
+  const [stageSize, setStageSize] = useState(() =>
+    initialAspectId === '1:1' ? { w: 316, h: 316 } : { w: 320, h: 240 }
+  );
   const [applying, setApplying] = useState(false);
 
   const effectiveAspectId = lockAspect ? initialAspectId : aspectId;
   const currentAspect = ASPECT_OPTIONS.find((a) => a.id === effectiveAspectId) || ASPECT_OPTIONS[0];
 
   const measureStage = useCallback(() => {
-    if (!stageRef.current) return;
-    const rect = stageRef.current.getBoundingClientRect();
-    if (rect.width > 0 && rect.height > 0) {
-      setStageSize({ w: rect.width, h: rect.height });
+    const el = stageRef.current;
+    if (!el) return;
+    const w = el.clientWidth || el.getBoundingClientRect().width;
+    const h = el.clientHeight || el.getBoundingClientRect().height;
+    if (w > 0 && h > 0) {
+      setStageSize((prev) => (prev.w === w && prev.h === h ? prev : { w, h }));
     }
   }, []);
 
   useEffect(() => {
-    if (!isOpen) return undefined;
     const t = setTimeout(measureStage, 30);
     window.addEventListener('resize', measureStage);
+    const ro = typeof ResizeObserver !== 'undefined' && stageRef.current
+      ? new ResizeObserver(measureStage)
+      : null;
+    if (ro && stageRef.current) {
+      ro.observe(stageRef.current);
+    }
     return () => {
       clearTimeout(t);
       window.removeEventListener('resize', measureStage);
+      if (ro) ro.disconnect();
     };
-  }, [isOpen, aspectId, measureStage]);
+  }, [aspectId, measureStage]);
 
   const resetTransforms = useCallback(() => {
     setZoom(1);
@@ -63,9 +72,15 @@ const ImageCropModal = ({
 
   const handleImageLoad = (e) => {
     const img = e.currentTarget;
+    setLoadError(false);
     setNaturalSize({ w: img.naturalWidth, h: img.naturalHeight });
     resetTransforms();
     measureStage();
+  };
+
+  const handleImageLoadError = () => {
+    setLoadError(true);
+    setNaturalSize({ w: 0, h: 0 });
   };
 
   // Compute scale so zoom=1 fits the image nicely ("cover" baseline)
@@ -112,7 +127,7 @@ const ImageCropModal = ({
   };
 
   const handlePointerDown = (e) => {
-    if (applying) return;
+    if (applying || loadError) return;
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
     } catch {
@@ -189,7 +204,7 @@ const ImageCropModal = ({
 
   useEffect(() => {
     const el = stageRef.current;
-    if (!isOpen || !el) return undefined;
+    if (!el || loadError) return undefined;
     const onWheel = (e) => {
       e.preventDefault();
       e.stopPropagation();
@@ -201,10 +216,10 @@ const ImageCropModal = ({
     };
     el.addEventListener('wheel', onWheel, { passive: false });
     return () => el.removeEventListener('wheel', onWheel);
-  }, [isOpen, imageSrc, circularOverlay, clampOffset, zoom]);
+  }, [imageSrc, loadError, circularOverlay, clampOffset, zoom]);
 
   const handleApplyCrop = async () => {
-    if (!imgRef.current || !naturalSize.w || !stageSize.w || applying) return;
+    if (!imgRef.current || !naturalSize.w || !stageSize.w || applying || loadError) return;
     setApplying(true);
     try {
       const { outW, outH } = currentAspect;
@@ -252,8 +267,6 @@ const ImageCropModal = ({
       setApplying(false);
     }
   };
-
-  if (!isOpen || !imageSrc) return null;
 
   const baseScale = getBaseScale();
   const displayScale = baseScale * zoom;
@@ -319,7 +332,7 @@ const ImageCropModal = ({
             </div>
           )}
 
-          {!circularOverlay && (
+          {!circularOverlay && !loadError && (
             <button
               type="button"
               onClick={handleFitWholeImage}
@@ -344,36 +357,63 @@ const ImageCropModal = ({
               ...(effectiveAspectId === '1:1' ? {} : { aspectRatio: String(currentAspect.ratio) }),
               touchAction: 'none',
             }}
-            className={`relative bg-slate-950 rounded-xl overflow-hidden border-2 border-emerald-500/80 shadow-inner touch-none select-none cursor-grab active:cursor-grabbing flex items-center justify-center ${
+            className={`relative bg-slate-950 rounded-xl overflow-hidden border-2 border-emerald-500/80 shadow-inner touch-none select-none flex items-center justify-center ${
+              loadError ? '' : 'cursor-grab active:cursor-grabbing'
+            } ${
               effectiveAspectId === '1:1'
                 ? 'w-[min(74vw,320px)] h-[min(74vw,320px)]'
                 : 'w-full max-w-[360px]'
             }`}
           >
-            <img
-              ref={imgRef}
-              src={imageSrc}
-              alt="Crop preview"
-              crossOrigin={imageSrc.startsWith('http') ? 'anonymous' : undefined}
-              onLoad={handleImageLoad}
-              draggable={false}
-              style={{
-                transform: `translate(${offset.x}px, ${offset.y}px) rotate(${rotation}deg) scale(${displayScale})`,
-                transformOrigin: 'center center',
-                maxWidth: 'none',
-                maxHeight: 'none',
-              }}
-              className="pointer-events-none select-none"
-            />
-
-            {circularOverlay ? (
-              <div className="pointer-events-none absolute inset-0 rounded-full border-2 border-emerald-400/90 shadow-[0_0_0_9999px_rgba(2,6,23,0.62)]" />
-            ) : (
-              <div className="pointer-events-none absolute inset-0 grid grid-cols-3 grid-rows-3">
-                {Array.from({ length: 9 }).map((_, idx) => (
-                  <div key={idx} className="border border-white/15" />
-                ))}
+            {loadError ? (
+              <div className="p-5 text-center space-y-2.5 z-10 max-w-xs">
+                <AlertCircle className="w-8 h-8 text-amber-400 mx-auto" />
+                <p className="text-xs font-bold text-white">
+                  Could not preview this photo
+                </p>
+                <p className="text-[11px] text-slate-300 leading-relaxed">
+                  iPhone HEIC/HEIF or unsupported formats cannot be opened in this browser. Pick a JPG/PNG photo or take a screenshot of it first.
+                </p>
+                {onChooseAnother && (
+                  <button
+                    type="button"
+                    onClick={onChooseAnother}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition"
+                  >
+                    <Upload className="w-3.5 h-3.5" />
+                    <span>Choose Another Photo</span>
+                  </button>
+                )}
               </div>
+            ) : (
+              <>
+                <img
+                  ref={imgRef}
+                  src={imageSrc}
+                  alt=""
+                  crossOrigin={imageSrc.startsWith('http') ? 'anonymous' : undefined}
+                  onLoad={handleImageLoad}
+                  onError={handleImageLoadError}
+                  draggable={false}
+                  style={{
+                    transform: `translate(${offset.x}px, ${offset.y}px) rotate(${rotation}deg) scale(${displayScale})`,
+                    transformOrigin: 'center center',
+                    maxWidth: 'none',
+                    maxHeight: 'none',
+                  }}
+                  className="pointer-events-none select-none"
+                />
+
+                {circularOverlay ? (
+                  <div className="pointer-events-none absolute inset-0 rounded-full border-2 border-emerald-400/90 shadow-[0_0_0_9999px_rgba(2,6,23,0.62)]" />
+                ) : (
+                  <div className="pointer-events-none absolute inset-0 grid grid-cols-3 grid-rows-3">
+                    {Array.from({ length: 9 }).map((_, idx) => (
+                      <div key={idx} className="border border-white/15" />
+                    ))}
+                  </div>
+                )}
+              </>
             )}
           </div>
         </div>
@@ -383,19 +423,21 @@ const ImageCropModal = ({
           <div className="flex items-center gap-2">
             <button
               type="button"
+              disabled={loadError}
               onClick={() => {
                 setRotation((r) => (r + 90) % 360);
                 setOffset({ x: 0, y: 0 });
               }}
-              className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold flex items-center gap-1.5 transition"
+              className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-200 text-xs font-semibold flex items-center gap-1.5 transition"
             >
               <RotateCw className="w-3.5 h-3.5" />
               <span>Rotate</span>
             </button>
             <button
               type="button"
+              disabled={loadError}
               onClick={resetTransforms}
-              className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold flex items-center gap-1.5 transition"
+              className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-300 text-xs font-semibold flex items-center gap-1.5 transition"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               <span>Reset</span>
@@ -404,7 +446,7 @@ const ImageCropModal = ({
 
           <button
             type="button"
-            disabled={applying || !naturalSize.w}
+            disabled={applying || loadError || !naturalSize.w}
             onClick={handleApplyCrop}
             className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-bold flex items-center gap-1.5 shadow-md transition"
           >
@@ -414,6 +456,36 @@ const ImageCropModal = ({
         </div>
       </div>
     </div>
+  );
+};
+
+const ImageCropModal = ({
+  isOpen,
+  imageSrc,
+  fileName = 'item-photo.jpg',
+  initialAspectId = '4:3',
+  lockAspect = false,
+  circularOverlay = false,
+  onClose,
+  onApply,
+  onChooseAnother,
+}) => {
+  useScrollLock(Boolean(isOpen && imageSrc));
+
+  if (!isOpen || !imageSrc) return null;
+
+  return (
+    <ImageCropEditor
+      key={imageSrc}
+      imageSrc={imageSrc}
+      fileName={fileName}
+      initialAspectId={initialAspectId}
+      lockAspect={lockAspect}
+      circularOverlay={circularOverlay}
+      onClose={onClose}
+      onApply={onApply}
+      onChooseAnother={onChooseAnother}
+    />
   );
 };
 

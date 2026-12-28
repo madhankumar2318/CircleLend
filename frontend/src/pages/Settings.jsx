@@ -31,7 +31,7 @@ import { useToast } from '../context/ToastContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useLocationFilter } from '../context/LocationContext';
 import { compressImage } from '../utils/imageCompressor';
-import { resolveItemImageUrl } from '../utils/imageUtils';
+import { resolveItemImageUrl, ACCEPTED_IMAGE_TYPES, isUnsupportedCameraFormat, checkImageDecodable } from '../utils/imageUtils';
 import ImageCropModal from '../components/ImageCropModal';
 
 const Settings = () => {
@@ -155,32 +155,44 @@ const Settings = () => {
     setCropModal({ isOpen: false, src: '', fileName: 'avatar.jpg', isObjectUrl: false });
   };
 
-  // Step 1: Open circular crop/alignment modal when user picks a photo
-  const handleAvatarFileChange = (e) => {
+  // Step 1: Open circular crop/alignment modal when user picks a decodable photo
+  const handleAvatarFileChange = async (e) => {
     const file = e.target.files?.[0];
+    if (fileInputRef.current) fileInputRef.current.value = '';
     if (!file) return;
 
-    if (!file.type.startsWith('image/')) {
-      toast.error('Please select an image file (JPEG, PNG, WebP).');
-      if (fileInputRef.current) fileInputRef.current.value = '';
+    const unsupported = isUnsupportedCameraFormat(file);
+    if (!file.type.startsWith('image/') && !unsupported) {
+      toast.error('Please select an image file (JPG, PNG, or WebP).');
       return;
     }
 
     const objectUrl = URL.createObjectURL(file);
+    const canDecode = await checkImageDecodable(objectUrl);
+    if (!canDecode) {
+      URL.revokeObjectURL(objectUrl);
+      toast.error(
+        unsupported
+          ? 'This iPhone HEIC/camera format cannot be previewed in this browser. Pick a JPG/PNG photo or take a screenshot of it first.'
+          : 'Could not read this photo file. Please select a JPG, PNG, or WebP image.'
+      );
+      return;
+    }
+
     setCropModal({
       isOpen: true,
       src: objectUrl,
       fileName: file.name || 'avatar.jpg',
       isObjectUrl: true,
     });
-    if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
   const handleAdjustExistingAvatar = async () => {
     if (!formData.avatarUrl) return;
     const resolved = resolveItemImageUrl(formData.avatarUrl);
     try {
-      const resp = await fetch(resolved);
+      // Bypass cached non-CORS image response so canvas export succeeds cleanly
+      const resp = await fetch(resolved, { mode: 'cors', cache: 'reload' });
       if (resp.ok) {
         const blob = await resp.blob();
         const objectUrl = URL.createObjectURL(blob);
@@ -503,7 +515,7 @@ const Settings = () => {
                 type="file"
                 ref={fileInputRef}
                 onChange={handleAvatarFileChange}
-                accept="image/*"
+                accept={ACCEPTED_IMAGE_TYPES}
                 className="hidden"
               />
             </div>
@@ -1296,6 +1308,10 @@ const Settings = () => {
         circularOverlay
         onClose={closeCropModal}
         onApply={handleCroppedAvatarApply}
+        onChooseAnother={() => {
+          closeCropModal();
+          fileInputRef.current?.click();
+        }}
       />
     </div>
   );

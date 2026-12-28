@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { useToast } from '../context/ToastContext';
 import { compressImage } from '../utils/imageCompressor';
+import { ACCEPTED_IMAGE_TYPES, isUnsupportedCameraFormat, checkImageDecodable } from '../utils/imageUtils';
 
 const CATEGORIES = [
   'Electronics',
@@ -73,14 +74,28 @@ const AddItem = () => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
   };
 
-  const handleFileChange = (e) => {
+  const handleFileChange = async (e) => {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
-    if (!file.type.startsWith('image/')) {
+    const unsupported = isUnsupportedCameraFormat(file);
+    if (!file.type.startsWith('image/') && !unsupported) {
       setError('Please select a valid image file (PNG, JPG, WEBP)');
       return;
     }
+
+    const probeUrl = URL.createObjectURL(file);
+    const canDecode = await checkImageDecodable(probeUrl);
+    URL.revokeObjectURL(probeUrl);
+    if (!canDecode) {
+      const msg = unsupported
+        ? 'This iPhone HEIC/camera format cannot be previewed in this browser. Pick a JPG/PNG photo or take a screenshot of it first.'
+        : 'Could not read this image file. Please select a valid PNG, JPG, or WEBP photo.';
+      setError(msg);
+      toast.error(msg);
+      return;
+    }
+
     setSelectedFile(file);
     setError('');
 
@@ -425,7 +440,7 @@ const AddItem = () => {
                 <span className="text-[10px] text-gray-400 dark:text-gray-500 mt-0.5">PNG, JPG, WEBP up to 10MB</span>
                 <input
                   type="file"
-                  accept="image/*"
+                  accept={ACCEPTED_IMAGE_TYPES}
                   onChange={handleFileChange}
                   className="hidden"
                 />
