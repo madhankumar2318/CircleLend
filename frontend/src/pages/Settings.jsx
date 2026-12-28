@@ -21,7 +21,8 @@ import {
   History,
   CheckCircle2,
   Lock,
-  ShieldAlert
+  ShieldAlert,
+  Crop
 } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import api from '../services/api';
@@ -30,6 +31,8 @@ import { useToast } from '../context/ToastContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useLocationFilter } from '../context/LocationContext';
 import { compressImage } from '../utils/imageCompressor';
+import { resolveItemImageUrl } from '../utils/imageUtils';
+import ImageCropModal from '../components/ImageCropModal';
 
 const Settings = () => {
   const { user, updateUser, logout } = useAuth();
@@ -46,6 +49,12 @@ const Settings = () => {
   const [saving, setSaving] = useState(false);
   const [savingPrivacyToggle, setSavingPrivacyToggle] = useState(false);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const [cropModal, setCropModal] = useState({
+    isOpen: false,
+    src: '',
+    fileName: 'avatar.jpg',
+    isObjectUrl: false,
+  });
   const [trustScore, setTrustScore] = useState(null);
 
   // 🔒 Security & Password Form States
@@ -127,7 +136,7 @@ const Settings = () => {
     };
 
     fetchProfile();
-  }, [user?.id]);
+  }, [user?.id, user?.avatarUrl]);
 
   const handleInputChange = (e) => {
     const { name, value } = e.target;
@@ -139,47 +148,116 @@ const Settings = () => {
     setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
-  // Handle client-side compressed photo upload
-  const handleAvatarFileChange = async (e) => {
+  const closeCropModal = () => {
+    if (cropModal.isObjectUrl && cropModal.src) {
+      URL.revokeObjectURL(cropModal.src);
+    }
+    setCropModal({ isOpen: false, src: '', fileName: 'avatar.jpg', isObjectUrl: false });
+  };
+
+  // Step 1: Open circular crop/alignment modal when user picks a photo
+  const handleAvatarFileChange = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
     if (!file.type.startsWith('image/')) {
       toast.error('Please select an image file (JPEG, PNG, WebP).');
+      if (fileInputRef.current) fileInputRef.current.value = '';
       return;
     }
 
+    const objectUrl = URL.createObjectURL(file);
+    setCropModal({
+      isOpen: true,
+      src: objectUrl,
+      fileName: file.name || 'avatar.jpg',
+      isObjectUrl: true,
+    });
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+
+  const handleAdjustExistingAvatar = async () => {
+    if (!formData.avatarUrl) return;
+    const resolved = resolveItemImageUrl(formData.avatarUrl);
+    try {
+      const resp = await fetch(resolved);
+      if (resp.ok) {
+        const blob = await resp.blob();
+        const objectUrl = URL.createObjectURL(blob);
+        setCropModal({
+          isOpen: true,
+          src: objectUrl,
+          fileName: 'avatar.jpg',
+          isObjectUrl: true,
+        });
+        return;
+      }
+    } catch {
+      // Fallback to direct URL if fetch fails
+    }
+    setCropModal({
+      isOpen: true,
+      src: resolved,
+      fileName: 'avatar.jpg',
+      isObjectUrl: false,
+    });
+  };
+
+  // Step 2: Compress, upload, and persist cropped avatar immediately across desktop & mobile
+  const handleCroppedAvatarApply = async (croppedFile, croppedPreviewUrl) => {
+    if (croppedPreviewUrl) {
+      URL.revokeObjectURL(croppedPreviewUrl);
+    }
+    closeCropModal();
+
     setUploadingAvatar(true);
     try {
-      const compressedBlob = await compressImage(file, {
-        maxWidth: 800,
-        maxHeight: 800,
-        quality: 0.8,
-        maxSizeKB: 200,
+      const compressedBlob = await compressImage(croppedFile, {
+        maxWidth: 640,
+        maxHeight: 640,
+        quality: 0.85,
+        maxSizeKB: 180,
       });
 
       const uploadData = new FormData();
-      uploadData.append('file', compressedBlob, file.name);
+      uploadData.append('file', compressedBlob, croppedFile.name || 'avatar.jpg');
 
-      const res = await api.post('/files/upload', uploadData, {
+      const uploadRes = await api.post('/files/upload', uploadData, {
         headers: { 'Content-Type': 'multipart/form-data' },
       });
 
-      const photoUrl = res.data.fileUrl || res.data.url;
-      setFormData((prev) => ({ ...prev, avatarUrl: photoUrl }));
-      toast.success('Profile photo uploaded and compressed! 🎉');
+      const photoUrl = uploadRes.data.fileUrl || uploadRes.data.url;
+      const saveRes = await api.patch('/users/avatar', { avatarUrl: photoUrl });
+      const persistedUrl = saveRes.data?.avatarUrl || photoUrl;
+
+      setFormData((prev) => ({ ...prev, avatarUrl: persistedUrl }));
+      if (user) {
+        updateUser({ ...user, avatarUrl: persistedUrl });
+      }
+      toast.success('Profile photo updated! ✨');
     } catch (err) {
       console.error('Failed to upload avatar', err);
       toast.error(err.response?.data?.message || 'Failed to upload photo. Please try again.');
     } finally {
       setUploadingAvatar(false);
-      if (fileInputRef.current) fileInputRef.current.value = '';
     }
   };
 
-  const handleRemoveAvatar = () => {
-    setFormData((prev) => ({ ...prev, avatarUrl: '' }));
-    toast.info('Profile photo removed. Save changes to confirm.');
+  const handleRemoveAvatar = async () => {
+    setUploadingAvatar(true);
+    try {
+      await api.patch('/users/avatar', { avatarUrl: '' });
+      setFormData((prev) => ({ ...prev, avatarUrl: '' }));
+      if (user) {
+        updateUser({ ...user, avatarUrl: null });
+      }
+      toast.success('Profile photo removed.');
+    } catch (err) {
+      console.error('Failed to remove avatar', err);
+      toast.error(err.response?.data?.message || 'Failed to remove profile photo.');
+    } finally {
+      setUploadingAvatar(false);
+    }
   };
 
   const handleToggleHidePhone = async () => {
@@ -395,10 +473,10 @@ const Settings = () => {
           {/* Avatar Upload Header */}
           <div className="flex flex-col sm:flex-row items-center sm:items-start gap-6 pb-6 border-b border-slate-200 dark:border-slate-800">
             <div className="relative group">
-              <div className="w-24 h-24 rounded-3xl overflow-hidden bg-gradient-to-tr from-emerald-600 to-teal-500 text-white flex items-center justify-center font-black text-3xl shadow-md border-2 border-white dark:border-slate-800">
+              <div className="w-24 h-24 rounded-full overflow-hidden bg-gradient-to-tr from-emerald-600 to-teal-500 text-white flex items-center justify-center font-black text-3xl shadow-md border-2 border-emerald-500/40 dark:border-slate-700">
                 {formData.avatarUrl ? (
                   <img
-                    src={formData.avatarUrl}
+                    src={resolveItemImageUrl(formData.avatarUrl)}
                     alt={formData.fullName}
                     className="w-full h-full object-cover"
                   />
@@ -411,7 +489,7 @@ const Settings = () => {
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
                 disabled={uploadingAvatar}
-                className="absolute -bottom-2 -right-2 p-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl shadow-md transition border-2 border-white dark:border-slate-800"
+                className="absolute bottom-0 right-0 p-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-full shadow-md transition border-2 border-white dark:border-slate-900"
                 title={t('uploadPhoto')}
               >
                 {uploadingAvatar ? (
@@ -444,17 +522,29 @@ const Settings = () => {
                   disabled={uploadingAvatar}
                   className="px-3 py-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-transparent rounded-xl text-xs font-semibold shadow-2xs transition"
                 >
-                  {uploadingAvatar ? t('compressing') : t('uploadPhoto')}
+                  {uploadingAvatar ? 'Saving...' : t('uploadPhoto')}
                 </button>
                 {formData.avatarUrl && (
-                  <button
-                    type="button"
-                    onClick={handleRemoveAvatar}
-                    className="px-3 py-1.5 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-xl text-xs font-semibold transition flex items-center gap-1"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                    {t('remove')}
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      onClick={handleAdjustExistingAvatar}
+                      disabled={uploadingAvatar}
+                      className="px-3 py-1.5 bg-emerald-50 dark:bg-emerald-950/50 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 rounded-xl text-xs font-semibold transition flex items-center gap-1"
+                    >
+                      <Crop className="w-3.5 h-3.5" />
+                      Adjust / Crop
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleRemoveAvatar}
+                      disabled={uploadingAvatar}
+                      className="px-3 py-1.5 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-xl text-xs font-semibold transition flex items-center gap-1"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      {t('remove')}
+                    </button>
+                  </>
                 )}
               </div>
             </div>
@@ -659,10 +749,10 @@ const Settings = () => {
 
         <div className="p-5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-300 dark:border-slate-800 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div className="flex items-center gap-4">
-            <div className="w-14 h-14 rounded-2xl overflow-hidden bg-gradient-to-tr from-emerald-600 to-teal-500 text-white flex items-center justify-center font-black text-xl shadow-xs border border-emerald-400/30 flex-shrink-0">
+            <div className="w-14 h-14 rounded-full overflow-hidden bg-gradient-to-tr from-emerald-600 to-teal-500 text-white flex items-center justify-center font-black text-xl shadow-xs border border-emerald-400/30 flex-shrink-0">
               {formData.avatarUrl ? (
                 <img
-                  src={formData.avatarUrl}
+                  src={resolveItemImageUrl(formData.avatarUrl)}
                   alt={formData.fullName}
                   className="w-full h-full object-cover"
                 />
@@ -1197,6 +1287,16 @@ const Settings = () => {
           </div>
         </div>
       )}
+      <ImageCropModal
+        isOpen={cropModal.isOpen}
+        imageSrc={cropModal.src}
+        fileName={cropModal.fileName}
+        initialAspectId="1:1"
+        lockAspect
+        circularOverlay
+        onClose={closeCropModal}
+        onApply={handleCroppedAvatarApply}
+      />
     </div>
   );
 };

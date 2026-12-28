@@ -12,6 +12,9 @@ const ImageCropModal = ({
   isOpen,
   imageSrc,
   fileName = 'item-photo.jpg',
+  initialAspectId = '4:3',
+  lockAspect = false,
+  circularOverlay = false,
   onClose,
   onApply,
 }) => {
@@ -23,7 +26,7 @@ const ImageCropModal = ({
   const pointersRef = useRef(new Map());
   const pinchRef = useRef({ active: false, startDist: 0, startZoom: 1 });
 
-  const [aspectId, setAspectId] = useState('4:3');
+  const [aspectId, setAspectId] = useState(initialAspectId);
   const [zoom, setZoom] = useState(1);
   const [rotation, setRotation] = useState(0);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
@@ -31,7 +34,8 @@ const ImageCropModal = ({
   const [stageSize, setStageSize] = useState({ w: 320, h: 240 });
   const [applying, setApplying] = useState(false);
 
-  const currentAspect = ASPECT_OPTIONS.find((a) => a.id === aspectId) || ASPECT_OPTIONS[0];
+  const effectiveAspectId = lockAspect ? initialAspectId : aspectId;
+  const currentAspect = ASPECT_OPTIONS.find((a) => a.id === effectiveAspectId) || ASPECT_OPTIONS[0];
 
   const measureStage = useCallback(() => {
     if (!stageRef.current) return;
@@ -266,25 +270,31 @@ const ImageCropModal = ({
 
         {/* Aspect Ratio Presets */}
         <div className="px-4 pt-3 flex flex-wrap items-center justify-between gap-2">
-          <div className="inline-flex p-1 rounded-xl bg-slate-800/90 border border-slate-700/70 gap-1">
-            {ASPECT_OPTIONS.map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                onClick={() => {
-                  setAspectId(opt.id);
-                  setOffset({ x: 0, y: 0 });
-                }}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${
-                  aspectId === opt.id
-                    ? 'bg-emerald-600 text-white shadow-xs'
-                    : 'text-slate-300 hover:text-white'
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
+          {lockAspect ? (
+            <span className="px-3 py-1 rounded-xl bg-slate-800/90 border border-slate-700/70 text-[11px] font-bold text-emerald-300">
+              1:1 Profile Avatar
+            </span>
+          ) : (
+            <div className="inline-flex p-1 rounded-xl bg-slate-800/90 border border-slate-700/70 gap-1">
+              {ASPECT_OPTIONS.map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => {
+                    setAspectId(opt.id);
+                    setOffset({ x: 0, y: 0 });
+                  }}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${
+                    aspectId === opt.id
+                      ? 'bg-emerald-600 text-white shadow-xs'
+                      : 'text-slate-300 hover:text-white'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          )}
 
           <button
             type="button"
@@ -312,6 +322,7 @@ const ImageCropModal = ({
               ref={imgRef}
               src={imageSrc}
               alt="Crop preview"
+              crossOrigin={imageSrc.startsWith('http') ? 'anonymous' : undefined}
               onLoad={handleImageLoad}
               draggable={false}
               style={{
@@ -323,12 +334,17 @@ const ImageCropModal = ({
               className="pointer-events-none select-none"
             />
 
-            {/* Rule-of-thirds grid overlay */}
-            <div className="pointer-events-none absolute inset-0 grid grid-cols-3 grid-rows-3">
-              {Array.from({ length: 9 }).map((_, idx) => (
-                <div key={idx} className="border border-white/15" />
-              ))}
-            </div>
+            {circularOverlay ? (
+              <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                <div className="w-[88%] h-[88%] rounded-full border-2 border-emerald-400/90 shadow-[0_0_0_9999px_rgba(2,6,23,0.58)]" />
+              </div>
+            ) : (
+              <div className="pointer-events-none absolute inset-0 grid grid-cols-3 grid-rows-3">
+                {Array.from({ length: 9 }).map((_, idx) => (
+                  <div key={idx} className="border border-white/15" />
+                ))}
+              </div>
+            )}
           </div>
         </div>
 

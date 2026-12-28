@@ -103,6 +103,38 @@ public class UserService {
         return mapToDto(savedUser, null);
     }
 
+    @Transactional
+    public UserProfileDto updateAvatar(String currentEmail, String rawAvatarUrl) {
+        User user = userRepository.findByEmail(currentEmail.toLowerCase().trim())
+                .orElseThrow(() -> new IllegalArgumentException("User not found: " + currentEmail));
+
+        String cleanAvatarUrl = null;
+        if (rawAvatarUrl != null && !rawAvatarUrl.trim().isEmpty()) {
+            String trimmed = rawAvatarUrl.trim();
+            if (trimmed.length() > 1000) {
+                throw new IllegalArgumentException("Avatar URL cannot exceed 1000 characters");
+            }
+            String lower = trimmed.toLowerCase();
+            if (!lower.startsWith("https://") && !lower.startsWith("http://") && !trimmed.startsWith("/api/files/")) {
+                throw new IllegalArgumentException("Invalid avatar image URL");
+            }
+            cleanAvatarUrl = trimmed;
+        }
+
+        user.setAvatarUrl(cleanAvatarUrl);
+        User savedUser = userRepository.save(user);
+
+        auditLogService.log(
+                "USER_AVATAR_UPDATED",
+                "USER",
+                savedUser.getId(),
+                currentEmail,
+                cleanAvatarUrl != null ? "Profile photo updated" : "Profile photo removed"
+        );
+
+        return mapToDto(savedUser, null);
+    }
+
     @Transactional(readOnly = true)
     public UserProfileDto getPublicProfile(Long userId) {
         User user = userRepository.findById(userId)

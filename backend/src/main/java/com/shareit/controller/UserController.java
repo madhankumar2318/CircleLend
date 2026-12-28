@@ -45,6 +45,15 @@ public class UserController {
         return ResponseEntity.ok(userService.updateHidePhoneNumber(authentication.getName(), hidePhoneNumber));
     }
 
+    @PatchMapping("/avatar")
+    public ResponseEntity<UserProfileDto> updateAvatar(
+            Authentication authentication,
+            @RequestBody Map<String, String> payload
+    ) {
+        String avatarUrl = payload != null ? payload.get("avatarUrl") : null;
+        return ResponseEntity.ok(userService.updateAvatar(authentication.getName(), avatarUrl));
+    }
+
     @PutMapping("/change-password")
     public ResponseEntity<?> changePassword(
             Authentication authentication,

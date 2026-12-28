@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import { useToast } from '../context/ToastContext';
 import { installPwa } from '../utils/pwaInstaller';
+import { resolveItemImageUrl } from '../utils/imageUtils';
 
 const Navbar = () => {
   const { user, logout, isAuthenticated } = useAuth();
@@ -36,6 +37,9 @@ const Navbar = () => {
   const toast = useToast();
   const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
   const [safetyModalOpen, setSafetyModalOpen] = useState(false);
+  const [failedAvatarUrl, setFailedAvatarUrl] = useState('');
+  const resolvedAvatarUrl = user?.avatarUrl ? resolveItemImageUrl(user.avatarUrl) : '';
+  const showAvatarImg = Boolean(resolvedAvatarUrl) && failedAvatarUrl !== resolvedAvatarUrl;
   const profileDropdownRef = useRef(null);
   const mobileProfileDropdownRef = useRef(null);
   const navigate = useNavigate();
@@ -85,8 +89,13 @@ const Navbar = () => {
       {/* Header: User Info */}
       <div className="p-3.5 flex items-center gap-3">
         <div className="w-10 h-10 rounded-2xl overflow-hidden bg-gradient-to-tr from-emerald-600 to-teal-500 text-white flex items-center justify-center font-bold text-sm shadow-xs border border-emerald-500/30 flex-shrink-0">
-          {user?.avatarUrl ? (
-            <img src={user.avatarUrl} alt={user.fullName} className="w-full h-full object-cover" />
+          {showAvatarImg ? (
+            <img
+              src={resolvedAvatarUrl}
+              alt={user?.fullName || 'Profile'}
+              onError={() => setFailedAvatarUrl(resolvedAvatarUrl)}
+              className="w-full h-full object-cover"
+            />
           ) : (
             <span>{(user?.fullName || 'U').charAt(0).toUpperCase()}</span>
           )}
@@ -294,8 +303,13 @@ const Navbar = () => {
                       aria-label="Open user profile menu"
                     >
                       <div className="w-8 h-8 rounded-full overflow-hidden bg-gradient-to-tr from-emerald-600 to-teal-500 text-white flex items-center justify-center font-bold text-xs shadow-xs border border-emerald-500/30 flex-shrink-0">
-                        {user?.avatarUrl ? (
-                          <img src={user.avatarUrl} alt={user.fullName} className="w-full h-full object-cover" />
+                        {showAvatarImg ? (
+                          <img
+                            src={resolvedAvatarUrl}
+                            alt={user?.fullName || 'Profile'}
+                            onError={() => setFailedAvatarUrl(resolvedAvatarUrl)}
+                            className="w-full h-full object-cover"
+                          />
                         ) : (
                           <span>{(user?.fullName || 'U').charAt(0).toUpperCase()}</span>
                         )}
@@ -383,8 +397,13 @@ const Navbar = () => {
                     aria-label="Open user profile menu"
                   >
                     <div className="w-7 h-7 rounded-full overflow-hidden bg-gradient-to-tr from-emerald-600 to-teal-500 text-white flex items-center justify-center font-extrabold text-xs shadow-xs border border-emerald-500/40 flex-shrink-0">
-                      {user?.avatarUrl ? (
-                        <img src={user.avatarUrl} alt={user.fullName} className="w-full h-full object-cover" />
+                      {showAvatarImg ? (
+                        <img
+                          src={resolvedAvatarUrl}
+                          alt={user?.fullName || 'Profile'}
+                          onError={() => setFailedAvatarUrl(resolvedAvatarUrl)}
+                          className="w-full h-full object-cover"
+                        />
                       ) : (
                         <span>{(user?.fullName || 'U').charAt(0).toUpperCase()}</span>
                       )}
