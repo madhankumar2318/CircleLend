@@ -10,6 +10,7 @@ import com.shareit.repository.BorrowRequestRepository;
 import com.shareit.repository.ReviewRepository;
 import com.shareit.repository.UserRepository;
 import com.shareit.security.HtmlSanitizer;
+import com.shareit.util.ImageUrlNormalizer;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
@@ -89,6 +90,7 @@ public class ReviewService {
                 .itemTitle(r.getItem().getTitle())
                 .reviewerId(r.getReviewer().getId())
                 .reviewerName(r.getReviewer().getFullName())
+                .reviewerAvatarUrl(ImageUrlNormalizer.normalize(r.getReviewer().getAvatarUrl()))
                 .rating(r.getRating())
                 .comment(r.getComment())
                 .createdAt(r.getCreatedAt())

@@ -15,6 +15,7 @@ import com.shareit.repository.ReviewRepository;
 import com.shareit.repository.UserRepository;
 import com.shareit.security.HtmlSanitizer;
 import com.shareit.security.PiiMasker;
+import com.shareit.util.ImageUrlNormalizer;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
@@ -75,7 +76,7 @@ public class ItemService {
                 .title(HtmlSanitizer.sanitize(dto.getTitle()))
                 .description(HtmlSanitizer.sanitize(dto.getDescription()))
                 .category(HtmlSanitizer.sanitize(dto.getCategory()))
-                .imageUrl(normalizeImageUrl(dto.getImageUrl()))
+                .imageUrl(ImageUrlNormalizer.normalize(dto.getImageUrl()))
                 .location(rawLocation)
                 .pincode(pincode)
                 .state(state)
@@ -257,7 +258,7 @@ public class ItemService {
             item.setCategory(HtmlSanitizer.sanitize(dto.getCategory()));
         }
         if (dto.getImageUrl() != null) {
-            item.setImageUrl(normalizeImageUrl(dto.getImageUrl()));
+            item.setImageUrl(ImageUrlNormalizer.normalize(dto.getImageUrl()));
         }
         boolean locationChanged = false;
         if (dto.getLocation() != null) {
@@ -377,7 +378,7 @@ public class ItemService {
                 .title(item.getTitle())
                 .description(item.getDescription())
                 .category(item.getCategory())
-                .imageUrl(normalizeImageUrl(item.getImageUrl()))
+                .imageUrl(ImageUrlNormalizer.normalize(item.getImageUrl()))
                 .location(item.getLocation())
                 .pincode(item.getPincode())
                 .state(item.getState())
@@ -395,6 +396,7 @@ public class ItemService {
                 .ownerName(item.getOwner().getFullName())
                 .ownerEmail(PiiMasker.maskEmail(item.getOwner().getEmail()))
                 .ownerPhone(displayPhone)
+                .ownerAvatarUrl(ImageUrlNormalizer.normalize(item.getOwner().getAvatarUrl()))
                 .createdAt(item.getCreatedAt())
                 .updatedAt(item.getUpdatedAt())
                 .build();
@@ -402,31 +404,5 @@ public class ItemService {
 
     private String firstNonNull(String primary, String fallback) {
         return primary != null ? primary : fallback;
-    }
-
-    private String normalizeImageUrl(String url) {
-        if (url == null || url.isBlank()) {
-            return null;
-        }
-        String clean = url.trim();
-        // If it was saved with old/previous Render service or localhost, rewrite to active service
-        if (clean.contains("share-it-wmi3.onrender.com")
-                || clean.contains("share-it-xd01.onrender.com")
-                || clean.contains("localhost:")
-                || clean.contains("127.0.0.1:")) {
-            String fileName = clean.substring(clean.lastIndexOf('/') + 1);
-            return "https://circlelend.onrender.com/api/files/" + fileName;
-        }
-        // If it was saved as relative /api/files/... or /files/...
-        if (clean.startsWith("/api/files/") || clean.startsWith("/files/")) {
-            String fileName = clean.substring(clean.lastIndexOf('/') + 1);
-            return "https://circlelend.onrender.com/api/files/" + fileName;
-        }
-        // Only permit safe http/https image URLs (block javascript:, data:, vbscript:, etc.)
-        String lower = clean.toLowerCase();
-        if (!lower.startsWith("https://") && !lower.startsWith("http://")) {
-            return null;
-        }
-        return clean;
     }
 }

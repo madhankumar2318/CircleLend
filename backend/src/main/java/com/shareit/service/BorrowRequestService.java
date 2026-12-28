@@ -14,6 +14,7 @@ import com.shareit.repository.NotificationRepository;
 import com.shareit.repository.UserRepository;
 import com.shareit.security.HtmlSanitizer;
 import com.shareit.security.PiiMasker;
+import com.shareit.util.ImageUrlNormalizer;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
@@ -741,10 +742,12 @@ public class BorrowRequestService {
                 .ownerName(req.getItem().getOwner().getFullName())
                 .ownerEmail(req.getItem().getOwner().getEmail())
                 .ownerPhone(ownerPhone)
+                .ownerAvatarUrl(ImageUrlNormalizer.normalize(req.getItem().getOwner().getAvatarUrl()))
                 .borrowerId(req.getBorrower().getId())
                 .borrowerName(req.getBorrower().getFullName())
                 .borrowerEmail(req.getBorrower().getEmail())
                 .borrowerPhone(borrowerPhone)
+                .borrowerAvatarUrl(ImageUrlNormalizer.normalize(req.getBorrower().getAvatarUrl()))
                 .borrowerTrust(borrowerTrust)
                 .startDate(req.getStartDate())
                 .endDate(req.getEndDate())

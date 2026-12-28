@@ -17,6 +17,7 @@ public class WishlistOfferDto {
     private Long lenderId;
     private String lenderName;
     private String lenderPhone;
+    private String lenderAvatarUrl;
     private String message;
     private String status;
     private Long linkedItemId;

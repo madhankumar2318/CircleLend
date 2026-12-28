@@ -9,6 +9,7 @@ import WishlistChatModal from '../components/WishlistChatModal';
 import ConfirmModal from '../components/ConfirmModal';
 import ScrollableStrip from '../components/ScrollableStrip';
 import TrustBadge from '../components/TrustBadge';
+import UserAvatar from '../components/UserAvatar';
 import { resolveItemImageUrl, handleImageError } from '../utils/imageUtils';
 import { formatDateDMY } from '../utils/dateUtils';
 import {
@@ -157,12 +158,14 @@ const CommunityWishlist = () => {
         if (foundOffer) {
           const isAuthor = Boolean(user && user.id === req.userId);
           const otherParty = isAuthor ? foundOffer.lenderName : req.userName;
+          const otherPartyAvatar = isAuthor ? foundOffer.lenderAvatarUrl : req.userAvatarUrl;
           setActiveChat({
             offer: foundOffer,
             wishlistTitle: req.title,
             wishlistCategory: req.category,
             wishlistLocation: req.location,
             otherPartyName: otherParty,
+            otherPartyAvatarUrl: otherPartyAvatar,
             isAuthor,
           });
           return true;
@@ -261,6 +264,7 @@ const CommunityWishlist = () => {
           wishlistCategory: targetWishlist.category,
           wishlistLocation: targetWishlist.location,
           otherPartyName: targetWishlist.userName,
+          otherPartyAvatarUrl: targetWishlist.userAvatarUrl,
           isAuthor: false,
         });
       }
@@ -552,9 +556,12 @@ const CommunityWishlist = () => {
                   {/* Top Bar: Requester & Urgency */}
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
-                      <div className="w-8 h-8 rounded-full bg-emerald-600 text-white font-bold text-xs flex items-center justify-center">
-                        {req.userName ? req.userName.charAt(0).toUpperCase() : 'U'}
-                      </div>
+                      <UserAvatar
+                        src={req.userAvatarUrl}
+                        name={req.userName}
+                        sizeClass="w-8 h-8"
+                        textClass="text-xs"
+                      />
                       <div>
                         <div className="text-xs font-bold text-gray-800 dark:text-gray-200">
                           {req.userName}
@@ -636,6 +643,7 @@ const CommunityWishlist = () => {
                                       wishlistCategory: req.category,
                                       wishlistLocation: req.location,
                                       otherPartyName: req.userName,
+                                      otherPartyAvatarUrl: req.userAvatarUrl,
                                       isAuthor: false,
                                     })
                                   }
@@ -857,9 +865,13 @@ const CommunityWishlist = () => {
                                 >
                                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                                     <div className="flex flex-wrap items-center gap-1.5 font-bold text-gray-800 dark:text-gray-200 min-w-0">
-                                      <div className="w-6 h-6 rounded-full bg-emerald-600 text-white flex items-center justify-center text-[10px] font-bold shrink-0">
-                                        {offer.lenderName ? offer.lenderName.charAt(0).toUpperCase() : 'N'}
-                                      </div>
+                                      <UserAvatar
+                                        src={offer.lenderAvatarUrl}
+                                        name={offer.lenderName}
+                                        sizeClass="w-6 h-6"
+                                        textClass="text-[10px]"
+                                        fallbackLetter="N"
+                                      />
                                       <span className="truncate">{offer.lenderName || 'Neighbor'}</span>
                                       {offer.lenderTrust && <TrustBadge trust={offer.lenderTrust} />}
                                     </div>
@@ -924,6 +936,7 @@ const CommunityWishlist = () => {
                                             wishlistCategory: req.category,
                                             wishlistLocation: req.location,
                                             otherPartyName: offer.lenderName,
+                                            otherPartyAvatarUrl: offer.lenderAvatarUrl,
                                             isAuthor: true,
                                           })
                                         }
@@ -986,6 +999,7 @@ const CommunityWishlist = () => {
         wishlistCategory={activeChat?.wishlistCategory}
         wishlistLocation={activeChat?.wishlistLocation}
         otherPartyName={activeChat?.otherPartyName}
+        otherPartyAvatarUrl={activeChat?.otherPartyAvatarUrl}
         isAuthor={Boolean(activeChat?.isAuthor)}
         myItems={visibleMyItems}
         onOfferUpdated={(updatedOffer) => {

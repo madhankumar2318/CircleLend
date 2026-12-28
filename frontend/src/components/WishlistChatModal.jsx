@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { resolveItemImageUrl, handleImageError } from '../utils/imageUtils';
+import UserAvatar from './UserAvatar';
 import {
   Send,
   X,
@@ -27,6 +28,7 @@ const WishlistChatModal = ({
   wishlistCategory,
   wishlistLocation,
   otherPartyName,
+  otherPartyAvatarUrl,
   isAuthor = false,
   myItems = [],
   onOfferUpdated,
@@ -266,6 +268,7 @@ const WishlistChatModal = ({
   if (!isOpen || !offer) return null;
 
   const displayName = otherPartyName || offer.lenderName || 'Neighbor';
+  const displayAvatarUrl = otherPartyAvatarUrl || (isAuthor ? offer.lenderAvatarUrl : null);
 
   return (
     <>
@@ -284,9 +287,15 @@ const WishlistChatModal = ({
           {/* Chat Header */}
           <div className="p-4 bg-emerald-600 text-white flex items-center justify-between shadow-sm shrink-0">
             <div className="flex items-center gap-3 min-w-0">
-              <div className="w-10 h-10 rounded-2xl bg-white/20 flex items-center justify-center flex-shrink-0 font-bold text-sm">
-                {displayName.charAt(0).toUpperCase()}
-              </div>
+              <UserAvatar
+                src={displayAvatarUrl}
+                name={displayName}
+                sizeClass="w-10 h-10"
+                roundedClass="rounded-2xl"
+                fallbackBgClass="bg-white/20"
+                fallbackLetter="N"
+                className="border border-white/25"
+              />
               <div className="min-w-0">
                 <h3 className="font-bold text-sm sm:text-base leading-tight truncate">
                   Chat with {displayName}

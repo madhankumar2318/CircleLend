@@ -50,6 +50,7 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { resolveItemImageUrl, handleImageError } from '../utils/imageUtils';
 import TrustBadge from '../components/TrustBadge';
+import UserAvatar from '../components/UserAvatar';
 import { DashboardRowSkeleton } from '../components/SkeletonCard';
 import { compressImage } from '../utils/imageCompressor';
 
@@ -790,8 +791,13 @@ const Dashboard = () => {
                       </div>
 
                       <div className="flex flex-wrap items-center gap-3 sm:gap-4 text-xs text-gray-600 dark:text-gray-400">
-                        <span className="flex items-center gap-1 font-medium">
-                          <User className="w-3.5 h-3.5 text-gray-400" />
+                        <span className="flex items-center gap-1.5 font-medium">
+                          <UserAvatar
+                            src={req.borrowerAvatarUrl}
+                            name={req.borrowerName}
+                            sizeClass="w-5 h-5"
+                            textClass="text-[10px]"
+                          />
                           Borrower: {req.borrowerName} ({req.borrowerEmail})
                         </span>
                         {req.borrowerTrust && (
@@ -1350,8 +1356,13 @@ const Dashboard = () => {
                     </div>
 
                     <div className="flex flex-wrap items-center gap-4 text-xs text-gray-600 dark:text-gray-400">
-                      <span className="flex items-center gap-1 font-medium">
-                        <User className="w-3.5 h-3.5 text-gray-400" />
+                      <span className="flex items-center gap-1.5 font-medium">
+                        <UserAvatar
+                          src={req.ownerAvatarUrl}
+                          name={req.ownerName}
+                          sizeClass="w-5 h-5"
+                          textClass="text-[10px]"
+                        />
                         Owner: {req.ownerName} ({req.ownerEmail}
                         {req.ownerPhone ? ` | ${req.ownerPhone}` : ''})
                       </span>
@@ -1799,8 +1810,13 @@ const Dashboard = () => {
                         </div>
 
                         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-500 dark:text-gray-400">
-                          <span className="flex items-center gap-1">
-                            <User className="w-3.5 h-3.5" />
+                          <span className="flex items-center gap-1.5">
+                            <UserAvatar
+                              src={req._role === 'LENDING' ? req.borrowerAvatarUrl : req.ownerAvatarUrl}
+                              name={req._role === 'LENDING' ? req.borrowerName : req.ownerName}
+                              sizeClass="w-5 h-5"
+                              textClass="text-[10px]"
+                            />
                             {req._role === 'LENDING' ? `Borrower: ${req.borrowerName}` : `Owner: ${req.ownerName}`}
                           </span>
                           <span className="flex items-center gap-1">
@@ -2023,8 +2039,13 @@ const Dashboard = () => {
                         </div>
 
                         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-500 dark:text-gray-400">
-                          <span className="flex items-center gap-1">
-                            <User className="w-3.5 h-3.5" />
+                          <span className="flex items-center gap-1.5">
+                            <UserAvatar
+                              src={req._role === 'LENDING' ? req.borrowerAvatarUrl : req.ownerAvatarUrl}
+                              name={req._role === 'LENDING' ? req.borrowerName : req.ownerName}
+                              sizeClass="w-5 h-5"
+                              textClass="text-[10px]"
+                            />
                             {req._role === 'LENDING' ? `Borrower: ${req.borrowerName}` : `Owner: ${req.ownerName}`}
                           </span>
                           <span className="flex items-center gap-1">

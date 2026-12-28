@@ -14,6 +14,7 @@ import FavoriteButton from '../components/FavoriteButton';
 import { calculateSmartDistance, getItemCoordinates, getCachedRoadDistance, fetchRoadDistance, buildGoogleMapsDirectionsUrl } from '../utils/geo';
 import { ItemDetailSkeleton } from '../components/SkeletonCard';
 import { resolveItemImageUrl, handleImageError } from '../utils/imageUtils';
+import UserAvatar from '../components/UserAvatar';
 
 const REPORT_REASONS = [
   { value: 'FAKE_OR_PRANK', label: 'Fake or Prank Post' },
@@ -288,9 +289,12 @@ const ItemDetail = () => {
               )}
             </div>
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-full bg-emerald-600 text-white flex items-center justify-center font-bold text-sm">
-                {item.ownerName ? item.ownerName.charAt(0).toUpperCase() : 'U'}
-              </div>
+              <UserAvatar
+                src={item.ownerAvatarUrl}
+                name={item.ownerName}
+                sizeClass="w-10 h-10"
+                textClass="text-sm"
+              />
               <div className="flex-1 min-w-0">
                 <p className="font-semibold text-gray-800 dark:text-gray-200 text-sm truncate">{item.ownerName}</p>
                 <p className="text-xs text-gray-500 dark:text-gray-400 truncate">{item.ownerEmail}</p>
@@ -825,9 +829,12 @@ const ItemDetail = () => {
               <div key={rev.id} className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-gray-100 dark:border-slate-800 space-y-2">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <div className="w-7 h-7 rounded-full bg-emerald-600 text-white flex items-center justify-center font-bold text-xs">
-                      {rev.reviewerName.charAt(0).toUpperCase()}
-                    </div>
+                    <UserAvatar
+                      src={rev.reviewerAvatarUrl}
+                      name={rev.reviewerName}
+                      sizeClass="w-7 h-7"
+                      textClass="text-xs"
+                    />
                     <span className="font-bold text-gray-800 dark:text-gray-200 text-xs">{rev.reviewerName}</span>
                   </div>
                   <div className="flex items-center gap-0.5">

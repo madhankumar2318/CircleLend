@@ -18,6 +18,7 @@ public class ReviewResponseDto {
     private String itemTitle;
     private Long reviewerId;
     private String reviewerName;
+    private String reviewerAvatarUrl;
     private Integer rating;
     private String comment;
     private LocalDateTime createdAt;

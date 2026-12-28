@@ -19,6 +19,7 @@ import com.shareit.repository.WishlistOfferMessageRepository;
 import com.shareit.repository.WishlistOfferRepository;
 import com.shareit.security.HtmlSanitizer;
 import com.shareit.util.ChatModerationHelper;
+import com.shareit.util.ImageUrlNormalizer;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.access.AccessDeniedException;
@@ -607,6 +608,7 @@ public class ItemWishlistService {
                 .userName(w.getUser().getFullName())
                 .userEmail(null) // Protected: Never expose requester email in public feed
                 .userPhone(null) // Protected: Never expose requester phone number in public feed
+                .userAvatarUrl(ImageUrlNormalizer.normalize(w.getUser().getAvatarUrl()))
                 .offersCount(activeCount)
                 .offers(visibleOffers)
                 .myOffer(myOffer)
@@ -670,6 +672,7 @@ public class ItemWishlistService {
                 .lenderId(o.getLender().getId())
                 .lenderName(o.getLender().getFullName())
                 .lenderPhone(null) // Protected: Never expose lender phone number
+                .lenderAvatarUrl(ImageUrlNormalizer.normalize(o.getLender().getAvatarUrl()))
                 .message(ChatModerationHelper.maskLegacyProfanity(o.getMessage()))
                 .status(o.getStatus() != null ? o.getStatus() : "ACTIVE")
                 .linkedItemId(linkedItem != null ? linkedItem.getId() : o.getLinkedItemId())

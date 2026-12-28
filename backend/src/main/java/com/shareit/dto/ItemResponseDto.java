@@ -38,6 +38,7 @@ public class ItemResponseDto {
     private String ownerName;
     private String ownerEmail;
     private String ownerPhone;
+    private String ownerAvatarUrl;
 
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;

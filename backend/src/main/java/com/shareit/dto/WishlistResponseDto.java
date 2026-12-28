@@ -30,6 +30,7 @@ public class WishlistResponseDto {
     private String userName;
     private String userEmail;
     private String userPhone;
+    private String userAvatarUrl;
 
     private int offersCount;
     private List<WishlistOfferDto> offers;

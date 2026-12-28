@@ -28,12 +28,14 @@ public class BorrowResponseDto {
     private String ownerName;
     private String ownerEmail;
     private String ownerPhone;
+    private String ownerAvatarUrl;
 
     // Borrower details
     private Long borrowerId;
     private String borrowerName;
     private String borrowerEmail;
     private String borrowerPhone;
+    private String borrowerAvatarUrl;
     private UserTrustDto borrowerTrust;
 
     private LocalDate startDate;
