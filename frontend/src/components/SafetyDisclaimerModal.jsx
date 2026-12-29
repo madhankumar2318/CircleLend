@@ -56,6 +56,7 @@ const SafetyDisclaimerModal = ({ isOpen, onClose }) => {
               <ul className="text-xs text-slate-600 dark:text-slate-300 space-y-1.5 list-disc pl-4 leading-relaxed">
                 <li>Collect the agreed advance deposit and verify the <strong>Pickup PIN</strong> before handing over your item.</li>
                 <li>Take a clear <strong>Pickup Snapshot</strong> so item condition is recorded.</li>
+                <li>For costly items, check the borrower&apos;s original photo ID in person to confirm who they are, and ask for a fair deposit before handing over the item.</li>
               </ul>
             </div>
 
@@ -68,6 +69,7 @@ const SafetyDisclaimerModal = ({ isOpen, onClose }) => {
               <ul className="text-xs text-slate-600 dark:text-slate-300 space-y-1.5 list-disc pl-4 leading-relaxed">
                 <li>Inspect the item in person before paying the deposit or sharing your <strong>Pickup PIN</strong>.</li>
                 <li>Take a <strong>Return Snapshot</strong> when returning so your refund is protected.</li>
+                <li>Confirm you are meeting the genuine lender in person, and never give away or leave your original photo ID with anyone.</li>
               </ul>
             </div>
           </div>
