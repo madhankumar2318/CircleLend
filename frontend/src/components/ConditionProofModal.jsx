@@ -18,7 +18,7 @@ import {
 import api from '../services/api';
 import { useToast } from '../context/ToastContext';
 import { useScrollLock } from '../hooks/useScrollLock';
-import { resolveItemImageUrl } from '../utils/imageUtils';
+import { resolveItemImageUrl, prepareBrowserCompatibleImage } from '../utils/imageUtils';
 import LiveCameraModal from './LiveCameraModal';
 
 const ConditionProofModal = ({
@@ -115,16 +115,20 @@ const ConditionProofModal = ({
   const uploadSnapshotFile = async (file, stage) => {
     if (!file || !stage) return;
 
-    // Validate size (max 10MB)
-    if (file.size > 10 * 1024 * 1024) {
-      toast.error('Image size must be less than 10MB');
-      return;
-    }
-
     setUploadingStage(stage);
     try {
+      const { file: readyFile } = await prepareBrowserCompatibleImage(file, {
+        onConverting: () => toast.info('Converting iPhone HEIC photo...'),
+      });
+
+      // Validate size (max 10MB)
+      if (readyFile.size > 10 * 1024 * 1024) {
+        toast.error('Image size must be less than 10MB');
+        return;
+      }
+
       const formData = new FormData();
-      formData.append('file', file);
+      formData.append('file', readyFile);
       const uploadRes = await api.post('/files/upload', formData, {
         headers: { 'Content-Type': 'multipart/form-data' }
       });
@@ -146,7 +150,7 @@ const ConditionProofModal = ({
         onSnapshotUpdated(updateRes.data);
       }
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Failed to upload photo');
+      toast.error(err.response?.data?.message || err?.message || 'Failed to upload photo');
     } finally {
       setUploadingStage(null);
     }

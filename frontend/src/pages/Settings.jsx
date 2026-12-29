@@ -31,7 +31,7 @@ import { useToast } from '../context/ToastContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useLocationFilter } from '../context/LocationContext';
 import { compressImage } from '../utils/imageCompressor';
-import { resolveItemImageUrl, ACCEPTED_IMAGE_TYPES, isUnsupportedCameraFormat, checkImageDecodable } from '../utils/imageUtils';
+import { resolveItemImageUrl, ACCEPTED_IMAGE_TYPES, prepareBrowserCompatibleImage } from '../utils/imageUtils';
 import ImageCropModal from '../components/ImageCropModal';
 
 const Settings = () => {
@@ -49,6 +49,7 @@ const Settings = () => {
   const [saving, setSaving] = useState(false);
   const [savingPrivacyToggle, setSavingPrivacyToggle] = useState(false);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const [preparingAvatar, setPreparingAvatar] = useState(false);
   const [cropModal, setCropModal] = useState({
     isOpen: false,
     src: '',
@@ -155,36 +156,29 @@ const Settings = () => {
     setCropModal({ isOpen: false, src: '', fileName: 'avatar.jpg', isObjectUrl: false });
   };
 
-  // Step 1: Open circular crop/alignment modal when user picks a decodable photo
+  // Step 1: Open circular crop/alignment modal (converting iPhone HEIC/HEIF automatically if needed)
   const handleAvatarFileChange = async (e) => {
     const file = e.target.files?.[0];
     if (fileInputRef.current) fileInputRef.current.value = '';
     if (!file) return;
 
-    const unsupported = isUnsupportedCameraFormat(file);
-    if (!file.type.startsWith('image/') && !unsupported) {
-      toast.error('Please select an image file (JPG, PNG, or WebP).');
-      return;
+    setPreparingAvatar(true);
+    try {
+      const { file: readyFile } = await prepareBrowserCompatibleImage(file, {
+        onConverting: () => toast.info('Converting iPhone HEIC photo...'),
+      });
+      const objectUrl = URL.createObjectURL(readyFile);
+      setCropModal({
+        isOpen: true,
+        src: objectUrl,
+        fileName: readyFile.name || 'avatar.jpg',
+        isObjectUrl: true,
+      });
+    } catch (err) {
+      toast.error(err?.message || 'Could not open this photo. Please try another image.');
+    } finally {
+      setPreparingAvatar(false);
     }
-
-    const objectUrl = URL.createObjectURL(file);
-    const canDecode = await checkImageDecodable(objectUrl);
-    if (!canDecode) {
-      URL.revokeObjectURL(objectUrl);
-      toast.error(
-        unsupported
-          ? 'This iPhone HEIC/camera format cannot be previewed in this browser. Pick a JPG/PNG photo or take a screenshot of it first.'
-          : 'Could not read this photo file. Please select a JPG, PNG, or WebP image.'
-      );
-      return;
-    }
-
-    setCropModal({
-      isOpen: true,
-      src: objectUrl,
-      fileName: file.name || 'avatar.jpg',
-      isObjectUrl: true,
-    });
   };
 
   const handleAdjustExistingAvatar = async () => {
@@ -500,11 +494,11 @@ const Settings = () => {
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                disabled={uploadingAvatar}
-                className="absolute bottom-0 right-0 p-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-full shadow-md transition border-2 border-white dark:border-slate-900"
+                disabled={uploadingAvatar || preparingAvatar}
+                className="absolute bottom-0 right-0 p-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-full shadow-md transition border-2 border-white dark:border-slate-900 disabled:opacity-60"
                 title={t('uploadPhoto')}
               >
-                {uploadingAvatar ? (
+                {uploadingAvatar || preparingAvatar ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
                 ) : (
                   <Camera className="w-4 h-4" />
@@ -531,10 +525,10 @@ const Settings = () => {
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  disabled={uploadingAvatar}
-                  className="px-3 py-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-transparent rounded-xl text-xs font-semibold shadow-2xs transition"
+                  disabled={uploadingAvatar || preparingAvatar}
+                  className="px-3 py-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-transparent rounded-xl text-xs font-semibold shadow-2xs transition disabled:opacity-60"
                 >
-                  {uploadingAvatar ? 'Saving...' : t('uploadPhoto')}
+                  {preparingAvatar ? 'Preparing photo...' : uploadingAvatar ? 'Saving...' : t('uploadPhoto')}
                 </button>
                 {formData.avatarUrl && (
                   <>

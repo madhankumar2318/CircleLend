@@ -14,6 +14,7 @@ import {
 import api from '../services/api';
 import { useToast } from '../context/ToastContext';
 import { compressImage } from '../utils/imageCompressor';
+import { prepareBrowserCompatibleImage } from '../utils/imageUtils';
 import { useScrollLock } from '../hooks/useScrollLock';
 
 const ContactlessCollectModal = ({
@@ -53,16 +54,15 @@ const ContactlessCollectModal = ({
 
   const handlePhotoCapture = async (e) => {
     const file = e.target.files?.[0];
+    if (fileInputRef.current) fileInputRef.current.value = '';
     if (!file) return;
-
-    if (!file.type.startsWith('image/')) {
-      toast.error('Please select an image file (JPEG, PNG, WebP)');
-      return;
-    }
 
     setUploadingPhoto(true);
     try {
-      const compressedFile = await compressImage(file, {
+      const { file: readyFile } = await prepareBrowserCompatibleImage(file, {
+        onConverting: () => toast.info('Converting iPhone HEIC photo...'),
+      });
+      const compressedFile = await compressImage(readyFile, {
         maxWidth: 1024,
         maxHeight: 1024,
         quality: 0.75,
@@ -81,8 +81,8 @@ const ContactlessCollectModal = ({
         setPhotoUrl(uploadedUrl);
         toast.success('Collection photo recorded! 📸');
       }
-    } catch {
-      toast.error('Failed to upload photo. Please try again.');
+    } catch (err) {
+      toast.error(err?.message || 'Failed to upload photo. Please try again.');
     } finally {
       setUploadingPhoto(false);
     }

@@ -4,6 +4,9 @@ import { defineConfig } from 'vite'
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react()],
+  optimizeDeps: {
+    include: ['heic2any'],
+  },
   server: {
     host: '0.0.0.0',
     port: 3000,
@@ -31,6 +34,9 @@ export default defineConfig({
             }
             if (id.includes('html5-qrcode') || id.includes('qrcode.react')) {
               return 'vendor-qr'
+            }
+            if (id.includes('heic2any')) {
+              return 'vendor-heic'
             }
             if (id.includes('lucide-react')) {
               return 'vendor-icons'

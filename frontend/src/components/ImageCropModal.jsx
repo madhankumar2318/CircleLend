@@ -372,7 +372,7 @@ const ImageCropEditor = ({
                   Could not preview this photo
                 </p>
                 <p className="text-[11px] text-slate-300 leading-relaxed">
-                  iPhone HEIC/HEIF or unsupported formats cannot be opened in this browser. Pick a JPG/PNG photo or take a screenshot of it first.
+                  This photo could not be loaded for cropping. Please try choosing another photo from your gallery.
                 </p>
                 {onChooseAnother && (
                   <button

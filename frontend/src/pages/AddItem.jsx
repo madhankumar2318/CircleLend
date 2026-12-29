@@ -19,7 +19,7 @@ import {
 } from 'lucide-react';
 import { useToast } from '../context/ToastContext';
 import { compressImage } from '../utils/imageCompressor';
-import { ACCEPTED_IMAGE_TYPES, isUnsupportedCameraFormat, checkImageDecodable } from '../utils/imageUtils';
+import { ACCEPTED_IMAGE_TYPES, prepareBrowserCompatibleImage } from '../utils/imageUtils';
 
 const CATEGORIES = [
   'Electronics',
@@ -66,6 +66,7 @@ const AddItem = () => {
   const [originalImageSrc, setOriginalImageSrc] = useState('');
   const [isCropOpen, setIsCropOpen] = useState(false);
   const [uploadingImage, setUploadingImage] = useState(false);
+  const [preparingImage, setPreparingImage] = useState(false);
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -78,43 +79,33 @@ const AddItem = () => {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
-    const unsupported = isUnsupportedCameraFormat(file);
-    if (!file.type.startsWith('image/') && !unsupported) {
-      setError('Please select a valid image file (PNG, JPG, WEBP)');
-      return;
-    }
 
-    const probeUrl = URL.createObjectURL(file);
-    const canDecode = await checkImageDecodable(probeUrl);
-    URL.revokeObjectURL(probeUrl);
-    if (!canDecode) {
-      const msg = unsupported
-        ? 'This iPhone HEIC/camera format cannot be previewed in this browser. Pick a JPG/PNG photo or take a screenshot of it first.'
-        : 'Could not read this image file. Please select a valid PNG, JPG, or WEBP photo.';
+    setPreparingImage(true);
+    try {
+      const { file: readyFile } = await prepareBrowserCompatibleImage(file, {
+        onConverting: () => toast.info('Converting iPhone HEIC photo...'),
+      });
+      setSelectedFile(readyFile);
+      setError('');
+
+      const previewSrc = await new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = () =>
+          resolve(typeof reader.result === 'string' && reader.result ? reader.result : URL.createObjectURL(readyFile));
+        reader.onerror = () => resolve(URL.createObjectURL(readyFile));
+        reader.readAsDataURL(readyFile);
+      });
+
+      setPreviewUrl(previewSrc);
+      setOriginalImageSrc(previewSrc);
+      setIsCropOpen(true);
+    } catch (err) {
+      const msg = err?.message || 'Could not read this image file. Please select a valid PNG, JPG, or WEBP photo.';
       setError(msg);
       toast.error(msg);
-      return;
+    } finally {
+      setPreparingImage(false);
     }
-
-    setSelectedFile(file);
-    setError('');
-
-    const reader = new FileReader();
-    reader.onload = () => {
-      const dataUrl = typeof reader.result === 'string' ? reader.result : '';
-      if (dataUrl) {
-        setPreviewUrl(dataUrl);
-        setOriginalImageSrc(dataUrl);
-        setIsCropOpen(true);
-      }
-    };
-    reader.onerror = () => {
-      const objUrl = URL.createObjectURL(file);
-      setPreviewUrl(objUrl);
-      setOriginalImageSrc(objUrl);
-      setIsCropOpen(true);
-    };
-    reader.readAsDataURL(file);
   };
 
   const handleCropApplied = (croppedFile, croppedUrl) => {
@@ -432,16 +423,17 @@ const AddItem = () => {
             </div>
 
             <div className="flex flex-col sm:flex-row items-stretch gap-4">
-              <label className="w-full sm:w-1/2 flex flex-col items-center justify-center p-6 border-2 border-dashed border-gray-300 dark:border-slate-700 rounded-2xl cursor-pointer hover:border-emerald-500 dark:hover:border-emerald-500 hover:bg-emerald-50/50 dark:hover:bg-slate-800 transition bg-slate-50 dark:bg-slate-800/40">
+              <label className={`w-full sm:w-1/2 flex flex-col items-center justify-center p-6 border-2 border-dashed border-gray-300 dark:border-slate-700 rounded-2xl cursor-pointer hover:border-emerald-500 dark:hover:border-emerald-500 hover:bg-emerald-50/50 dark:hover:bg-slate-800 transition bg-slate-50 dark:bg-slate-800/40 ${preparingImage ? 'opacity-60 pointer-events-none' : ''}`}>
                 <Upload className="w-8 h-8 text-emerald-600 dark:text-emerald-400 mb-2" />
                 <span className="text-xs font-semibold text-gray-700 dark:text-gray-300">
-                  {previewUrl ? 'Choose Another Photo' : 'Upload from Device'}
+                  {preparingImage ? 'Preparing photo...' : previewUrl ? 'Choose Another Photo' : 'Upload from Device'}
                 </span>
-                <span className="text-[10px] text-gray-400 dark:text-gray-500 mt-0.5">PNG, JPG, WEBP up to 10MB</span>
+                <span className="text-[10px] text-gray-400 dark:text-gray-500 mt-0.5">PNG, JPG, WEBP, HEIC up to 10MB</span>
                 <input
                   type="file"
                   accept={ACCEPTED_IMAGE_TYPES}
                   onChange={handleFileChange}
+                  disabled={preparingImage}
                   className="hidden"
                 />
               </label>

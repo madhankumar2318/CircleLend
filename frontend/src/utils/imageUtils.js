@@ -122,21 +122,54 @@ export function handleImageError(e, category = '', title = '') {
   }
 }
 
-export const ACCEPTED_IMAGE_TYPES = 'image/jpeg,image/png,image/webp';
+export const ACCEPTED_IMAGE_TYPES = 'image/*';
 
-/**
- * Checks whether the current file uses HEIC/HEIF/RAW-like formats that desktop/Android browsers often cannot decode natively.
- */
-export function isUnsupportedCameraFormat(file) {
+const KNOWN_IMAGE_EXTENSIONS = [
+  '.jpg',
+  '.jpeg',
+  '.png',
+  '.webp',
+  '.gif',
+  '.bmp',
+  '.avif',
+  '.heic',
+  '.heif',
+];
+
+const HEIC_BRANDS = new Set([
+  'heic',
+  'heix',
+  'hevc',
+  'hevx',
+  'mif1',
+  'msf1',
+  'heis',
+  'heim',
+  'hevm',
+  'hevs',
+]);
+
+export function isHeicFile(file) {
   if (!file) return false;
   const type = (file.type || '').toLowerCase();
   const name = (file.name || '').toLowerCase();
   return (
     type === 'image/heic' ||
     type === 'image/heif' ||
-    type === 'image/tiff' ||
     name.endsWith('.heic') ||
-    name.endsWith('.heif') ||
+    name.endsWith('.heif')
+  );
+}
+
+/**
+ * Checks whether the current file uses non-HEIC camera/RAW formats that browsers cannot decode natively.
+ */
+export function isUnsupportedCameraFormat(file) {
+  if (!file) return false;
+  const type = (file.type || '').toLowerCase();
+  const name = (file.name || '').toLowerCase();
+  return (
+    type === 'image/tiff' ||
     name.endsWith('.tif') ||
     name.endsWith('.tiff') ||
     name.endsWith('.dng') ||
@@ -144,18 +177,192 @@ export function isUnsupportedCameraFormat(file) {
   );
 }
 
-/**
- * Verifies that the browser can actually decode a local/remote image URL before opening the crop modal.
- */
-export function checkImageDecodable(src) {
+function hasKnownImageExtension(file) {
+  const name = (file?.name || '').toLowerCase();
+  return KNOWN_IMAGE_EXTENSIONS.some((ext) => name.endsWith(ext));
+}
+
+async function hasHeicMagicBytes(file) {
+  try {
+    const buffer = await file.slice(0, 16).arrayBuffer();
+    const bytes = new Uint8Array(buffer);
+    if (bytes.length < 12) return false;
+    const ftyp = String.fromCharCode(bytes[4], bytes[5], bytes[6], bytes[7]);
+    if (ftyp !== 'ftyp') return false;
+    const brand = String.fromCharCode(bytes[8], bytes[9], bytes[10], bytes[11]).toLowerCase();
+    return HEIC_BRANDS.has(brand);
+  } catch {
+    return false;
+  }
+}
+
+function loadImageElement(src) {
   return new Promise((resolve) => {
     if (!src) {
-      resolve(false);
+      resolve(null);
       return;
     }
     const probe = new Image();
-    probe.onload = () => resolve(probe.naturalWidth > 0 && probe.naturalHeight > 0);
-    probe.onerror = () => resolve(false);
+    probe.onload = () => {
+      if (probe.naturalWidth > 0 && probe.naturalHeight > 0) {
+        resolve(probe);
+      } else {
+        resolve(null);
+      }
+    };
+    probe.onerror = () => resolve(null);
     probe.src = src;
   });
+}
+
+/**
+ * Verifies that the browser can actually decode a local/remote image URL.
+ */
+export async function checkImageDecodable(src) {
+  const img = await loadImageElement(src);
+  return Boolean(img);
+}
+
+async function renderImageElementToJpegFile(img, originalFileName) {
+  const maxDim = 2048;
+  let width = img.naturalWidth;
+  let height = img.naturalHeight;
+  if (width > maxDim || height > maxDim) {
+    if (width >= height) {
+      height = Math.round((height * maxDim) / width);
+      width = maxDim;
+    } else {
+      width = Math.round((width * maxDim) / height);
+      height = maxDim;
+    }
+  }
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    throw new Error('Could not convert image in this browser.');
+  }
+  ctx.drawImage(img, 0, 0, width, height);
+  const jpegBlob = await new Promise((resolve) =>
+    canvas.toBlob((b) => resolve(b), 'image/jpeg', 0.92)
+  );
+  if (!jpegBlob) {
+    throw new Error('Could not export converted JPEG image.');
+  }
+  const baseName = (originalFileName || 'photo').replace(/\.[^/.]+$/, '') || 'photo';
+  return new File([jpegBlob], `${baseName}.jpg`, {
+    type: 'image/jpeg',
+    lastModified: Date.now(),
+  });
+}
+
+async function convertHeicFileToJpeg(file) {
+  let heicModule;
+  try {
+    heicModule = await import('heic2any');
+  } catch {
+    throw new Error('Could not load the HEIC converter. Check your internet connection and try again.');
+  }
+
+  const heic2any =
+    typeof heicModule?.default === 'function'
+      ? heicModule.default
+      : typeof heicModule?.default?.default === 'function'
+        ? heicModule.default.default
+        : typeof heicModule === 'function'
+          ? heicModule
+          : null;
+
+  if (!heic2any) {
+    throw new Error('HEIC photo converter could not initialize.');
+  }
+
+  let converted;
+  try {
+    converted = await heic2any({
+      blob: file,
+      toType: 'image/jpeg',
+      quality: 0.9,
+    });
+  } catch (err) {
+    const detail = err?.message || '';
+    if (detail.includes('already browser readable')) {
+      return file;
+    }
+    throw new Error('Could not convert this iPhone HEIC photo. Please try a JPG/PNG photo or take a screenshot of it.');
+  }
+
+  const jpegBlob = Array.isArray(converted) ? converted[0] : converted;
+  if (!jpegBlob) {
+    throw new Error('Could not convert iPhone HEIC photo.');
+  }
+
+  const baseName = (file.name || 'photo').replace(/\.[^/.]+$/, '') || 'photo';
+  return new File([jpegBlob], `${baseName}.jpg`, {
+    type: 'image/jpeg',
+    lastModified: Date.now(),
+  });
+}
+
+/**
+ * Ensures any picked image (including iPhone HEIC/HEIF photos on Android & Windows)
+ * is converted if needed to a browser-decodable JPEG before previewing or uploading.
+ */
+export async function prepareBrowserCompatibleImage(file, { onConverting } = {}) {
+  if (!file || file.size === 0) {
+    throw new Error('Selected photo file is empty or unreadable.');
+  }
+
+  const mime = (file.type || '').toLowerCase();
+  const magicHeic = await hasHeicMagicBytes(file);
+  const heicDetected = isHeicFile(file) || magicHeic;
+
+  if (!mime.startsWith('image/') && !hasKnownImageExtension(file) && !heicDetected) {
+    throw new Error('Please select a valid photo (JPG, PNG, WebP, or HEIC).');
+  }
+
+  if (isUnsupportedCameraFormat(file) && !heicDetected) {
+    throw new Error(
+      'This camera format (TIFF/RAW) cannot be previewed in the browser. Please choose a JPG, PNG, WebP, or HEIC photo.'
+    );
+  }
+
+  const probeUrl = URL.createObjectURL(file);
+  try {
+    const decodedImg = await loadImageElement(probeUrl);
+    if (decodedImg) {
+      if (heicDetected) {
+        if (typeof onConverting === 'function') onConverting();
+        if (typeof decodedImg.decode === 'function') {
+          await decodedImg.decode().catch(() => {});
+        }
+        const convertedFile = await renderImageElementToJpegFile(decodedImg, file.name);
+        return { file: convertedFile, convertedFromHeic: true };
+      }
+      return { file, convertedFromHeic: false };
+    }
+  } finally {
+    URL.revokeObjectURL(probeUrl);
+  }
+
+  if (heicDetected) {
+    if (typeof onConverting === 'function') onConverting();
+    const convertedFile = await convertHeicFileToJpeg(file);
+    const verifyUrl = URL.createObjectURL(convertedFile);
+    let verified = false;
+    try {
+      verified = await checkImageDecodable(verifyUrl);
+    } finally {
+      URL.revokeObjectURL(verifyUrl);
+    }
+    if (!verified) {
+      throw new Error('Could not open the converted iPhone photo. Please try a JPG or PNG screenshot.');
+    }
+    return { file: convertedFile, convertedFromHeic: true };
+  }
+
+  throw new Error(
+    'Could not read this photo file. Please try another JPG, PNG, or HEIC photo (if stored on Google Photos/iCloud, download it first).'
+  );
 }
