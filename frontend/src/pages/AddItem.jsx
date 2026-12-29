@@ -578,7 +578,7 @@ const AddItem = () => {
         </form>
       </div>
 
-      {/* WhatsApp-style Photo Crop & Adjust Modal */}
+      {/* Photo Crop & Adjust Modal */}
       <ImageCropModal
         isOpen={isCropOpen}
         imageSrc={originalImageSrc || previewUrl}

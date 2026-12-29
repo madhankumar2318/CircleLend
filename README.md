@@ -70,6 +70,38 @@ npm run dev
 
 ---
 
+## 📁 Project Structure
+
+```text
+CircleLend/
+├── backend/                  # Spring Boot 3.3 / Java 17 REST API
+│   ├── src/main/java/com/shareit/
+│   │   ├── config/           # Security, CORS, Cloudinary, OpenAPI, DB migrations
+│   │   ├── controller/       # REST endpoints (/api/auth, /items, /requests, /files, ...)
+│   │   ├── dto/              # Request & response DTOs
+│   │   ├── exception/        # Global error handling
+│   │   ├── model/            # JPA entities & enums
+│   │   ├── repository/       # Spring Data JPA repositories
+│   │   ├── security/         # JWT filter, rate limiter, HTML sanitizer, PII masker
+│   │   ├── service/          # Business logic, AI moderation, mail, Cloudinary storage
+│   │   └── util/             # Shared helpers (location query, moderation, URL normalizer)
+│   ├── src/main/resources/   # application.properties (env-driven)
+│   └── src/test/java/        # JUnit 5 & Spring context unit/integration tests
+├── frontend/                 # React 19 + Vite + Tailwind CSS PWA
+│   ├── public/               # PWA manifest, service worker, SVG/PNG icons
+│   └── src/
+│       ├── components/       # Reusable UI modals, avatars, navigation, calendars
+│       ├── context/          # Auth, Theme, Language, Location, Toast providers
+│       ├── data/             # Location metadata
+│       ├── hooks/            # Custom React hooks
+│       ├── pages/            # Route pages (Home, ItemDetail, Dashboard, Settings, ...)
+│       ├── services/         # Axios API client & token refresh interceptors
+│       └── utils/            # Date, geo, image/HEIC conversion, compression, i18n
+└── .github/workflows/        # GitHub Actions CI pipeline
+```
+
+---
+
 ## 🔒 Security & Secrets
 * All API keys, database passwords, and JWT secrets are loaded strictly from environment variables (`backend/.env` locally, Render/Vercel Environment Variables in production) and excluded from Git via `.gitignore`.
 * No online payment gateway is integrated—all deposits and rental settlements happen face-to-face after physical item inspection.

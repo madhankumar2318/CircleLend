@@ -15,7 +15,6 @@ import {
   PlusCircle,
   Calendar,
   Clock,
-  User,
   Trash2,
   MessageSquare,
   Star,
@@ -206,13 +205,6 @@ const Dashboard = () => {
   const [verifyingId, setVerifyingId] = useState(null);
   const [verifyingReturnId, setVerifyingReturnId] = useState(null);
 
-  // Condition Proof states
-  const [pickupPhotos, setPickupPhotos] = useState({});
-  const [pickupNotes, setPickupNotes] = useState({});
-  const [returnPhotos, setReturnPhotos] = useState({});
-  const [returnNotes, setReturnNotes] = useState({});
-  const [uploadingPickupPhoto, setUploadingPickupPhoto] = useState({});
-  const [uploadingReturnPhoto, setUploadingReturnPhoto] = useState({});
   const [selectedProofRequest, setSelectedProofRequest] = useState(null);
   const [isScrollingTabs, setIsScrollingTabs] = useState(false);
   const [selectedExtendRequest, setSelectedExtendRequest] = useState(null);
@@ -437,31 +429,6 @@ const Dashboard = () => {
     setReturnPinInputs((prev) => ({ ...prev, [requestId]: clean }));
   };
 
-  const handlePhotoUpload = async (requestId, file, type) => {
-    if (!file) return;
-    const setUploading = type === 'pickup' ? setUploadingPickupPhoto : setUploadingReturnPhoto;
-    const setPhotos = type === 'pickup' ? setPickupPhotos : setReturnPhotos;
-
-    setUploading((prev) => ({ ...prev, [requestId]: true }));
-    try {
-      // Compress image client-side to keep DB small and free
-      const compressedFile = await compressImage(file, { maxWidth: 1280, maxHeight: 1280, quality: 0.75 });
-      const formData = new FormData();
-      formData.append('file', compressedFile);
-
-      const res = await api.post('/files/upload', formData, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      });
-      const url = res.data?.fileUrl;
-      setPhotos((prev) => ({ ...prev, [requestId]: url }));
-      toast.success('Condition photo uploaded! 📸');
-    } catch {
-      toast.error('Failed to upload condition photo. Please try again.');
-    } finally {
-      setUploading((prev) => ({ ...prev, [requestId]: false }));
-    }
-  };
-
   const handleVerifyPickup = async (requestId, overridePin = null) => {
     const pin = overridePin || pinInputs[requestId];
     if (!pin || (pin.length !== 6 && pin.length !== 4)) {
@@ -472,8 +439,8 @@ const Dashboard = () => {
     try {
       await api.post(`/requests/${requestId}/verify-pickup`, {
         otp: pin,
-        photoUrl: pickupPhotos[requestId] || '',
-        conditionNote: pickupNotes[requestId] || '',
+        photoUrl: '',
+        conditionNote: '',
       });
       setPinInputs((prev) => ({ ...prev, [requestId]: '' }));
       toast.success('Pickup verified! Handover complete. 🎉');
@@ -495,8 +462,8 @@ const Dashboard = () => {
     try {
       await api.post(`/requests/${requestId}/verify-return`, {
         otp: pin,
-        photoUrl: returnPhotos[requestId] || '',
-        conditionNote: returnNotes[requestId] || '',
+        photoUrl: '',
+        conditionNote: '',
       });
       setReturnPinInputs((prev) => ({ ...prev, [requestId]: '' }));
       toast.success('Return verified! Item returned successfully. 🛡️');
@@ -1977,8 +1944,13 @@ const Dashboard = () => {
                       <p className="text-xs text-gray-500 dark:text-gray-400 line-clamp-2 mt-1">
                         {item.description || 'No description provided.'}
                       </p>
-                      <div className="text-[11px] text-gray-500 dark:text-gray-400 mt-2 flex items-center gap-1">
-                        <User className="w-3 h-3 text-gray-400" />
+                      <div className="text-[11px] text-gray-500 dark:text-gray-400 mt-2 flex items-center gap-1.5">
+                        <UserAvatar
+                          src={item.ownerAvatarUrl}
+                          name={item.ownerName}
+                          sizeClass="w-4 h-4"
+                          textClass="text-[9px]"
+                        />
                         <span>Owner: <strong>{item.ownerName}</strong></span>
                       </div>
                     </div>

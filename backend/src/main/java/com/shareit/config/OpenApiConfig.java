@@ -14,7 +14,7 @@ import org.springframework.context.annotation.Configuration;
 public class OpenApiConfig {
 
     @Bean
-    public OpenAPI shareItOpenAPI() {
+    public OpenAPI circleLendOpenAPI() {
         final String securitySchemeName = "BearerAuth";
 
         return new OpenAPI()
@@ -24,7 +24,7 @@ public class OpenApiConfig {
                         .version("v1.0.0")
                         .contact(new Contact()
                                 .name("CircleLend Developer Team")
-                                .email("support@shareit.local"))
+                                .email("support@circlelend.local"))
                         .license(new License().name("Apache 2.0").url("http://springdoc.org")))
                 .addSecurityItem(new SecurityRequirement().addList(securitySchemeName))
                 .components(new Components()

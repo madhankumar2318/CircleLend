@@ -75,7 +75,7 @@ public final class PiiMasker {
 
     /**
      * Masks an email address for public display.
-     * Example: "kumarmathan@gmail.com" -> "ku***@gmail.com"
+     * Example: "user@example.com" -> "us***@example.com"
      */
     public static String maskEmail(String email) {
         if (email == null || email.trim().isEmpty()) {
