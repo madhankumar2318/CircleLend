@@ -248,6 +248,116 @@ public class FileStorageService {
         return "png".equals(fallbackExtension) ? "image/png" : ("webp".equals(fallbackExtension) ? "image/webp" : "image/jpeg");
     }
 
+    /**
+     * Converts an iPhone HEIC/HEIF image into JPEG preview bytes using Cloudinary so
+     * browsers without native HEIC decoders can still preview and crop the image before saving.
+     */
+    public byte[] convertHeicPreviewToJpeg(MultipartFile file) {
+        if (file == null || file.isEmpty()) {
+            throw new IllegalArgumentException("Cannot convert an empty image file.");
+        }
+
+        byte[] fileBytes;
+        try {
+            fileBytes = file.getBytes();
+        } catch (Exception ex) {
+            throw new IllegalArgumentException("Could not read the uploaded image file for conversion.");
+        }
+
+        if (fileBytes.length > 10 * 1024 * 1024) {
+            throw new IllegalArgumentException("Image size must be 10MB or less.");
+        }
+
+        if (!isValidHeicHeader(fileBytes) && !isValidImageHeader(fileBytes)) {
+            throw new IllegalArgumentException("Only valid HEIC, HEIF, JPEG, PNG, or WEBP photos can be converted.");
+        }
+
+        if (this.cloudinary == null) {
+            throw new IllegalArgumentException("Cloud image conversion is unavailable right now. Please try a JPG or PNG photo.");
+        }
+
+        String publicId = null;
+        try {
+            @SuppressWarnings("unchecked")
+            Map<String, Object> uploadResult = (Map<String, Object>) this.cloudinary.uploader().upload(
+                    fileBytes,
+                    ObjectUtils.asMap(
+                            "folder", "shareit_temp_previews",
+                            "resource_type", "image",
+                            "format", "jpg",
+                            "quality", "auto:good"
+                    )
+            );
+            publicId = (String) uploadResult.get("public_id");
+            String secureUrl = (String) uploadResult.get("secure_url");
+            if (!StringUtils.hasText(secureUrl)) {
+                throw new IllegalArgumentException("Could not convert this iPhone HEIC photo. Please try a JPG/PNG photo.");
+            }
+
+            java.net.URI uri = java.net.URI.create(secureUrl);
+            String host = uri.getHost() != null ? uri.getHost().toLowerCase() : "";
+            if (!"https".equalsIgnoreCase(uri.getScheme())
+                    || (!host.equals("res.cloudinary.com") && !host.endsWith(".cloudinary.com"))) {
+                throw new IllegalArgumentException("Unexpected preview image host.");
+            }
+
+            java.net.http.HttpClient httpClient = java.net.http.HttpClient.newBuilder()
+                    .connectTimeout(java.time.Duration.ofSeconds(10))
+                    .build();
+            java.net.http.HttpRequest httpRequest = java.net.http.HttpRequest.newBuilder(uri)
+                    .timeout(java.time.Duration.ofSeconds(15))
+                    .GET()
+                    .build();
+            java.net.http.HttpResponse<byte[]> response = httpClient.send(
+                    httpRequest,
+                    java.net.http.HttpResponse.BodyHandlers.ofByteArray()
+            );
+
+            if (response.statusCode() < 200 || response.statusCode() >= 300) {
+                throw new IllegalArgumentException("Failed to fetch converted JPEG preview.");
+            }
+
+            byte[] jpegBytes = response.body();
+            if (!isValidImageHeader(jpegBytes)) {
+                throw new IllegalArgumentException("Converted preview image was invalid.");
+            }
+            return jpegBytes;
+        } catch (IllegalArgumentException ex) {
+            throw ex;
+        } catch (Exception ex) {
+            log.warn("HEIC Cloudinary preview conversion failed: {}", ex.getMessage());
+            throw new IllegalArgumentException("Could not convert this iPhone HEIC photo right now. Please try a JPG/PNG photo.");
+        } finally {
+            if (publicId != null) {
+                try {
+                    this.cloudinary.uploader().destroy(publicId, ObjectUtils.asMap("resource_type", "image"));
+                } catch (Exception cleanupEx) {
+                    log.warn("Could not delete temporary HEIC preview {}: {}", publicId, cleanupEx.getMessage());
+                }
+            }
+        }
+    }
+
+    public boolean isValidHeicHeader(byte[] data) {
+        if (data == null || data.length < 12) {
+            return false;
+        }
+        if (data[4] != 'f' || data[5] != 't' || data[6] != 'y' || data[7] != 'p') {
+            return false;
+        }
+        String brand = new String(data, 8, 4, java.nio.charset.StandardCharsets.US_ASCII).toLowerCase();
+        return brand.equals("heic")
+                || brand.equals("heix")
+                || brand.equals("hevc")
+                || brand.equals("hevx")
+                || brand.equals("mif1")
+                || brand.equals("msf1")
+                || brand.equals("heis")
+                || brand.equals("heim")
+                || brand.equals("hevm")
+                || brand.equals("hevs");
+    }
+
     private boolean isValidImageHeader(byte[] data) {
         if (data == null || data.length < 12) {
             return false;

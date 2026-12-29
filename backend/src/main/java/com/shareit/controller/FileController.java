@@ -44,6 +44,17 @@ public class FileController {
         );
     }
 
+    @PostMapping("/convert-preview")
+    public ResponseEntity<byte[]> convertHeicPreview(@RequestParam("file") MultipartFile file) {
+        byte[] jpegBytes = fileStorageService.convertHeicPreviewToJpeg(file);
+        return ResponseEntity.ok()
+                .contentType(MediaType.IMAGE_JPEG)
+                .contentLength(jpegBytes.length)
+                .header(HttpHeaders.CACHE_CONTROL, "no-store")
+                .header("X-Content-Type-Options", "nosniff")
+                .body(jpegBytes);
+    }
+
     private static final Map<String, String> SAFE_IMAGE_MIME_TYPES = Map.of(
             "jpg", "image/jpeg",
             "jpeg", "image/jpeg",

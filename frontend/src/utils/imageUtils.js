@@ -3,6 +3,7 @@
  * Provides smart category and keyword-aware default fallback images,
  * robust URL resolution, and bulletproof error fallback handlers.
  */
+import api from '../services/api';
 
 // Category and title-aware high-resolution default images
 export const CATEGORY_FALLBACK_IMAGES = {
@@ -257,45 +258,88 @@ async function renderImageElementToJpegFile(img, originalFileName) {
   });
 }
 
-async function convertHeicFileToJpeg(file) {
+async function convertHeicViaClient(file) {
   let heicModule;
   try {
-    heicModule = await import('heic2any');
+    heicModule = await import('heic-to/csp');
   } catch {
-    throw new Error('Could not load the HEIC converter. Check your internet connection and try again.');
+    return null;
   }
 
-  const heic2any =
-    typeof heicModule?.default === 'function'
-      ? heicModule.default
-      : typeof heicModule?.default?.default === 'function'
-        ? heicModule.default.default
-        : typeof heicModule === 'function'
-          ? heicModule
+  const heicToFn =
+    typeof heicModule?.heicTo === 'function'
+      ? heicModule.heicTo
+      : typeof heicModule?.default?.heicTo === 'function'
+        ? heicModule.default.heicTo
+        : typeof heicModule?.default === 'function'
+          ? heicModule.default
           : null;
 
-  if (!heic2any) {
-    throw new Error('HEIC photo converter could not initialize.');
+  if (!heicToFn) {
+    return null;
   }
 
-  let converted;
-  try {
-    converted = await heic2any({
-      blob: file,
-      toType: 'image/jpeg',
-      quality: 0.9,
-    });
-  } catch (err) {
-    const detail = err?.message || '';
-    if (detail.includes('already browser readable')) {
-      return file;
-    }
-    throw new Error('Could not convert this iPhone HEIC photo. Please try a JPG/PNG photo or take a screenshot of it.');
-  }
-
+  const converted = await heicToFn({
+    blob: file,
+    type: 'image/jpeg',
+    quality: 0.9,
+  });
   const jpegBlob = Array.isArray(converted) ? converted[0] : converted;
+  return jpegBlob instanceof Blob && jpegBlob.size > 0 ? jpegBlob : null;
+}
+
+async function extractBlobErrorMessage(blob, fallbackMessage) {
+  try {
+    if (blob instanceof Blob) {
+      const text = await blob.text();
+      const parsed = JSON.parse(text);
+      if (parsed?.message) return parsed.message;
+    }
+  } catch {
+    // ignore non-JSON blob responses
+  }
+  return fallbackMessage;
+}
+
+async function convertHeicViaServer(file) {
+  if (file.size > 10 * 1024 * 1024) {
+    throw new Error(
+      'This iPhone HEIC photo is larger than 10MB and could not be converted on this device. Please try a smaller photo or take a screenshot of it.'
+    );
+  }
+
+  const formData = new FormData();
+  formData.append('file', file);
+
+  try {
+    const res = await api.post('/files/convert-preview', formData, {
+      responseType: 'blob',
+      timeout: 45000,
+    });
+    if (!(res?.data instanceof Blob) || res.data.size === 0) {
+      throw new Error('Server could not convert this iPhone HEIC photo.');
+    }
+    return res.data;
+  } catch (err) {
+    const msg = await extractBlobErrorMessage(
+      err?.response?.data,
+      'Could not convert this iPhone HEIC photo. Please try a JPG/PNG photo or take a screenshot of it.'
+    );
+    throw new Error(msg);
+  }
+}
+
+async function convertHeicFileToJpeg(file) {
+  let jpegBlob = null;
+  try {
+    jpegBlob = await convertHeicViaClient(file);
+  } catch (clientErr) {
+    console.warn('Browser HEIC decode fell back to server converter:', clientErr?.message || clientErr);
+    jpegBlob = null;
+  }
+
   if (!jpegBlob) {
-    throw new Error('Could not convert iPhone HEIC photo.');
+    jpegBlob = await convertHeicViaServer(file);
   }
 
   const baseName = (file.name || 'photo').replace(/\.[^/.]+$/, '') || 'photo';
