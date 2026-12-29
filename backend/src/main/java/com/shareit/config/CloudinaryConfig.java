@@ -9,8 +9,6 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.util.StringUtils;
 
-import java.util.Optional;
-
 @Configuration
 public class CloudinaryConfig {
 
@@ -29,22 +27,31 @@ public class CloudinaryConfig {
     private String cloudinaryUrl;
 
     @Bean
-    public Optional<Cloudinary> cloudinary() {
+    public Cloudinary cloudinary() {
         if (StringUtils.hasText(cloudinaryUrl)) {
-            log.info("☁️ Cloudinary cloud storage configured via CLOUDINARY_URL");
-            return Optional.of(new Cloudinary(cloudinaryUrl.trim()));
+            String cleanUrl = cloudinaryUrl.trim();
+            if (cleanUrl.startsWith("CLOUDINARY_URL=")) {
+                cleanUrl = cleanUrl.substring("CLOUDINARY_URL=".length()).trim();
+            }
+            if (cleanUrl.startsWith("cloudinary://") && !cleanUrl.contains("<your_api_key>")) {
+                log.info("☁️ Cloudinary cloud storage configured via CLOUDINARY_URL");
+                Cloudinary c = new Cloudinary(cleanUrl);
+                c.config.secure = true;
+                return c;
+            }
+            log.warn("⚠️ CLOUDINARY_URL format looks invalid; checking individual Cloudinary variables.");
         }
 
         if (StringUtils.hasText(cloudName) && StringUtils.hasText(apiKey) && StringUtils.hasText(apiSecret)) {
-            log.info("☁️ Cloudinary cloud storage configured for cloud: {}", cloudName);
-            return Optional.of(new Cloudinary(ObjectUtils.asMap(
+            log.info("☁️ Cloudinary cloud storage configured for cloud: {}", cloudName.trim());
+            return new Cloudinary(ObjectUtils.asMap(
                     "cloud_name", cloudName.trim(),
                     "api_key", apiKey.trim(),
                     "api_secret", apiSecret.trim(),
                     "secure", true
-            )));
+            ));
         }
         log.info("ℹ️ Cloudinary credentials not configured; using local/database storage fallback.");
-        return Optional.empty();
+        return null;
     }
 }

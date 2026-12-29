@@ -6,6 +6,8 @@ import com.shareit.model.StoredFile;
 import com.shareit.repository.StoredFileRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.Resource;
@@ -37,7 +39,20 @@ public class FileStorageService {
     private final ContentModerationService contentModerationService;
     private static final List<String> ALLOWED_EXTENSIONS = Arrays.asList("jpg", "jpeg", "png", "webp");
 
+    @Autowired
     public FileStorageService(@Value("${file.upload-dir:uploads}") String uploadDir,
+                              StoredFileRepository storedFileRepository,
+                              ObjectProvider<Cloudinary> cloudinaryProvider,
+                              ContentModerationService contentModerationService) {
+        this(
+                uploadDir,
+                storedFileRepository,
+                Optional.ofNullable(cloudinaryProvider != null ? cloudinaryProvider.getIfAvailable() : null),
+                contentModerationService
+        );
+    }
+
+    public FileStorageService(String uploadDir,
                               StoredFileRepository storedFileRepository,
                               Optional<Cloudinary> cloudinaryOptional,
                               ContentModerationService contentModerationService) {
@@ -45,12 +60,17 @@ public class FileStorageService {
         this.cloudinary = cloudinaryOptional != null ? cloudinaryOptional.orElse(null) : null;
         this.contentModerationService = contentModerationService;
         this.fileStorageLocation = Paths.get(uploadDir).toAbsolutePath().normalize();
+        log.info("📦 FileStorageService initialized (Cloudinary active: {})", this.cloudinary != null);
 
         try {
             Files.createDirectories(this.fileStorageLocation);
         } catch (Exception ex) {
             // Ignore if directory creation fails on read-only/ephemeral container
         }
+    }
+
+    public boolean isCloudinaryConfigured() {
+        return this.cloudinary != null;
     }
 
     @Transactional
@@ -60,11 +80,10 @@ public class FileStorageService {
         }
 
         String originalFilename = StringUtils.cleanPath(file.getOriginalFilename());
-        String extension = "";
         int dotIndex = originalFilename.lastIndexOf('.');
-        if (dotIndex > 0) {
-            extension = originalFilename.substring(dotIndex + 1).toLowerCase();
-        }
+        final String extension = dotIndex > 0
+                ? originalFilename.substring(dotIndex + 1).toLowerCase()
+                : "";
 
         if (!ALLOWED_EXTENSIONS.contains(extension)) {
             throw new IllegalArgumentException("Only images (jpg, jpeg, png, webp) are permitted. Received: " + extension);
@@ -95,7 +114,7 @@ public class FileStorageService {
 
         // ── Cloudinary Cloud Storage Upload (with Strict Timeout & Graceful DB Fallback) ──
         // When Cloudinary credentials are provided, attempts upload to Cloudinary CDN.
-        // Protected by a strict 6-second timeout: if Cloudinary hangs, is rate-limited,
+        // Protected by a strict 10-second timeout: if Cloudinary hangs, is rate-limited,
         // or credentials fail, we immediately fall back to Neon PostgreSQL database storage
         // so the user's item listing is NEVER blocked or hung.
         if (this.cloudinary != null) {
@@ -108,6 +127,7 @@ public class FileStorageService {
                                         fileBytes,
                                         ObjectUtils.asMap(
                                                 "folder", "shareit_items",
+                                                "filename", "upload." + extension,
                                                 "resource_type", "image"
                                         )
                                 );
@@ -119,13 +139,13 @@ public class FileStorageService {
                             }
                         });
 
-                String secureUrl = cloudUploadFuture.get(6, java.util.concurrent.TimeUnit.SECONDS);
+                String secureUrl = cloudUploadFuture.get(10, java.util.concurrent.TimeUnit.SECONDS);
                 if (StringUtils.hasText(secureUrl)) {
                     log.info("☁️ Image uploaded to Cloudinary CDN successfully: {}", secureUrl);
                     return secureUrl;
                 }
             } catch (java.util.concurrent.TimeoutException te) {
-                log.warn("⏱️ Cloudinary upload timed out after 6 seconds. Seamlessly falling back to Neon PostgreSQL storage.");
+                log.warn("⏱️ Cloudinary upload timed out after 10 seconds. Seamlessly falling back to Neon PostgreSQL storage.");
             } catch (Exception ex) {
                 log.warn("⚠️ Cloudinary upload encountered error ({}). Seamlessly falling back to Neon PostgreSQL storage.", ex.getMessage());
             }
