@@ -1202,37 +1202,52 @@ const Dashboard = () => {
                             req.startDate <= other.endDate &&
                             req.endDate >= other.startDate
                         );
+                        const isFirstTimeBorrower =
+                          Boolean(req.borrowerTrust) && Number(req.borrowerTrust.completedReturns ?? 0) === 0;
 
                         return (
                           <>
-                            {conflict ? (
+                            {isFirstTimeBorrower && (
                               <div
-                                className="flex items-center gap-1.5 px-3 py-1.5 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/80 rounded-xl text-xs font-bold text-amber-800 dark:text-amber-200"
-                                title={`Already booked by ${conflict.borrowerName || 'another neighbor'} from ${conflict.startDate} to ${conflict.endDate}`}
+                                role="note"
+                                className="w-full md:col-span-2 md:max-w-sm p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/80 text-[11px] text-amber-900 dark:text-amber-200 flex items-start gap-2 leading-relaxed"
                               >
-                                <AlertTriangle className="w-4 h-4 text-amber-500 flex-shrink-0" />
-                                <span>Dates Overlap with Confirmed Booking</span>
+                                <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                                <span>
+                                  <strong>First-time borrower (0 completed returns):</strong> For expensive items like cameras or laptops, check an original Government/College ID in person and keep a safe deposit.
+                                </span>
                               </div>
-                            ) : (
+                            )}
+                            <div className="w-full md:col-span-2 flex flex-wrap items-center md:justify-end gap-2">
+                              {conflict ? (
+                                <div
+                                  className="flex items-center gap-1.5 px-3 py-1.5 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/80 rounded-xl text-xs font-bold text-amber-800 dark:text-amber-200"
+                                  title={`Already booked by ${conflict.borrowerName || 'another neighbor'} from ${conflict.startDate} to ${conflict.endDate}`}
+                                >
+                                  <AlertTriangle className="w-4 h-4 text-amber-500 flex-shrink-0" />
+                                  <span>Dates Overlap with Confirmed Booking</span>
+                                </div>
+                              ) : (
+                                <button
+                                  type="button"
+                                  disabled={updatingStatusId === req.id}
+                                  onClick={() => handleUpdateStatus(req.id, 'ACCEPTED')}
+                                  className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-xl text-xs font-semibold transition shadow-xs"
+                                >
+                                  <CheckCircle className="w-4 h-4" />
+                                  {updatingStatusId === req.id ? 'Processing...' : 'Accept'}
+                                </button>
+                              )}
                               <button
                                 type="button"
                                 disabled={updatingStatusId === req.id}
-                                onClick={() => handleUpdateStatus(req.id, 'ACCEPTED')}
-                                className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-xl text-xs font-semibold transition shadow-xs"
+                                onClick={() => handleUpdateStatus(req.id, 'REJECTED')}
+                                className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-red-50 dark:bg-red-950/40 hover:bg-red-100 dark:hover:bg-red-900/60 disabled:opacity-50 disabled:cursor-not-allowed text-red-600 dark:text-red-300 rounded-xl text-xs font-semibold transition border border-red-200 dark:border-red-900"
                               >
-                                <CheckCircle className="w-4 h-4" />
-                                {updatingStatusId === req.id ? 'Processing...' : 'Accept'}
+                                <XCircle className="w-4 h-4" />
+                                Reject
                               </button>
-                            )}
-                            <button
-                              type="button"
-                              disabled={updatingStatusId === req.id}
-                              onClick={() => handleUpdateStatus(req.id, 'REJECTED')}
-                              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-red-50 dark:bg-red-950/40 hover:bg-red-100 dark:hover:bg-red-900/60 disabled:opacity-50 disabled:cursor-not-allowed text-red-600 dark:text-red-300 rounded-xl text-xs font-semibold transition border border-red-200 dark:border-red-900"
-                            >
-                              <XCircle className="w-4 h-4" />
-                              Reject
-                            </button>
+                            </div>
                           </>
                         );
                       })()}
